@@ -1,5 +1,5 @@
 // The Escape Plan: builds the planner as one HTML document of 1600x1200 pages with internal links, then a PDF.
-// Usage: node build.mjs <dark|light> [dated year, e.g. 2027] -> escape-plan-<theme>.pdf
+// Usage: node build.mjs <dark|light> [year, e.g. 2027] [--sun] -> escape-plan-<theme>.pdf, or escape-plan-<theme>-<year>-<mon|sun>.pdf when dated
 import fs from "node:fs"; import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const theme = process.argv[2] || "dark", YEAR = +process.argv[3] || 0;
@@ -9,8 +9,21 @@ const fix = (t) => t.toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace
 const EXC = JSON.parse(fs.readFileSync("excuses.json", "utf8")).map(fix);
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const NW = 53;
-const monthWeeks = (m) => { const a = Math.floor((m - 1) * NW / 12) + 1, b = Math.floor(m * NW / 12); return Array.from({ length: b - a + 1 }, (_, i) => a + i); };
+// Dated edition: week 1 starts on the Monday (or Sunday) on or before 1 January; the first and last weeks spill into the years either side.
+const SUN = YEAR && process.argv.includes("--sun");
+const DN = SUN ? ["Sunday", ...DAYS.slice(0, 6)] : DAYS;
+const LET = DN.map((d) => d[0]), DSH = DN.map((d) => d.slice(0, 3).toUpperCase()), MSH = MONTHS.map((m) => m.slice(0, 3));
+const DAY = 864e5;
+const D0 = YEAR ? (() => { const j = new Date(Date.UTC(YEAR, 0, 1)), w = j.getUTCDay(); return new Date(j.getTime() - (SUN ? w : (w + 6) % 7) * DAY); })() : null;
+const NW = YEAR ? Math.ceil(((Date.UTC(YEAR, 11, 31) - D0) / DAY + 1) / 7) : 53;
+const dt = (w, d) => new Date(D0.getTime() + ((w - 1) * 7 + d) * DAY);
+const fmt = (x, y) => `${x.getUTCDate()} ${MSH[x.getUTCMonth()]}${y ? " " + x.getUTCFullYear() : ""}`;
+const dayId = (x) => { const n = Math.round((x - D0) / DAY); return `day-${Math.floor(n / 7) + 1}-${n % 7 + 1}`; };
+const mDays = (m) => new Date(Date.UTC(YEAR, m, 0)).getUTCDate();
+const mOff = (m) => { const w = new Date(Date.UTC(YEAR, m - 1, 1)).getUTCDay(); return SUN ? w : (w + 6) % 7; };
+const MN = (m) => (YEAR ? MONTHS[m - 1] : `Month ${m}`);
+const monthWeeks = (m) => YEAR ? Array.from({ length: NW }, (_, i) => i + 1).filter((w) => [0, 6].some((d) => { const x = dt(w, d); return x.getUTCFullYear() === YEAR && x.getUTCMonth() === m - 1; }) || (dt(w, 0).getUTCMonth() < m - 1 && dt(w, 6).getUTCMonth() > m - 1)) : (() => { const a = Math.floor((m - 1) * NW / 12) + 1, b = Math.floor(m * NW / 12); return Array.from({ length: b - a + 1 }, (_, i) => a + i); })();
+const OUT = YEAR ? `escape-plan-${theme}-${YEAR}-${SUN ? "sun" : "mon"}` : `escape-plan-${theme}`;
 
 // Hoodini hides on twelve pages (always the same ones), listed on the checklist page at the back.
 const HIDE = { "week-3": "Week 3", "day-9-4": "Week 9, Thursday", "month-5": "May’s page", "week-17": "Week 17", "x-bingo": "Party bingo", "day-22-1": "Week 22, Monday", "note-dot-3": "Dotted notes, page 3", "week-31": "Week 31", "x-reply-2": "People I owe a reply, page 2", "day-40-6": "Week 40, Saturday", "x-weather": "Reasons not to leave the house", "day-51-3": "Week 51, Wednesday" };
@@ -20,6 +33,7 @@ const HTYPE = ["ledge", "side", "shadow", "ledge", "side", "shadow", "ledge", "s
 const HSPOT = { ledge: (k) => `left:${560 + (k * 97) % 360}px;bottom:0;width:130px`, side: (k) => `left:0;top:${260 + (k * 131) % 560}px;height:130px`,
   shadow: (k) => `left:1470px;top:${520 + (k * 61) % 300}px;height:118px` };
 let hideN = 0;
+const HIDEL = Object.fromEntries(Object.entries(HIDE).map(([id, t]) => { const m = YEAR && /^day-(\d+)-(\d+)$/.exec(id); return [id, m ? `${DN[m[2] - 1]} ${fmt(dt(+m[1], m[2] - 1))}` : t]; }));
 
 const tabs = (on) => `<nav class="tabs">${[["cover", "COVER"], ["year", "YEAR"], ["months", "MONTHS"], ["weeks", "WEEKS"], ["days", "DAYS"], ["extras", "EXTRAS"], ["notes", "NOTES"]].map(([id, t]) => `<a href="#${id}"${on === id ? ' class="on"' : ""}>${t}</a>`).join("")}<a class="exit" href="#exit">EXIT</a></nav>`;
 const foot = (t) => `<img class="logo" src="${LOGO}"><div class="foot">${t}</div>`;
@@ -35,7 +49,7 @@ const lines = (n) => '<div class="ln"></div>'.repeat(n);
 const checks = (n) => '<div class="chk"><i></i></div>'.repeat(n);
 
 // ---------- cover, how to use ----------
-page("cover", "cover", `<div class="cvl"><img src="${LOGO}" class="cvlogo"><div class="t">The<br>Escape<br>Plan<span>.</span></div><div class="s">A planner for people<br>who’d rather not.</div>${YEAR ? `<div class="yr-badge">${YEAR} + undated</div>` : ""}<a class="start" href="#how">How to use it →</a></div><div class="art" style="right:200px;top:60px;bottom:60px;width:700px"><img src="art-moto.jpg" style="object-position:50% 72%"></div>`);
+page("cover", "cover", `<div class="cvl"><img src="${LOGO}" class="cvlogo"><div class="t">The<br>Escape<br>Plan<span>.</span></div><div class="s">A planner for people<br>who’d rather not.</div>${YEAR ? `<div class="yr-badge">${YEAR} · WEEKS START ${SUN ? "SUNDAY" : "MONDAY"}</div>` : ""}<a class="start" href="#how">How to use it →</a></div><div class="art" style="right:200px;top:60px;bottom:60px;width:700px"><img src="art-moto.jpg" style="object-position:50% 72%"></div>`);
 page("welcome", "cover", `<div class="two"><div class="letter">${head("A WORD BEFORE YOU START", "Dear reader,", "")}
 <p>Thank you for buying this planner. I won’t make a fuss about it. Neither of us would enjoy that.</p>
 <p>Most planners want you to fill your days. This one wants to help you protect them. There’s room for everything you actually have to do, and a good deal of encouragement not to do the rest.</p>
@@ -46,7 +60,7 @@ page("welcome", "cover", `<div class="two"><div class="letter">${head("A WORD BE
 page("how", "cover", `${head("BEFORE YOU START", "How to use this.", "Five minutes now saves small talk later.")}<div class="two"><div class="howtx">
 <p><b>On a tablet:</b> open this file in GoodNotes, Notability, Samsung Notes, Noteshelf or any app that lets you write on a PDF. Write with a stylus or a finger.</p>
 <p><b>The tabs on the right work on every page.</b> Tap one to jump there. Tap a day on a week to open that day. Tap a week number to open that week.</p>
-<p><b>Undated:</b> write your own dates in. Week 1 starts whenever you do.${YEAR ? ` The ${YEAR} calendar at the back has the dates done for you.` : ""}</p>
+${YEAR ? `<p><b>Dated for ${YEAR}:</b> the dates are done for you, and weeks start on ${SUN ? "Sunday" : "Monday"}. Week 1 begins ${fmt(D0, true)} and the last week finishes ${fmt(dt(NW, 6), true)}, so no days are cut off. Tap any date to open its page.</p>` : `<p><b>Undated:</b> write your own dates in. Week 1 starts whenever you do.</p>`}
 <p><b>The social battery</b> appears on every day. Colour in what’s left. A month of them tells you a lot.</p>
 <p><b>The Extras</b> are for the bits of life a normal planner ignores: getting out of things, getting through things, and recovering from things.</p>
 <p><b>EXIT</b> is always at the bottom of the tabs. You know what to do.</p>
@@ -54,36 +68,43 @@ page("how", "cover", `${head("BEFORE YOU START", "How to use this.", "Five minut
 <div class="art" style="position:relative;width:520px;height:760px"><img src="art-desk.jpg"></div></div>${foot("Read it once. Then never speak of it again.")}`);
 
 // ---------- year ----------
-page("year", "year", `${head("THE YEAR", "The year, at a safe distance.", "Twelve months. Write in the dates you can’t get out of.")}<div class="yr">${MONTHS.map((m, i) => `<a class="mini" href="#month-${i + 1}"><b>${YEAR ? m : "Month " + (i + 1)}</b><table><tr>${"MTWTFSS".split("").map((x) => `<th>${x}</th>`).join("")}</tr>${("<tr>" + "<td></td>".repeat(7) + "</tr>").repeat(6)}</table></a>`).join("")}</div>${foot("Please do not plan anything for me.")}`);
+page("year", "year", `${head(YEAR ? `THE YEAR · ${YEAR}` : "THE YEAR", "The year, at a safe distance.", YEAR ? "Twelve months. Tap a month, or tap a date to open that day." : "Twelve months. Write in the dates you can’t get out of.")}<div class="yr">${MONTHS.map((m, i) => `${YEAR ? `<div class="mini"><a href="#month-${i + 1}"><b>${m} ${YEAR}</b></a><table><tr>${LET.map((x) => `<th>${x}</th>`).join("")}</tr>${Array.from({ length: 6 }, (_, r) => `<tr>${Array.from({ length: 7 }, (_, c) => { const n = r * 7 + c - mOff(i + 1) + 1; return n >= 1 && n <= mDays(i + 1) ? `<td><a href="#${dayId(new Date(Date.UTC(YEAR, i, n)))}">${n}</a></td>` : "<td></td>"; }).join("")}</tr>`).join("")}</table></div>` : `<a class="mini" href="#month-${i + 1}"><b>Month ${i + 1}</b><table><tr>${"MTWTFSS".split("").map((x) => `<th>${x}</th>`).join("")}</tr>${("<tr>" + "<td></td>".repeat(7) + "</tr>").repeat(6)}</table></a>`}`).join("")}</div>${foot("Please do not plan anything for me.")}`);
 
 // ---------- months ----------
 page("months", "months", `<div class="two"><div>${head("THE MONTHS", "Months.", "Pick one. They’re all much the same.")}<div class="mbtns">${MONTHS.map((m, i) => `<a href="#month-${i + 1}">${YEAR ? m : "Month " + (i + 1)}</a>`).join("")}</div></div><div class="art" style="position:relative;width:560px;height:900px"><img src="art-calendar.jpg"></div></div>${foot("Every month is a choice. Mostly no.")}`);
 for (let m = 1; m <= 12; m++) {
-  page(`month-${m}`, "months", `${head(`MONTH ${m}`, "This month, unfortunately.", "Write the dates in the corners. Write the plans in pencil.")}<div class="mo"><div class="mg">${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((d) => `<b>${d}</b>`).join("")}${"<div></div>".repeat(42)}</div>
+  page(`month-${m}`, "months", `${head(YEAR ? `${MONTHS[m - 1].toUpperCase()} ${YEAR}` : `MONTH ${m}`, "This month, unfortunately.", YEAR ? "The dates are done. Write the plans in pencil. Tap a date to open it." : "Write the dates in the corners. Write the plans in pencil.")}<div class="mo"><div class="mg"${YEAR ? ` style="grid-template-rows:30px repeat(${Math.ceil((mOff(m) + mDays(m)) / 7)},1fr)"` : ""}>${(YEAR ? DSH : ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]).map((d) => `<b>${d}</b>`).join("")}${YEAR ? Array.from({ length: Math.ceil((mOff(m) + mDays(m)) / 7) * 7 }, (_, k) => { const n = k - mOff(m) + 1; return n >= 1 && n <= mDays(m) ? `<a class="dc" href="#${dayId(new Date(Date.UTC(YEAR, m - 1, n)))}"><span>${n}</span></a>` : `<i class="bl"></i>`; }).join("") : "<div></div>".repeat(42)}</div>
 <div class="panel"><h3>Plans I cancelled</h3><small>One box per escape.</small><div class="tally">${"<i></i>".repeat(10)}</div><h3>Battery, this month</h3><small>A cell a day: full, half, flat.</small><div class="strip">${"<i></i>".repeat(32)}</div>
-<h3 style="margin-top:20px">This month’s weeks</h3><small>Write the week numbers in. Tap below to find them.</small><div class="wkl"><a href="#weeks">All weeks →</a></div><a class="wkl2" href="#review-${m}">Month in review →</a></div></div>${foot("Please do not turn up unannounced.")}`);
-  page(`review-${m}`, "months", `<div class="wkhead"><div>${head(`MONTH ${m} · IN REVIEW`, "How did that go?", "Fill this in at the end of the month. Honestly. Nobody else will see it.")}</div><div class="wknav"><a href="#month-${m}">← Month ${m}</a>${m < 12 ? `<a href="#month-${m + 1}">Month ${m + 1} →</a>` : `<a href="#x-agm">The AGM →</a>`}</div></div>
+<h3 style="margin-top:20px">This month’s weeks</h3>${YEAR ? `<small>Tap one to open it.</small><div class="wkl">${monthWeeks(m).map((w) => `<a href="#week-${w}">Week ${w}</a>`).join("")}</div>` : `<small>Write the week numbers in. Tap below to find them.</small><div class="wkl"><a href="#weeks">All weeks →</a></div>`}<a class="wkl2" href="#review-${m}">Month in review →</a></div></div>${foot("Please do not turn up unannounced.")}`);
+  page(`review-${m}`, "months", `<div class="wkhead"><div>${head(`${YEAR ? MONTHS[m - 1].toUpperCase() : "MONTH " + m} · IN REVIEW`, "How did that go?", "Fill this in at the end of the month. Honestly. Nobody else will see it.")}</div><div class="wknav"><a href="#month-${m}">← ${MN(m)}</a>${m < 12 ? `<a href="#month-${m + 1}">${MN(m + 1)} →</a>` : `<a href="#x-agm">The AGM →</a>`}</div></div>
 <div class="rv">${[["Plans escaped", "Count them. Savour them."], ["The one I couldn’t get out of", "And how I survived it"], ["Lowest battery", "When, and who drained it"], ["What recharged me", "Do more of this"], ["Best excuse used", "And whether it worked"], ["Small talk endured", "Topics, if you can bear it"], ["Next month I will avoid", "Be specific"], ["Overall", "☐ Survived ☐ Barely ☐ Don’t ask"]].map(([a, b]) => `<div class="card"><h3>${a}</h3><small>${b}</small>${a === "Overall" ? "" : lines(3)}</div>`).join("")}</div>${foot("Same again next month. Less, ideally.")}`);
 }
 
 // ---------- weeks ----------
-page("weeks", "weeks", `<div class="two"><div>${head("THE WEEKS", "All 53 weeks.", "Tap a week. Plan it. Regret it later.")}<div class="wbtns">${Array.from({ length: NW }, (_, i) => `<a href="#week-${i + 1}">${i + 1}</a>`).join("")}</div></div><div class="art" style="position:relative;width:520px;height:880px;flex:none"><img src="art-weeks.jpg"></div></div>${foot("Fifty-three chances to stay in.")}`);
+page("weeks", "weeks", `<div class="two"><div>${head(YEAR ? `THE WEEKS · ${YEAR}` : "THE WEEKS", `All ${NW} weeks.`, YEAR ? `Tap a week. Week 1 starts ${DN[0]} ${fmt(D0, true)}.` : "Tap a week. Plan it. Regret it later.")}<div class="wbtns">${Array.from({ length: NW }, (_, i) => `<a href="#week-${i + 1}">${i + 1}</a>`).join("")}</div></div><div class="art" style="position:relative;width:520px;height:880px;flex:none"><img src="art-weeks.jpg"></div></div>${foot("Fifty-three chances to stay in.")}`);
 for (let w = 1; w <= NW; w++) {
   const cell = (d) => `<a class="card day" href="#day-${w}-${d + 1}"><h3>${DAYS[d]}</h3><small>Battery</small>${bat}${lines(6)}<span class="rec">☐ RECOVERY BOOKED</span></a>`;
+  if (YEAR) {
+    const dcell = (d) => { const x = dt(w, d), we = [0, 6].includes(x.getUTCDay()); return `<a class="card day" href="#day-${w}-${d + 1}"><h3>${DN[d]} <span class="dd">${fmt(x)}</span></h3><small>Battery</small>${bat}${lines(5)}<span class="rec">☐ ${we ? "NOBODY NEEDS TO KNOW" : "RECOVERY BOOKED"}</span></a>`; };
+    page(`week-${w}`, "weeks", `<div class="wkhead"><div>${head(`WEEK ${w} · ${fmt(dt(w, 0)).toUpperCase()} – ${fmt(dt(w, 6), true).toUpperCase()}`, "This week, regrettably.", "Plans go in the boxes. Recovery goes in the day after. Tap a day to open it.")}</div><div class="wknav">${w > 1 ? `<a href="#week-${w - 1}">← Week ${w - 1}</a>` : ""}${w < NW ? `<a href="#week-${w + 1}">Week ${w + 1} →</a>` : ""}</div></div>
+<div class="wk">${[0, 1, 2, 3, 4, 5, 6].map(dcell).join("")}<div class="panel"><h3>To do</h3><small>Or not. Your call.</small>${checks(5)}<h3 style="margin-top:14px">Do not disturb</h3>${lines(2)}</div></div>${foot("Tap a day to open it. Or don’t.")}`);
+    continue;
+  }
   page(`week-${w}`, "weeks", `<div class="wkhead"><div>${head(`WEEK ${w} · OF ______________`, "This week, regrettably.", "Plans go in the boxes. Recovery goes in the day after. Tap a day to open it.")}</div><div class="wknav">${w > 1 ? `<a href="#week-${w - 1}">← Week ${w - 1}</a>` : ""}${w < NW ? `<a href="#week-${w + 1}">Week ${w + 1} →</a>` : ""}</div></div>
 <div class="wk">${cell(0)}${cell(1)}${cell(2)}<div class="panel"><h3>To do</h3><small>Or not. Your call.</small>${checks(9)}</div>${cell(3)}${cell(4)}<a class="card day" href="#day-${w}-6"><h3>Weekend</h3><small>Plans cancelled this week</small>${lines(6)}<span class="rec">☐ NOBODY NEEDS TO KNOW</span></a><div class="panel"><h3>Do not disturb</h3><small>Hours already taken.</small>${lines(4)}</div></div>${foot("Tap a day to open it. Or don’t.")}`);
 }
 
 // ---------- days ----------
-page("days", "days", `<div class="two"><div>${head("THE DAYS", "Every day, if we must.", "Find the week, tap the day.")}<table class="dix"><tr><th></th>${"MTWTFSS".split("").map((x) => `<th>${x}</th>`).join("")}</tr>${Array.from({ length: 27 }, (_, r) => `<tr>${[0, 27].map((o) => { const w = r + 1 + o; return w > NW ? "" : `<td class="wn"><a href="#week-${w}">${w}</a></td>${DAYS.map((_, d) => `<td><a href="#day-${w}-${d + 1}"></a></td>`).join("")}`; }).join('<td class="gap"></td>')}</tr>`).join("")}</table></div><div class="art" style="position:relative;width:500px;height:880px;flex:none"><img src="art-days.jpg"></div></div>${foot("Each square is a day. Tap one.")}`);
+page("days", "days", `<div class="two"><div>${head(YEAR ? `THE DAYS · ${YEAR}` : "THE DAYS", "Every day, if we must.", YEAR ? "Find the week, tap the date." : "Find the week, tap the day.")}<table class="dix"><tr><th></th>${LET.map((x) => `<th>${x}</th>`).join("")}<th></th>${YEAR ? LET.map((x) => `<th>${x}</th>`).join("") : ""}</tr>${Array.from({ length: 27 }, (_, r) => `<tr>${[0, 27].map((o) => { const w = r + 1 + o; return w > NW ? "" : `<td class="wn"><a href="#week-${w}">${w}</a></td>${DAYS.map((_, d) => `<td><a href="#day-${w}-${d + 1}">${YEAR ? dt(w, d).getUTCDate() : ""}</a></td>`).join("")}`; }).join('<td class="gap"></td>')}</tr>`).join("")}</table></div><div class="art" style="position:relative;width:500px;height:880px;flex:none"><img src="art-days.jpg"></div></div>${foot("Each square is a day. Tap one.")}`);
 let ex = 0;
 for (let w = 1; w <= NW; w++) for (let d = 0; d < 7; d++) {
   const id = `day-${w}-${d + 1}`, prev = d ? `day-${w}-${d}` : w > 1 ? `day-${w - 1}-7` : "", next = d < 6 ? `day-${w}-${d + 2}` : w < NW ? `day-${w + 1}-1` : "";
-  page(id, "days", `<div class="wkhead"><div>${head(`WEEK ${w} · ${DAYS[d].toUpperCase()} · DATE __________`, d >= 5 ? "Today, thankfully." : "Today, if we must.", d >= 5 ? "No one expects anything of you. Keep it that way." : "One day at a time. Preferably indoors.")}</div><div class="wknav">${prev ? `<a href="#${prev}">←</a>` : ""}<a href="#week-${w}">Week ${w}</a>${next ? `<a href="#${next}">→</a>` : ""}</div></div>
+  const X0 = YEAR ? dt(w, d) : null, wkend = YEAR ? [0, 6].includes(X0.getUTCDay()) : d >= 5;
+  page(id, "days", `<div class="wkhead"><div>${head(YEAR ? `WEEK ${w} · ${DN[d].toUpperCase()} ${fmt(X0, true).toUpperCase()}` : `WEEK ${w} · ${DAYS[d].toUpperCase()} · DATE __________`, wkend ? "Today, thankfully." : "Today, if we must.", wkend ? "No one expects anything of you. Keep it that way." : "One day at a time. Preferably indoors.")}</div><div class="wknav">${prev ? `<a href="#${prev}">←</a>` : ""}<a href="#week-${w}">Week ${w}</a>${next ? `<a href="#${next}">→</a>` : ""}</div></div>
 <div class="dy"><div class="card"><h3>Schedule</h3>${Array.from({ length: 16 }, (_, i) => { const n = 7 + i; return `<div class="hr"><span>${n > 12 ? n - 12 : n}${n < 12 ? "am" : "pm"}</span></div>`; }).join("")}</div>
 <div class="col"><div class="card"><h3>Top three</h3><small>Realistically, one.</small>${lines(3)}<a class="ring" href="#ring">PHONE RINGING?</a></div><div class="panel" style="flex:1"><h3>To do</h3>${checks(7)}</div>
 <div class="card row"><div><h3>Social battery</h3>${bat}</div><div><h3>Conversations survived</h3><span class="tal">${"<i></i>".repeat(6)}</span></div></div>
-<div class="exc"><small>TODAY’S EXCUSE</small>${EXC[ex++ % EXC.length]}</div></div></div>${foot(d >= 5 ? "The weekend. Guard it." : "Nobody needs to know what you did today.")}`);
+<div class="exc"><small>TODAY’S EXCUSE</small>${EXC[ex++ % EXC.length]}</div></div></div>${foot(wkend ? "The weekend. Guard it." : "Nobody needs to know what you did today.")}`);
 }
 
 // ---------- extras ----------
@@ -109,7 +130,7 @@ page("x-agm", "extras", `<div class="two"><div>${head("THE EXTRAS · END OF YEAR
 page("x-agm-2", "extras", `${head("THE ANNUAL GENERAL MEETING · CONTINUED", "Motions for next year.", "Proposed by me. Seconded by me. Tick the result.")}
 <table class="tbl motions"><tr><th>Motion</th><th>Carried</th><th>Defeated</th></tr>${["That I stay in more.", "That “maybe” be accepted as a final answer.", "That all meetings become emails.", "That the doorbell be disconnected.", "That phone calls be replaced by texts, and texts by silence.", "That Thursdays be declared a recovery day.", "", "", ""].map((m) => `<tr><td>${m}</td><td>☐</td><td>☐</td></tr>`).join("")}</table>
 <div class="card" style="margin-top:20px"><h3>Any other business</h3><small>There is no other business. Meeting closed.</small>${lines(2)}</div>${foot("The meeting was declared a success by its only member.")}`);
-page("x-hoodini", "extras", `${head("THE EXTRAS", "Where was Hoodini?", "He’s hiding on twelve pages of this planner. Tick him off as you find him. (Don’t read the list until you’ve looked.)")}<div class="hlist">${Object.entries(HIDE).map(([id, t]) => `<a href="#${id}" class="card">☐ ${t}</a>`).join("")}</div><img src="hid-ledge.png" class="peek" style="width:230px">${foot("There is no prize. You know what you did.")}`);
+page("x-hoodini", "extras", `${head("THE EXTRAS", "Where was Hoodini?", "He’s hiding on twelve pages of this planner. Tick him off as you find him. (Don’t read the list until you’ve looked.)")}<div class="hlist">${Object.entries(HIDEL).map(([id, t]) => `<a href="#${id}" class="card">☐ ${t}</a>`).join("")}</div><img src="hid-ledge.png" class="peek" style="width:230px">${foot("There is no prize. You know what you did.")}`);
 
 // ---------- notes ----------
 page("notes", "notes", `<div class="two"><div>${head("NOTES", "Notes.", "Lined, dotted and squared. For lists, thoughts, and things you’ll never say out loud.")}<div class="xbtns">${[1, 2, 3, 4, 5].map((i) => `<a href="#note-line-${i}">Lined ${i}</a>`).join("")}${[1, 2, 3, 4, 5].map((i) => `<a href="#note-dot-${i}">Dotted ${i}</a>`).join("")}${[1, 2, 3, 4, 5].map((i) => `<a href="#note-grid-${i}">Squared ${i}</a>`).join("")}<a href="#spares">Spare pages and covers</a></div></div><div class="art" style="position:relative;width:560px;height:880px;flex:none"><img src="art-notes.jpg"></div></div>${foot("Write it down. Then you don’t have to say it.")}`);
@@ -126,17 +147,17 @@ for (const [n, art, pos] of [[2, "art-rain.jpg", "50% 25%"], [3, "art-spoon.jpg"
 page("ring", "days", `<div class="big" style="right:auto;width:720px"><p class="kick">PHONE RINGING?</p><div class="huge" style="font-size:150px">Let it<br>ring<span style="color:var(--acc)">.</span></div><p class="sub" style="font-size:26px">If it matters, they’ll leave a message.<br>They won’t.</p><a class="start" href="#days">Back to your day →</a></div><div class="art" style="right:200px;top:60px;bottom:60px;width:620px"><img src="art-ring.jpg" style="object-position:50% 70%"></div>`);
 page("exit", "", `<div class="big" style="left:110px;right:auto;width:700px"><div class="huge" style="font-size:150px">Do Not<br>Disturb<span style="color:var(--acc)">.</span></div><p class="sub" style="font-size:30px">Hold this up to anyone who tries.</p><a class="start" href="#cover">Come back in, if you must →</a></div><div class="art" style="right:200px;top:60px;bottom:60px;width:620px"><img src="art-door.jpg"></div>`);
 
-const OUTLINE = [["Cover", "cover"], ["Welcome", "welcome"], ["How to use this", "how"], ["Year", "year"], ["Months", "months", Array.from({ length: 12 }, (_, i) => [`Month ${i + 1}`, `month-${i + 1}`])], ["Weeks", "weeks", Array.from({ length: NW }, (_, i) => [`Week ${i + 1}`, `week-${i + 1}`])], ["Days", "days"], ["Extras", "extras", X.map(([id, t]) => [t, id])], ["Notes", "notes"], ["Spare pages and covers", "spares"], ["Let it ring", "ring"], ["EXIT", "exit"]];
-fs.writeFileSync(`outline-${theme}.json`, JSON.stringify({ outline: OUTLINE, ids: pages.map((h) => /id="([^"]+)"/.exec(h)[1]) }));
+const OUTLINE = [["Cover", "cover"], ["Welcome", "welcome"], ["How to use this", "how"], ["Year", "year"], ["Months", "months", Array.from({ length: 12 }, (_, i) => [MN(i + 1), `month-${i + 1}`])], ["Weeks", "weeks", Array.from({ length: NW }, (_, i) => [`Week ${i + 1}`, `week-${i + 1}`])], ["Days", "days"], ["Extras", "extras", X.map(([id, t]) => [t, id])], ["Notes", "notes"], ["Spare pages and covers", "spares"], ["Let it ring", "ring"], ["EXIT", "exit"]];
+fs.writeFileSync(`outline-${OUT}.json`, JSON.stringify({ outline: OUTLINE, ids: pages.map((h) => /id="([^"]+)"/.exec(h)[1]) }));
 const css = fs.readFileSync("planner.css", "utf8");
-const html = `<!doctype html><html><head><meta charset="utf-8"><title>The Escape Plan</title><style>${css}</style></head><body class="${theme}">${pages.join("\n")}</body></html>`;
-fs.writeFileSync(`escape-plan-${theme}.html`, html);
+const html = `<!doctype html><html><head><meta charset="utf-8"><title>The Escape Plan</title><style>${css}</style></head><body class="${theme}${YEAR ? " dated" : ""}">${pages.join("\n")}</body></html>`;
+fs.writeFileSync(`${OUT}.html`, html);
 const b = await chromium.launch(); const pg = await b.newPage();
-await pg.goto("file://" + process.cwd() + `/escape-plan-${theme}.html`, { waitUntil: "load" }); await pg.evaluate(() => document.fonts.ready);
-await pg.pdf({ path: `escape-plan-${theme}.pdf`, width: "1600px", height: "1200px", printBackground: true, preferCSSPageSize: true });
-if (process.argv.includes("--shots")) { await pg.setViewportSize({ width: 1600, height: 1200 }); for (const id of process.argv.slice(process.argv.indexOf("--shots") + 1)) { const el = await pg.$("#" + id); if (el) await el.screenshot({ path: `shot-${theme}-${id}.png` }); } }
+await pg.goto("file://" + process.cwd() + `/${OUT}.html`, { waitUntil: "load" }); await pg.evaluate(() => document.fonts.ready);
+await pg.pdf({ path: `${OUT}.pdf`, width: "1600px", height: "1200px", printBackground: true, preferCSSPageSize: true });
+if (process.argv.includes("--shots")) { await pg.setViewportSize({ width: 1600, height: 1200 }); for (const id of process.argv.slice(process.argv.indexOf("--shots") + 1)) { const el = await pg.$("#" + id); if (el) await el.screenshot({ path: `shot-${YEAR ? OUT.replace("escape-plan-", "") : theme}-${id}.png` }); } }
 await b.close();
 console.log(pages.length, "pages");
 // the sidebar contents list (PDF bookmarks), pointing at the pages' own link targets
 const { execFileSync } = await import("node:child_process");
-execFileSync("python3", ["outline.py", `escape-plan-${theme}.pdf`, `outline-${theme}.json`], { stdio: "inherit" });
+execFileSync("python3", ["outline.py", `${OUT}.pdf`, `outline-${OUT}.json`], { stdio: "inherit" });

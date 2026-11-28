@@ -66,3 +66,8 @@ h3{margin:0 0 4px;font-size:20px;font-weight:800}small{color:var(--soft);font-si
 .rv{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:16px;height:840px}
 .agm{display:grid;grid-template-columns:1fr 1fr;gap:6px 26px}.agm .fld{height:150px}
 .motions td{height:66px}.motions td:nth-child(2),.motions td:nth-child(3){width:150px;text-align:center;font-size:26px}
+/* dated edition */
+.mg a.dc{border:2px solid var(--line);border-radius:8px;background:var(--card);position:relative;display:block}.mg a.dc span{position:absolute;left:10px;top:6px;font-weight:800;font-size:18px;color:var(--soft)}
+.mini td a{display:block;color:inherit}.mini b{color:var(--ink,inherit)}
+.dated .dix td a{font-size:11px;text-align:center;line-height:23px;color:var(--soft)}
+.day h3 .dd{font-weight:600;color:var(--soft);font-size:.8em;margin-left:4px}
