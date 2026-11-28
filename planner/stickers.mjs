@@ -7,9 +7,9 @@ const S = [
   ["cancelled", stamp("CANCELLED", "#c3161c")], ["nope", stamp("NOPE", "#c3161c", 6, 90)], ["not-today", stamp("NOT TODAY", "#c3161c", -5)],
   ["survived", stamp("SURVIVED", "#2f7d4a", 5)], ["stayed-in", stamp("STAYED IN", "#2f7d4a", -6)], ["recovery-day", stamp("RECOVERY DAY", "#c99a2e", 4, 54)],
   ["let-it-ring", stamp("LET IT RING", "#c99a2e", -4, 56)], ["rsvp-no", stamp("RSVP: NO", "#c3161c", 7)], ["left-early", stamp("LEFT EARLY", "#2f7d4a", -7, 58)],
-  ["dnd", `<div class="hang"><i></i><b>DO NOT<br>DISTURB</b></div>`],
+  ["dnd", `<svg width="232" height="452" viewBox="-6 -6 232 452"><path d="M20 0H200A20 20 0 0 1 220 20V125L154.3 102.8A45 45 0 1 0 146.9 120.8L220 150V420A20 20 0 0 1 200 440H20A20 20 0 0 1 0 420V20A20 20 0 0 1 20 0Z" fill="#fad00c" stroke="#14130f" stroke-width="6" stroke-linejoin="round"/><text x="110" y="300" text-anchor="middle" font-family="M" font-weight="800" font-size="40" fill="#14130f">DO NOT</text><text x="110" y="346" text-anchor="middle" font-family="M" font-weight="800" font-size="40" fill="#14130f">DISTURB</text></svg>`],
   ...[["full", 4, "#5aa05a"], ["half", 2, "#fad00c"], ["low", 1, "#e07a2e"], ["flat", 0, "#c3161c"]].map(([n, k, c]) => [`battery-${n}`, `<div class="bat"><div class="body">${Array.from({ length: 4 }, (_, i) => `<i style="background:${i < k ? c : "transparent"}"></i>`).join("")}</div><div class="nub"></div></div>`]),
-  ["tea", `<div class="tea"><div class="steam">~ ~</div><div class="cup"></div><div class="handle"></div></div>`],
+  ["tea", `<svg width="260" height="270" viewBox="0 0 260 270"><g fill="none" stroke="#9a9184" stroke-width="7" stroke-linecap="round"><path d="M80 70c-14-14 14-26 0-42"/><path d="M118 74c-14-16 14-30 0-50"/><path d="M156 70c-14-14 14-26 0-42"/></g><path d="M186 120h14a34 34 0 0 1 0 68h-16" fill="none" stroke="#14130f" stroke-width="9"/><path d="M40 96h150v110a40 40 0 0 1-40 40H80a40 40 0 0 1-40-40Z" fill="#f6efe0" stroke="#14130f" stroke-width="9" stroke-linejoin="round"/><path d="M50 110h130" stroke="#8a5a34" stroke-width="12" stroke-linecap="round"/></svg>`],
   ["hoodini-ledge", `<img src="hid-ledge.png" style="height:240px">`], ["hoodini-side", `<img src="hid-side.png" style="height:300px">`],
 ];
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
