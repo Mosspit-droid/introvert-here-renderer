@@ -18,7 +18,7 @@ const HIDE = { "week-3": "Week 3", "day-9-4": "Week 9, Thursday", "month-5": "Ma
 // silhouette standing by the tabs (hard: black on the dark version, white on the light one).
 const HTYPE = ["ledge", "side", "shadow", "ledge", "side", "shadow", "ledge", "side", "shadow", "ledge", "side", "shadow"];
 const HSPOT = { ledge: (k) => `left:${560 + (k * 97) % 360}px;bottom:0;width:130px`, side: (k) => `left:0;top:${260 + (k * 131) % 560}px;height:130px`,
-  shadow: (k) => `left:1520px;top:${520 + (k * 61) % 300}px;height:118px` };
+  shadow: (k) => `left:1470px;top:${520 + (k * 61) % 300}px;height:118px` };
 let hideN = 0;
 
 const tabs = (on) => `<nav class="tabs">${[["cover", "COVER"], ["year", "YEAR"], ["months", "MONTHS"], ["weeks", "WEEKS"], ["days", "DAYS"], ["extras", "EXTRAS"], ["notes", "NOTES"]].map(([id, t]) => `<a href="#${id}"${on === id ? ' class="on"' : ""}>${t}</a>`).join("")}<a class="exit" href="#exit">EXIT</a></nav>`;
@@ -35,7 +35,7 @@ const lines = (n) => '<div class="ln"></div>'.repeat(n);
 const checks = (n) => '<div class="chk"><i></i></div>'.repeat(n);
 
 // ---------- cover, how to use ----------
-page("cover", "cover", `<div class="cvl"><img src="${LOGO}" class="cvlogo"><div class="t">The<br>Escape<br>Plan<span>.</span></div><div class="s">A planner for people<br>who’d rather not.</div>${YEAR ? `<div class="yr-badge">${YEAR} + undated</div>` : ""}<a class="start" href="#how">How to use it →</a></div><div class="art" style="right:150px;top:60px;bottom:60px;width:760px"><img src="art-moto.jpg" style="object-position:50% 72%"></div>`);
+page("cover", "cover", `<div class="cvl"><img src="${LOGO}" class="cvlogo"><div class="t">The<br>Escape<br>Plan<span>.</span></div><div class="s">A planner for people<br>who’d rather not.</div>${YEAR ? `<div class="yr-badge">${YEAR} + undated</div>` : ""}<a class="start" href="#how">How to use it →</a></div><div class="art" style="right:200px;top:60px;bottom:60px;width:700px"><img src="art-moto.jpg" style="object-position:50% 72%"></div>`);
 page("how", "cover", `${head("BEFORE YOU START", "How to use this.", "Five minutes now saves small talk later.")}<div class="two"><div class="howtx">
 <p><b>On a tablet:</b> open this file in GoodNotes, Notability, Samsung Notes, Noteshelf or any app that lets you write on a PDF. Write with a stylus or a finger.</p>
 <p><b>The tabs on the right work on every page.</b> Tap one to jump there. Tap a day on a week to open that day. Tap a week number to open that week.</p>
@@ -103,8 +103,8 @@ page("notes", "notes", `<div class="two"><div>${head("NOTES", "Notes.", "Lined, 
 for (const [k, t, cls] of [["line", "Things I thought of saying but didn’t.", "nlined"], ["dot", "Notes.", "ndots"], ["grid", "Notes.", "ngrid"]]) for (let i = 1; i <= 5; i++) page(`note-${k}-${i}`, "notes", `${head(`NOTES · ${k === "line" ? "LINED" : k === "dot" ? "DOTTED" : "SQUARED"} ${i}`, t, "")}<div class="${cls}"></div>${foot("Nobody else will read this.")}`);
 
 // ---------- ring, exit ----------
-page("ring", "days", `<div class="big" style="right:auto;width:720px"><p class="kick">PHONE RINGING?</p><div class="huge" style="font-size:150px">Let it<br>ring<span style="color:var(--acc)">.</span></div><p class="sub" style="font-size:26px">If it matters, they’ll leave a message.<br>They won’t.</p><a class="start" href="#days">Back to your day →</a></div><div class="art" style="right:150px;top:60px;bottom:60px;width:680px"><img src="art-ring.jpg" style="object-position:50% 70%"></div>`);
-page("exit", "", `<div class="big" style="left:110px;right:auto;width:700px"><div class="huge" style="font-size:150px">Do Not<br>Disturb<span style="color:var(--acc)">.</span></div><p class="sub" style="font-size:30px">Hold this up to anyone who tries.</p><a class="start" href="#cover">Come back in, if you must →</a></div><div class="art" style="right:150px;top:60px;bottom:60px;width:680px"><img src="art-door.jpg"></div>`);
+page("ring", "days", `<div class="big" style="right:auto;width:720px"><p class="kick">PHONE RINGING?</p><div class="huge" style="font-size:150px">Let it<br>ring<span style="color:var(--acc)">.</span></div><p class="sub" style="font-size:26px">If it matters, they’ll leave a message.<br>They won’t.</p><a class="start" href="#days">Back to your day →</a></div><div class="art" style="right:200px;top:60px;bottom:60px;width:620px"><img src="art-ring.jpg" style="object-position:50% 70%"></div>`);
+page("exit", "", `<div class="big" style="left:110px;right:auto;width:700px"><div class="huge" style="font-size:150px">Do Not<br>Disturb<span style="color:var(--acc)">.</span></div><p class="sub" style="font-size:30px">Hold this up to anyone who tries.</p><a class="start" href="#cover">Come back in, if you must →</a></div><div class="art" style="right:200px;top:60px;bottom:60px;width:620px"><img src="art-door.jpg"></div>`);
 
 const css = fs.readFileSync("planner.css", "utf8");
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>The Escape Plan</title><style>${css}</style></head><body class="${theme}">${pages.join("\n")}</body></html>`;
