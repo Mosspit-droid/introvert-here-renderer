@@ -2340,7 +2340,7 @@ ${g0.etsyUrl ? `<p class="note">Prefer Etsy? <a id="etsy" href="#" rel="noopener
 // The mascot (Barry's hoodie character, brand-logos/mascot/): a short message with him in a pose, for empty or lost
 // pages. The "sticker" versions (white outline) are used because most of the site is dark.
 function mascotMsg(pose, title, line, href, cta) {
-  return `<div class="mascot-msg"><img src="/s/mascot-${pose}-sticker.png?v=1" alt="" width="200" data-hood="${pose === "sit" ? "basket" : "lost"}"><h1>${title}</h1><p class="muted">${line}</p><a class="btn" href="${href}">${cta}</a></div>`;
+  return `<div class="mascot-msg"><img src="${pose === "peek" ? "/s/mascot-peek2.png?v=1" : `/s/mascot-${pose}-sticker.png?v=1`}" alt="" width="${pose === "peek" ? 130 : 200}" data-hood="${pose === "sit" ? "basket" : "lost"}"><h1>${title}</h1><p class="muted">${line}</p><a class="btn" href="${href}">${cta}</a></div>`;
 }
 function basketPage() {
   const script = `
