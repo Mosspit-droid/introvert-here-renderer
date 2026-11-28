@@ -3,7 +3,7 @@
 import fs from "node:fs"; import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const theme = process.argv[2] || "dark", YEAR = +process.argv[3] || 0;
-const LOGO = theme === "dark" ? "logo-wide.png" : "logo-black.png";
+const LOGO = theme === "dark" ? "logo-wide.png" : "logo-black-wide.png";
 const ARROW = theme === "dark" ? "#f2ead8" : "#2a2622";
 const fix = (t) => t.toLowerCase().replace(/^./, (c) => c.toUpperCase()).replace(/\bi\b/g, "I").replace(/\bi’(m|ve|d|ll)\b/g, "I’$1").replace(/colombia/g, "Colombia").replace(/wolverhampton/g, "Wolverhampton");
 const EXC = JSON.parse(fs.readFileSync("excuses.json", "utf8")).map(fix);
@@ -42,7 +42,7 @@ page("welcome", "cover", `<div class="two"><div class="letter">${head("A WORD BE
 <p>Write in it as much or as little as you like. Nobody is checking. That’s rather the point.</p>
 <p>I’ll be around, though you probably won’t see me.</p>
 <p class="sig">Hoodini</p><p class="small">Introvert Here</p><a class="start" href="#how">How to use it →</a></div>
-<img src="mascot-wave-sticker.png" style="width:260px;flex:none;align-self:flex-end;margin:0 60px 40px 0"></div>${foot("This is the longest conversation we’ll have.")}`);
+<img src="hi-wave.png" style="width:260px;flex:none;align-self:flex-end;margin:0 60px 40px 0"></div>${foot("This is the longest conversation we’ll have.")}`);
 page("how", "cover", `${head("BEFORE YOU START", "How to use this.", "Five minutes now saves small talk later.")}<div class="two"><div class="howtx">
 <p><b>On a tablet:</b> open this file in GoodNotes, Notability, Samsung Notes, Noteshelf or any app that lets you write on a PDF. Write with a stylus or a finger.</p>
 <p><b>The tabs on the right work on every page.</b> Tap one to jump there. Tap a day on a week to open that day. Tap a week number to open that week.</p>
@@ -93,7 +93,7 @@ page("x-rsvp", "extras", `${head("THE EXTRAS", "Do I have to go?", "The RSVP flo
 <div class="nd" style="left:380px;top:20px;width:360px">Someone has invited you to something.</div><div class="nd" style="left:380px;top:180px;width:360px">Is it your own wedding?</div><div class="lab" style="left:240px;top:200px">NO</div><div class="lab" style="left:850px;top:200px">YES</div>
 <div class="nd" style="left:40px;top:350px;width:320px">Will there be other people?</div><div class="nd" style="left:770px;top:350px;width:320px">Could you elope instead?</div><div class="lab" style="left:215px;top:470px">YES</div><div class="lab" style="left:945px;top:470px">ALWAYS</div>
 <div class="nd" style="left:40px;top:540px;width:340px">Will someone suggest icebreakers?</div><div class="nd" style="left:770px;top:540px;width:320px">Then you have your answer.</div><div class="lab" style="left:215px;top:655px">PROBABLY</div>
-<div class="nd no" style="left:60px;top:725px;width:280px;font-size:26px">Also no.</div><div class="nd no" style="left:420px;top:665px;width:280px">No.</div></div><img src="mascot-walk.png" class="peek">`);
+<div class="nd no" style="left:60px;top:725px;width:280px;font-size:26px">Also no.</div><div class="nd no" style="left:420px;top:665px;width:280px">No.</div></div><img src="hi-walk.png" class="peek">`);
 for (let i = 1; i <= 10; i++) page(`x-event-${i}`, "extras", `${head(`EVENT SURVIVAL PLAN ${i} OF 10`, "Event survival plan.", "For the ones you couldn’t get out of. Fill it in before you go.")}<div class="form">${[["The event", "What, where, and whose fault it is"], ["Date and time", "Arrival time (late)"], ["Exit route", "Nearest door, back door, window"], ["Leaving time", "Earliest acceptable. Then earlier."], ["Cover story", `Today’s excuse, or <a href="#x-excuses">one of your own</a>`], ["Safe person", "Someone to stand near who won’t make you talk"], ["Fake phone call", "When you’ll take it, and from whom"], ["Topics to avoid", "All of them"], ["Social battery on arrival", bat], ["Recovery booked for", "The day after. And the day after that."]].map(([a, b]) => `<div class="fld">${a}<small>${b}</small></div>`).join("")}</div>${i < 10 ? `<a class="nextp" href="#x-event-${i + 1}">Next plan →</a>` : ""}${foot("Ten of these. You’ll need them.")}`);
 page("x-excuses", "extras", `${head("THE EXTRAS", "Excuses of your own.", "There’s a new one on every day of this planner. Write your own here: the best are the ones nobody would question. Or understand.")}<div class="two" style="gap:40px"><div style="flex:1">${lines(18)}</div><div style="flex:1">${lines(18)}</div></div>${foot("Write them down before you need them.")}`);
 for (let p = 1; p <= 2; p++) page(`x-reply-${p}`, "extras", `${head(`PEOPLE I OWE A REPLY · ${p} OF 2`, "People I owe a reply.", "Sorted by how long you’ve been ignoring them.")}<table class="tbl"><tr><th>Who</th><th>What they asked</th><th>Days ignored</th><th>Will I ever</th></tr>${"<tr><td></td><td></td><td></td><td>☐ Yes ☐ No ☐ Ha</td></tr>".repeat(14)}</table>${p < 2 ? `<a class="nextp" href="#x-reply-2">Next →</a>` : ""}${foot("They’ll assume you’re busy. Let them.")}`);
