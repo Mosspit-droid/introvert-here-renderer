@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700&display=swap" rel="stylesheet">
+<style>*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:Montserrat,sans-serif;color:#fff}
+.s{position:absolute;inset:0;opacity:0;overflow:hidden}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse 70% 65% at 50% 50%,#231d1a,#0d0b0a 70%,#000)}
+.cap{position:absolute;left:40px;right:40px;bottom:150px;text-align:center;font-weight:500;font-size:50px;letter-spacing:.18em;text-transform:uppercase;text-shadow:0 2px 18px #000}
+.dim{position:absolute;inset:0;background:radial-gradient(ellipse 70% 70% at 50% 45%,transparent 45%,rgba(0,0,0,.75))}
+img{position:absolute}
+</style></head><body>
+<div class="s" id="sP"><img src="art/presents-white.png" style="left:140px;top:820px;width:800px"></div>
+<div class="s" id="sD1"><div class="bg"></div><img id="d1" src="art/doris-1.png"><div class="cap">Every wrong answer…</div></div>
+<div class="s" id="sM1"><img id="m1" src="art/aunt-doris-pages.png" style="left:0;top:420px;width:1080px"><div class="dim" style="top:420px;bottom:420px"></div><div class="cap">19 puzzles</div></div>
+<div class="s" id="sD2"><div class="bg"></div><img id="d2" src="art/doris-2.png"><div class="cap">…she gets closer</div></div>
+<div class="s" id="sM2"><img id="m2" src="art/aunt-doris-main.png" style="left:0;top:420px;width:1080px"><div class="dim" style="top:420px;bottom:420px"></div><div class="cap">Just you and a pen</div></div>
+<div class="s" id="sD3"><div class="bg"></div><img id="d3" src="art/doris-3.png"></div>
+<div class="s" id="sD4"><div class="bg"></div><img id="d4" src="art/doris-4.png"></div>
+<div class="s" id="sT"><img id="tt" src="art/title-top.png" style="left:40px;top:600px;width:1000px"><img id="td" src="art/title-drips.png" style="left:40px;top:940px;width:1000px;transform-origin:50% 0"><div class="cap" id="tc" style="bottom:560px;letter-spacing:.12em;font-size:42px">Part One free<br>introverthere.com</div></div>
+<div class="s" id="sL"><img src="art/logo-wide-trim.png" style="left:150px;top:840px;width:780px"><div style="position:absolute;left:0;right:0;top:1010px;text-align:center;font-weight:700;font-size:56px">introverthere.com</div></div>
+<script>
+const $=id=>document.getElementById(id), c=x=>Math.max(0,Math.min(1,x)), e=x=>{x=c(x);return x*x*(3-2*x)};
+const win=(t,a,b,f=0.45)=>Math.min(e((t-a)/f),e((b-t)/f));
+const SH=[['sP',0.1,1.9],['sD1',2.2,3.7],['sM1',4.0,5.4],['sD2',5.7,7.1],['sM2',7.4,8.8],['sD3',9.1,10.1],['sD4',10.25,10.95]];
+const DS={d1:[227,270,1.2,1500],d2:[292,430,1.5,1560],d3:[399,589,1.9,1680],d4:[557,677,2.9,1900]};
+window.frame=t=>{ if(t<0)t=13.4;
+  SH.forEach(([id,a,b])=>$(id).style.opacity=win(t,a,b, id==='sD4'?0.08:(id==='sD3'?0.3:0.45)));
+  for(const k in DS){const [w,h,sc,bot]=DS[k]; const z=1+0.06*c((t-2)/10); const W=w*sc*z;
+    const el=$(k); el.style.width=W+'px'; el.style.left=(540-W/2)+'px'; el.style.top=(bot-h*sc*z)+'px';}
+  $('m1').style.transform=`scale(${1.02+0.05*c((t-4)/1.4)})`; $('m2').style.transform=`scale(${1.02+0.05*c((t-7.4)/1.4)})`;
+  // title bleeds: letters fade up, then the drips run down
+  $('sT').style.opacity=Math.min(e((t-11.4)/0.5), e((14.0-t)/0.35));
+  const run=c((t-11.9)/2.0); $('td').style.transform=`scaleY(${0.05+2.2*run*(2-run)/1})`; $('td').style.opacity=e((t-11.85)/0.2);
+  $('tc').style.opacity=e((t-13.0)/0.4);
+  $('sL').style.opacity=e((t-14.1)/0.35);
+};
+frame(-1);
+</script></body></html>
