@@ -101,3 +101,9 @@ they need.
 5. **Listing pictures:** a tablet on a desk showing the planner, made the same way as the Aunt Doris photos, plus page
    previews and the AGM and Find Your Range pictures.
 6. **Hand-over to the app thread** for the Etsy listing and Core (as a digital product, like Aunt Doris).
+
+## Covers (Barry, 28 Nov)
+
+- Main cover: Hoodini jumping the hedge on a motorbike. Alternates (inside the PDF, Spares section): arms out in the
+  rain; digging through the wall with a spoon. They're homages to famous escape films. **Never name the films** in the
+  Etsy title, description, tags or pictures. The spoon cover stays an alternate only, not a main listing photo.
