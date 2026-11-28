@@ -10,7 +10,6 @@ const S = [
   ["dnd", `<div class="hang"><i></i><b>DO NOT<br>DISTURB</b></div>`],
   ...[["full", 4, "#5aa05a"], ["half", 2, "#fad00c"], ["low", 1, "#e07a2e"], ["flat", 0, "#c3161c"]].map(([n, k, c]) => [`battery-${n}`, `<div class="bat"><div class="body">${Array.from({ length: 4 }, (_, i) => `<i style="background:${i < k ? c : "transparent"}"></i>`).join("")}</div><div class="nub"></div></div>`]),
   ["tea", `<div class="tea"><div class="steam">~ ~</div><div class="cup"></div><div class="handle"></div></div>`],
-  ...["stand", "walk", "wave", "sit", "head"].map((n) => [`hoodini-${n}`, `<img src="mascot-${n}-sticker.png" style="height:300px">`]),
   ["hoodini-ledge", `<img src="hid-ledge.png" style="height:240px">`], ["hoodini-side", `<img src="hid-side.png" style="height:300px">`],
 ];
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -30,6 +29,10 @@ fs.writeFileSync("stickers.html", html);
 const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1400, height: 1000 } });
 await pg.goto("file://" + process.cwd() + "/stickers.html"); await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(400);
 for (const [n] of S) await (await pg.$("#" + n)).screenshot({ path: `stickers/${n}.png`, omitBackground: true });
+// hi-res Hoodini stickers (Barry's art, edges cleaned by clean.py) go in as they are
+const HI = ["stand", "walk", "tea", "dnd", "write", "duvet", "shrug", "headphones", "beanbag", "wave"];
+for (const n of HI) fs.copyFileSync(`hoodini-hi/hoodini-${n}.png`, `stickers/hoodini-${n}.png`);
+S.push(...HI.map((n) => [`hoodini-${n}`]));
 // a sheet showing them all, on dark and on cream
 for (const [bg, nm] of [["#23211e", "dark"], ["#f6efe0", "light"]]) {
   const sheet = `<!doctype html><html><body style="margin:0;background:${bg};width:1600px;padding:40px;display:flex;flex-wrap:wrap;gap:30px;align-items:center;justify-content:center">${S.map(([n]) => `<img src="stickers/${n}.png" style="max-height:200px;max-width:340px">`).join("")}</body></html>`;
