@@ -14,7 +14,11 @@ const monthWeeks = (m) => { const a = Math.floor((m - 1) * NW / 12) + 1, b = Mat
 
 // Hoodini hides on twelve pages (always the same ones), listed on the checklist page at the back.
 const HIDE = { "week-3": "Week 3", "day-9-4": "Week 9, Thursday", "month-5": "May’s page", "week-17": "Week 17", "x-bingo": "Party bingo", "day-22-1": "Week 22, Monday", "note-dot-3": "Dotted notes, page 3", "week-31": "Week 31", "x-reply-2": "People I owe a reply, page 2", "day-40-6": "Week 40, Saturday", "x-weather": "Reasons not to leave the house", "day-51-3": "Week 51, Wednesday" };
-const HIDEPOS = [[1310, 980, 0], [60, 1120, 20], [1180, 40, -15], [900, 1130, 10], [1330, 600, -10], [400, 1135, 0], [1300, 1110, 15], [30, 560, -20], [1280, 300, 5], [760, 30, 180], [1320, 1050, -5], [1150, 1135, 0]];
+// Hoodini's hiding pictures (Barry's, 28 Nov): over the bottom edge (easy), round the left edge (medium), and a
+// silhouette standing by the tabs (hard: black on the dark version, white on the light one).
+const HTYPE = ["ledge", "side", "shadow", "ledge", "side", "shadow", "ledge", "side", "shadow", "ledge", "side", "shadow"];
+const HSPOT = { ledge: (k) => `left:${560 + (k * 97) % 360}px;bottom:0;width:130px`, side: (k) => `left:0;top:${260 + (k * 131) % 560}px;height:130px`,
+  shadow: (k) => `left:1520px;top:${520 + (k * 61) % 300}px;height:118px` };
 let hideN = 0;
 
 const tabs = (on) => `<nav class="tabs">${[["cover", "COVER"], ["year", "YEAR"], ["months", "MONTHS"], ["weeks", "WEEKS"], ["days", "DAYS"], ["extras", "EXTRAS"], ["notes", "NOTES"]].map(([id, t]) => `<a href="#${id}"${on === id ? ' class="on"' : ""}>${t}</a>`).join("")}<a class="exit" href="#exit">EXIT</a></nav>`;
@@ -22,7 +26,7 @@ const foot = (t) => `<img class="logo" src="${LOGO}"><div class="foot">${t}</div
 const pages = [];
 const page = (id, tab, inner, opt = {}) => {
   let hide = "";
-  if (HIDE[id]) { const [x, y, r] = HIDEPOS[hideN++ % HIDEPOS.length]; hide = `<img class="hid" src="mascot-head.png" style="left:${x}px;top:${y}px;transform:rotate(${r}deg)">`; }
+  if (HIDE[id]) { const t = HTYPE[hideN % HTYPE.length], img = t === "shadow" ? (theme === "dark" ? "hid-shadow.png" : "hid-glow.png") : `hid-${t}.png`; hide = `<img class="hid" src="${img}" style="${HSPOT[t](hideN)}">`; hideN++; }
   pages.push(`<section class="pg${opt.cls ? " " + opt.cls : ""}" id="${id}">${inner}${hide}${opt.notabs ? "" : tabs(tab)}</section>`);
 };
 const head = (kick, h, sub) => `<p class="kick">${kick}</p><h1>${h}</h1>${sub ? `<p class="sub">${sub}</p>` : ""}`;

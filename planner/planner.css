@@ -60,4 +60,4 @@ h3{margin:0 0 4px;font-size:20px;font-weight:800}small{color:var(--soft);font-si
 .ndots{height:900px;background-image:radial-gradient(var(--soft) 1.6px,transparent 1.8px);background-size:40px 40px}
 .ngrid{height:900px;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:40px 40px}
 .big{position:absolute;left:110px;right:280px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center}.huge{font-weight:800;font-size:200px;line-height:.95}
-.hid{position:absolute;width:46px;opacity:.85;z-index:5}
+.hid{position:absolute;z-index:5}
