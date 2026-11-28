@@ -1,4 +1,4 @@
-# Nothing Planned: the Introvert Here planner (plan)
+# The Escape Plan: the Introvert Here planner (plan)
 
 Draft for Barry, 28 Nov 2026. Nothing is built beyond three sample pages. Change anything.
 
@@ -86,7 +86,7 @@ they need.
 
 ## What still needs deciding (one at a time, when we get there)
 
-1. The name: "Nothing Planned" or something else.
+1. Name: **The Escape Plan** (Barry, 28 Nov).
 2. Weeks starting Monday (UK) or Sunday (US), or both versions.
 3. Bank holidays in the 2027 calendar: none (simplest), UK, or UK and US.
 4. Price: somewhere around £12.99 to £14.99 including VAT, once it's built and we can see it.
