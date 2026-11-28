@@ -54,7 +54,7 @@ Every page links back up: day to its week, week to its month, month to the year.
   "Will someone suggest icebreakers?" leading to "Also no.")
 - **Event survival plan** (ten copies): the event, arrival time (late), exit route, cover story, the person to stand
   near, the moment you'll pretend to take a call, recovery booked for.
-- **The excuse bank:** your 100 excuses, plus pages to write your own.
+- **Excuses of your own:** a page to write your own (the 371 excuses are one per daily page; no separate bank, Barry 28 Nov).
 - **People I owe a reply:** name, what they asked, days ignored, will I ever.
 - **Days without small talk:** a streak tracker for the year.
 - **Reasons not to leave the house:** a weather-style page (rain, people, it's Tuesday).
