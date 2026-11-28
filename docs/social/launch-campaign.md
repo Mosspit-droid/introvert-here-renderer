@@ -104,6 +104,8 @@ All seven channels have the Hoodini avatar (`social/profiles/avatar-1080.png`) a
 
 - **27 Nov: Etsy updated by Barry:** new About text (all six ranges, no off-Etsy links) and the shop's featured video is now the "I'll wait." Etsy cut (`social/desert/ill-wait-etsy.mp4`, 16:9, logo-only ending). Etsy's shop video is landscape; vertical videos get cropped.
 
+- **28 Nov: Aunt Doris Etsy listing video approved** ("Perfect."): a horror-trailer cut, 15 s square, slow fades through black, Doris intercut with the booklet mockups, no hug, title bleeds (drips stretch down), logo card. `social/doris/doris-trailer.html` → `aunt-doris-trailer.mp4`. Built from existing art, no AI cost.
+
 ## Standing order from Barry
 Never suggest wrapping up, stopping for the day or leaving things for later unless Barry says so. Keep going while he's working.
 
