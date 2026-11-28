@@ -84,6 +84,7 @@ save("hero-extra", strip([cell(f, esc, cw=300, ch=230, ax=120, base=226, top=.4)
 # each is placed by where his feet (or hips, when walking) are, as a fraction of the pose's width.
 km = key("hero-more.png"); mq = km.shape[1] / 2000
 def cellx(fig, s, cw, ch, ax, base, fr): im = scaled(fig, s); c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0)); c.alpha_composite(im, (round(ax - im.width * fr), base - im.height)); return c
+def centred_b(fig, sc, cw, ch): im = scaled(fig, sc); c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0)); c.alpha_composite(im, ((cw - im.width) // 2, ch - 4 - im.height)); return c
 def trim_(f): m = f[..., 3] > 128; ys = np.where(m.any(axis=1))[0]; xs_ = np.where(m.any(axis=0))[0]; return f[ys[0]:ys[-1] + 1, xs_[0]:xs_[-1] + 1]
 mf = [(trim_(km[round(140 * mq):round(580 * mq), round(x0 * mq):round(x1 * mq)]), fr) for x0, x1, fr in [(20, 345, .23), (375, 670, .6), (700, 1000, .42), (1030, 1325, .44), (1360, 1716, .45), (1718, 1930, .66)]]
 msc = 203 / mf[5][0].shape[0]
@@ -247,6 +248,27 @@ for nm_, hs_ in (("street-queue", [2.0, 2.1, 1.85, 2.15]), ("street-sale", [2.05
     if nm_ == "street-queue": scq_ = sc_
 kr_ = key("street-rain2.png"); cutr_ = round(kr_.shape[0] * .493); fr_ = figures(kr_[:cutr_]) + figures(kr_[cutr_:]); assert len(fr_) == 8, len(fr_)   # the two rows nearly touch, so they are split by hand
 save("street-rain2", strip([cellh(fr_[i], (scq_ + sc_)[i], 480, 350, 190, 346, 1) for i in range(8)]), w=480, h=350, ax=190, base=346, n=8)
+# More house party people (Barry, 28 Nov)
+# party-conga: four dancers, two kicks each: 0-1, 2-3, 4-5, 6-7 (facing right)
+pc_ = figures(key("party-conga.png"), 2); assert len(pc_) == 8, len(pc_)
+save("party-conga", strip([cellh(pc_[r * 4 + i], 2.15 * PPT / pc_[4 + i].shape[0], 460, 300, 190, 296, .55) for i in range(4) for r in range(2)]), w=460, h=300, ax=190, base=296, n=8)
+# party-host2: arms wide 0, pointing 1, back turned with hands on head 2, peering 3, head and shoulders shouting 4, tapping a glass 5
+ph_ = figures(key("party-host2.png")); assert len(ph_) == 6, len(ph_); hs_ = 2.3 * PPT / ph_[0].shape[0]
+save("party-host2", strip([centred_b(f, hs_, 460, 300) for f in ph_]), w=460, h=300, ax=230, base=296, n=6)
+# party-argue: him 0-2 (jabbing, arms up, sulking; faces right), her 3-5 (the same; faces left)
+pa_ = figures(key("party-argue.png"), 2); assert len(pa_) == 6, len(pa_)
+save("party-argue", strip([centred_b(f, 2.1 * PPT / pa_[2 if i < 3 else 5].shape[0], 480, 320) for i, f in enumerate(pa_)]), w=480, h=320, ax=240, base=316, n=6)
+# party-upstairs: the bathroom queue, her quiet 0 / talking 1, him quiet 2 / talking 3; then the loft: beanie 4, scarf 5, headphones 6, beanie nodding 7
+pu_ = figures(key("party-upstairs.png"), 2); assert len(pu_) == 8, len(pu_)
+save("party-upstairs", strip([centred_b(pu_[i], 2.1 * PPT / pu_[1].shape[0], 440, 290) for i in (0, 2, 1, 3)] + [centred_b(f, 1.45 * PPT / pu_[4].shape[0], 440, 290) for f in pu_[4:]]), w=440, h=290, ax=220, base=286, n=8)
+# party-guests: four more guests in pairs quiet / talking: granddad 0-1, purple dress 2-3, party hat 4-5, feather boa 6-7
+pg_ = figures(key("party-guests.png"), 2); assert len(pg_) == 8, len(pg_); gq_ = [1.95, 2.05, 2.3, 2.05]
+save("party-guests", strip([cellh(pg_[r * 4 + i], gq_[i] * PPT / pg_[i].shape[0], 440, 290, 170, 286, 1) for i in range(4) for r in range(2)]), w=440, h=290, ax=170, base=286, n=8)
+# party-couple: kissing 0, caught 1
+kc_ = key("party-couple.png"); cs_ = None; cc_ = []
+for hf_ in (kc_[:, :kc_.shape[1] // 2], kc_[:, kc_.shape[1] // 2:]):
+    f = trim_(hf_); cs_ = cs_ or 2.15 * PPT / f.shape[0]; cc_.append(centred_b(f, cs_, 520, 300))
+save("party-couple", strip(cc_), w=520, h=300, ax=260, base=296, n=2)
 # More supermarket people (Barry, 28 Nov), so the same faces are not everywhere.
 # shop-people2: four more shoppers standing about, in pairs quiet / talking: gym 0-1, suit 2-3, gran 4-5, student 6-7
 h2 = figures(key("shop-people2.png"), 2); assert len(h2) == 8, len(h2); q2 = [2.05, 2.15, 1.95, 2.1]
