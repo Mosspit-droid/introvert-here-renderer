@@ -97,7 +97,9 @@ async function route(request, env, ctx) {
       if (path === "/api/vote" && request.method === "POST") return await castVote(request, env);
       if (path === "/api/reward" && request.method === "POST") return await rewardApi(request, env);   // the Hoodini hunt
       if (path === "/api/doris-code" && request.method === "POST") return await dorisCodeApi(request, env);   // works on the preview too
-      if (path === "/api/doris-checkout" && request.method === "POST") return await dorisCheckout(env, url);   // explains itself on the preview   // works on the preview too (its own tally)
+      if (path === "/api/doris-checkout" && request.method === "POST") return await dorisCheckout(env, url);
+      if (path === "/api/digital-checkout" && request.method === "POST") return isPreview(env) ? json({ error: "This is the preview copy, so payments are switched off. The download page can be tried at /dl/preview-test." }, 403) : await digitalCheckout(env, url);
+      { const dm = /^\/dl\/([a-z0-9-]+)(?:\/(\d+))?$/.exec(path); if (dm) return dm[2] ? await dlFile(env, url, dm[1], +dm[2]) : await dlPage(env, url, dm[1]); }   // explains itself on the preview   // works on the preview too (its own tally)
       if (isPreview(env) && path.startsWith("/api/")) return json({ error: "This is the preview copy of the shop, so checkout is switched off." }, 403);
       if (isPreview(env) && path === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain" } });
       if (path === "/api/stripe-webhook" && request.method === "POST") return await stripeWebhook(request, env, ctx);
@@ -189,7 +191,7 @@ async function route(request, env, ctx) {
 // the US catalogue, then re-pointed at /us with dollar prices and US delivery wording (usify). A visitor who chose the
 // US is sent from the UK pages to the US ones.
 async function shopRoute(request, env, url, path, R) {
-  const shopPaths = path === "/uk" || path === "/uk/gifts" || path === "/uk/shop" || path.startsWith("/uk/p/") || path === "/uk/basket" || path === "/uk/thanks";
+  const shopPaths = path === "/uk" || path === "/uk/gifts" || path === "/uk/shop" || path.startsWith("/uk/p/") || path === "/uk/basket" || path === "/uk/thanks" || path === "/uk/distractions" || path.startsWith("/uk/d/");
   if (!shopPaths) return null;
   // Which country: the visitor's choice, or else where Cloudflare says they are. Anyone outside the five shops
   // (Barry, 28 Nov: "Everywhere else") is sent to Etsy: to the same garment's listing where there is one.
@@ -199,6 +201,7 @@ async function shopRoute(request, env, url, path, R) {
     if (chose) return Response.redirect(url.origin + chose.pre + path.slice(3) + url.search, 302);
     if (cc !== "GB") {
       let to = ETSY_SHOP;
+      if (path.startsWith("/uk/d/") && DIGITAL[path.slice(6)]) to = DIGITAL[path.slice(6)].etsy;
       if (path.startsWith("/uk/p/")) { const c = await catalog(env); for (const d of c.designs) for (const t of Object.keys(d.garments)) if (productSlug(d, t) === path.slice(6) && d.garments[t].etsyUrl) to = d.garments[t].etsyUrl; }
       return Response.redirect(to, 302);
     }
@@ -221,6 +224,8 @@ async function shopRoute(request, env, url, path, R) {
       }
       if (path === "/uk/basket") return out(basketPage());
       if (path === "/uk/thanks") return out(thanksPage());
+      if (path === "/uk/distractions") return out(distractionsPage(R));
+      if (path.startsWith("/uk/d/")) { const id = path.slice(6); if (DIGITAL[id]) return out(digitalPage(id, R)); return Response.redirect(url.origin + (R ? R.pre : "/uk") + "/distractions", 302); }
   return null;
 }
 
@@ -417,6 +422,7 @@ async function stripeWebhook(request, env, ctx) {
   if (event.type !== "checkout.session.completed" && event.type !== "checkout.session.async_payment_succeeded") return json({ ignored: event.type });
   const s = event.data.object;
   if (s.payment_status !== "paid") return json({ waiting: s.payment_status });
+  if ((s.metadata || {}).kind === "digital") { await dlRecord(env, s); await dlOrder(env, s); return json({ download: true }); }
   if ((s.metadata || {}).product === "doris") { await dorisIssue(env, s.id, !!s.livemode); return json({ game: true }); }   // not a clothing order
   const key = "shop:order:" + s.id;
   if (await env.PENDING.get(key)) return json({ duplicate: true });
@@ -520,7 +526,7 @@ header{position:relative;z-index:5}header img.wl.er{height:72px;margin-bottom:-3
 nav.top{display:flex;align-items:center;gap:clamp(10px,2.4vw,26px);font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 nav.top a{text-decoration:none;opacity:.78;white-space:nowrap}nav.top a:hover,nav.top a.on{opacity:1}nav.top a.on:not(.basket-link){border-bottom:2px solid currentColor;padding-bottom:2px}
 nav.top .basket-link{opacity:1;letter-spacing:.02em;text-transform:none}
-@media(max-width:520px){nav.top{font-size:12px;gap:10px;letter-spacing:.04em}header img{height:40px}header img.wl{height:auto;width:29vw;max-width:150px}header{--fw:min(29vw,150px)}header img.wl.er{height:auto;margin-bottom:-3.8vw}nav.top .basket-link{padding:5px 10px}}
+@media(max-width:520px){header .wrap{flex-wrap:wrap;row-gap:8px}nav.top{width:100%;justify-content:space-between;font-size:12px;gap:8px;letter-spacing:.04em}header img{height:40px}header img.wl{height:auto;width:29vw;max-width:150px}header{--fw:min(29vw,150px)}header img.wl.er{height:auto;margin-bottom:0}nav.top .basket-link{padding:5px 10px}}
 /* Front page: two doors of equal weight, then a strip from each side */
 .doors{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,22px);margin:clamp(14px,2.4vw,26px) 0 0}
 .door{position:relative;display:block;overflow:hidden;border-radius:clamp(14px,1.8vw,22px);aspect-ratio:4/5;max-height:74vh;width:100%;text-decoration:none;color:#fff;background:#000;box-sizing:border-box;border:clamp(4px,.55vw,7px) solid #f2f0ea;border-bottom-width:clamp(11px,1.5vw,19px);box-shadow:0 24px 60px rgba(0,0,0,.45);isolation:isolate}
@@ -592,6 +598,10 @@ h2{font-size:22px;margin:28px 0 8px;text-transform:uppercase;letter-spacing:.04e
 .btn{display:inline-block;background:var(--text);color:var(--bg);border:0;border-radius:8px;padding:13px 20px;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;text-align:center}
 .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
+.dbuy{display:flex;align-items:center;gap:14px;border:2px solid #fad00c;border-radius:12px;padding:12px 14px;margin:14px 0 0}.dbuy div{flex:1;min-width:0}.dbuy div b{display:block}.dbuy div span{display:block;font-size:13px;color:var(--muted,#aaa)}.dbuy .pr{font-size:20px;white-space:nowrap}
+.dtext{margin-top:18px}.dtext h3{margin:18px 0 6px;font-size:16px;text-transform:uppercase;letter-spacing:.04em}.dtext ul{margin:0;padding-left:20px;line-height:1.55}
+.dfiles{display:grid;gap:10px;margin:18px 0}.dfile{display:block;text-decoration:none;color:inherit;border:2px solid #fad00c;border-radius:12px;padding:12px 16px}.dfile b{display:block}.dfile span{font-size:13px;opacity:.7}.dfile:hover{background:rgba(250,208,12,.08)}
+@media(max-width:520px){.dbuy{flex-wrap:wrap}.dbuy .btn{width:100%}}
 .design{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;margin:20px 0 40px}.design>div{min-width:0}
 .main-img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:7%;border:4px solid #f2f0ea;background:#000;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding:2px}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:14px;cursor:pointer;opacity:.75;border:2px solid rgba(242,240,234,.45)}.vthumb{position:relative;display:inline-block;flex:none;line-height:0}.vthumb b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;text-shadow:0 1px 6px rgba(0,0,0,.8);pointer-events:none}#mainv[hidden],#main[hidden]{display:none}
@@ -877,7 +887,7 @@ function page(title, body, opts = {}) {
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} | ${SHOP_NAME}</title><meta name="description" content="${esc(opts.desc || "Clothing for introverts, quiet people and the reluctantly sociable.")}">
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ""}<link rel="icon" href="/icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800${opts.font ? "&family=" + opts.font : ""}&display=swap" rel="stylesheet"><style>${STYLE}</style></head><body${opts.body ? ` class="${opts.body}"` : opts.coll && opts.coll !== "IH" ? ` class="r-${opts.coll}" style="--fc:${FRAME[opts.coll] || FRAME.IH}"` : ""}>
-<header><div class="wrap"><a href="/uk">${opts.nav === "hub" ? `<img class="wl er" src="/logo-ER-wide.png?v=5" alt="${SHOP_NAME}: ${esc(HUB.name)}">` : (xmasOn() ? `<img class="wl xm" src="/logo-xmas.png?v=1" alt="${SHOP_NAME}">` : `<img class="wl" src="${LOGO}" alt="${SHOP_NAME}">`)}</a>${opts.noBasket ? "" : `<nav class="top"><a href="/uk/shop"${opts.nav === "shop" ? ' class="on"' : ""}>Shop</a><a href="${HUB.path}" data-gate${opts.nav === "hub" ? ' class="on"' : ""}>${esc(HUB.short)}</a><a class="basket-link" href="/uk/basket">Basket <span id="bc">0</span></a></nav>`}</div></header>
+<header><div class="wrap"><a href="/uk">${opts.nav === "hub" ? `<img class="wl er" src="/logo-ER-wide.png?v=5" alt="${SHOP_NAME}: ${esc(HUB.name)}">` : (xmasOn() ? `<img class="wl xm" src="/logo-xmas.png?v=1" alt="${SHOP_NAME}">` : `<img class="wl" src="${LOGO}" alt="${SHOP_NAME}">`)}</a>${opts.noBasket ? "" : `<nav class="top"><a href="/uk/shop"${opts.nav === "shop" ? ' class="on"' : ""}>Shop</a><a href="/uk/distractions"${opts.nav === "dist" ? ' class="on"' : ""}>Distractions</a><a href="${HUB.path}" data-gate${opts.nav === "hub" ? ' class="on"' : ""}>${esc(HUB.short)}</a><a class="basket-link" href="/uk/basket">Basket <span id="bc">0</span></a></nav>`}</div></header>
 <main class="wrap">${opts.nav === "shop" || opts.nav === "home" || opts.coll ? (opts.noXmas ? "" : xmasNotice(false)) : ""}${body}</main>
 <footer><div class="wrap"><a href="/terms">Terms</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/?change=1">Change country</a>
 <p>Introvert Here is a Mosspit Studios brand. Payments are handled securely by Stripe.</p>${STAMP ? `<p>Preview copy, updated ${esc(STAMP)}.</p>` : ""}</div></footer>
@@ -1953,9 +1963,10 @@ async function dorisCodeApi(request, env) {
 async function dorisCheckout(env, url) {
   if (isPreview(env)) return json({ error: "This is the preview copy, so payments are switched off. Use the code PREVIEW-DORIS to test." }, 403);
   if (!(await getSecret(env, "stripe_secret_key"))) return json({ error: "Payments aren’t switched on yet. Please try again soon." }, 503);
+  const dR = REGIONS[url.searchParams.get("r")] || null, dcur = dR ? dR.cur : "gbp";   // the Interaction Distractions page sells it in local money
   const form = {
-    mode: "payment", locale: "en-GB", allow_promotion_codes: "true",
-    "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "gbp", "line_items[0][price_data][unit_amount]": String(DORIS_PRICE),
+    mode: "payment", locale: dR ? dR.locale : "en-GB", allow_promotion_codes: "true",
+    "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": dcur, "line_items[0][price_data][unit_amount]": String(DIGITAL["aunt-doris"].online[dcur] || DORIS_PRICE),
     "line_items[0][price_data][product_data][name]": "Escape From Aunt Doris: the full game",
     "line_items[0][price_data][product_data][description]": "The whole game, on this device and any other with your unlock code.",
     "metadata[product]": "doris", "payment_intent_data[metadata][product]": "doris",
@@ -1974,6 +1985,125 @@ async function dorisThanks(env, url) {
 <h2 style="font-family:Montserrat;color:#f6efe0;font-size:24px;text-transform:uppercase">Unlocked. Thank you.</h2><p>The whole game is open on this device.</p>
 <p>Playing on another phone or computer? Use this code:</p><p class="vcode" style="justify-content:center;margin:6px auto 4px"><span>${esc(code)}</span></p><p class="note">Keep it somewhere. We’ve also emailed your receipt.</p>
 <p><a class="btn" href="${HUB.path}/aunt-doris?go=1">Carry on escaping</a></p></section></div>`, { nav: "hub", noindex: true }), 200, { "Set-Cookie": dorisCookie(code) });
+}
+
+// ---------------- Interaction Distractions: downloads sold on the site (Barry, 29 Nov) ----------------
+// Things that aren't clothing: The Escape Plan (digital planner) and Escape From Aunt Doris (the screen-free PDF, plus
+// the online game's unlock). Same prices as Etsy (Barry, 29 Nov). Bought one at a time through Stripe Checkout, no
+// delivery. The files live in R2 under digital/<id>/ (private: nothing serves that folder except /dl/ below). Each
+// purchase gets a random token: /dl/<token> lists the downloads for 7 days (Barry, 29 Nov), checked against Stripe.
+// Planner buyers here also get the light 2027 versions (no 20 MB limit off Etsy). Only the five country shops sell
+// these; everyone else is sent to Etsy (selling downloads straight to EU buyers would need EU VAT registration).
+const DIGITAL = {
+  "escape-plan": { name: "The Escape Plan", sub: "Digital planner · 2027 and undated", etsy: "https://www.etsy.com/listing/4627941141",
+    price: { gbp: 1299, usd: 1599, cad: 2199, aud: 2499, nzd: 2799 },
+    pics: ["plan-01", "plan-02", "plan-03", "plan-04", "plan-05", "plan-06", "plan-07", "plan-08", "plan-09", "plan-10", "plan-11", "plan-12", "plan-13", "plan-14"],
+    lede: "A proper planner for people who’d rather not have plans.",
+    body: `<p>The Escape Plan works every day like any good planner: year, months, weeks and days, all linked, with tabs you can tap from any page. The jokes stay in the headings, the side panels and the Extras, never in the way of your week.</p>
+<h3>What you get</h3><ul><li>Digital planner, dark: undated, 504 pages</li><li>Digital planner, light: the same, on warm cream</li><li>2027 dated planners, weeks starting Monday or Sunday, in dark <b>and light</b> (the light ones are a bonus for buying here)</li><li>Printables in A4, A5 and US Letter (49 pages each, light on ink)</li><li>25 stickers</li></ul>
+<h3>Inside every planner</h3><ul><li>The year, at a safe distance</li><li>12 months, each with a month in review</li><li>53 weeks, with a social battery for every day</li><li>371 daily pages, each with a different excuse</li><li>The Extras: the RSVP flowchart (every route ends at “No”), event survival plans, people I owe a reply, party bingo, out-of-office lines, the Annual General Meeting (of one) and more</li><li>Hoodini is hiding on twelve pages. There is no prize.</li></ul>
+<p class="note">Works in GoodNotes, Notability, Samsung Notes, Noteshelf and any app that lets you write on a PDF. Instant download; nothing is posted.</p>`,
+    files: [["The Escape Plan - dark.pdf", "Undated, dark"], ["The Escape Plan - light.pdf", "Undated, light"], ["The Escape Plan 2027 - weeks start Monday.pdf", "2027, Monday start, dark"], ["The Escape Plan 2027 - weeks start Sunday.pdf", "2027, Sunday start, dark"],
+      ["The Escape Plan 2027 - weeks start Monday - light.pdf", "2027, Monday start, light"], ["The Escape Plan 2027 - weeks start Sunday - light.pdf", "2027, Sunday start, light"], ["The Escape Plan - printables and stickers.zip", "Printables (A4, A5, US Letter) and 25 stickers"]] },
+  "aunt-doris": { name: "Escape From Aunt Doris", sub: "Printable escape room · screen-free", etsy: ETSY_SHOP,
+    price: { gbp: 999, usd: 1299, cad: 1699, aud: 1999, nzd: 2199 },
+    pics: ["doris-l1", "doris-l2", "doris-l3", "doris-l4", "doris-l5", "doris-l6"],
+    lede: "She’s at every party. Now she’s in a printable escape room.",
+    body: `<p>You promised you’d show your face at your cousin Gareth’s housewarming. Your face has been shown. Now you need to get home. Unseen. Unchatted-to. Unhugged. Because somewhere in this house is Gareth’s mum.</p>
+<h3>Two ways to play</h3><ul><li><b>The screen-free booklet:</b> a 37-page A4 PDF that works like a gamebook. Print it, grab a pen, and look your answers up in the index at the back. No website, no app, no phone.</li><li><b>Online:</b> play in your browser. Part One is free; unlock the rest for one payment, on any device.</li></ul>
+<p class="note">One player. About an hour. No gore: the stakes are a hug.</p>`,
+    files: [["Escape From Aunt Doris.pdf", "The screen-free booklet (37 A4 pages)"]],
+    online: { gbp: 499, usd: 599, cad: 799, aud: 899, nzd: 999 } },
+};
+const DL_DAYS = 7, DL_MAX = 60;
+const dlMoney = (p, cur) => (cur === "gbp" ? "£" : "$") + (p / 100).toFixed(2);
+function distractionsPage(R) {
+  const cur = R ? R.cur : "gbp";
+  const tiles = Object.entries(DIGITAL).map(([id, d]) => `<a class="tile" style="--fc:#fad00c" href="/uk/d/${id}"><img loading="lazy" src="/s/${d.pics[0]}.jpg" alt="${esc(d.name)}"><div class="cap"><div><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><span>${dlMoney(d.price[cur], cur)}</span></div></div></a>`).join("");
+  return page("Interaction Distractions", `<h1>Interaction Distractions</h1><p class="muted">Things to do instead of talking to people. Instant downloads; nothing is posted.</p><div class="grid">${tiles}</div>`, { nav: "dist" });
+}
+function digitalPage(id, R) {
+  const d = DIGITAL[id], cur = R ? R.cur : "gbp", rk = R ? R.key : "";
+  const pics = d.pics.map((p) => `/s/${p}.jpg`);
+  const script = `var P=${JSON.stringify(pics)},i=0;function $(x){return document.getElementById(x)}
+function show(k){i=(k+P.length)%P.length;$('main').src=P[i];$('count').textContent=(i+1)+' / '+P.length;[].forEach.call($('thumbs').children,function(t,n){t.className=n===i?'on':''})}
+$('thumbs').innerHTML=P.map(function(p,n){return '<img src="'+p+'" data-i="'+n+'" alt="">'}).join('');
+document.addEventListener('click',function(e){if(e.target.dataset.i)show(+e.target.dataset.i)});$('prev').onclick=function(){show(i-1)};$('next').onclick=function(){show(i+1)};
+(function(){var el=document.querySelector('.stage'),x0=null;el.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});el.addEventListener('touchend',function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40)show(i+(dx<0?1:-1))},{passive:true})})();
+show(0);
+function buy(btn,url){btn.disabled=true;var t=btn.textContent;btn.textContent='Opening secure checkout…';fetch(url,{method:'POST'}).then(function(r){return r.json()}).then(function(o){if(o.url){location.href=o.url;return}$('bm').textContent=o.error||'Sorry, payment is unavailable right now.';btn.disabled=false;btn.textContent=t}).catch(function(){$('bm').textContent='Sorry, payment is unavailable right now.';btn.disabled=false;btn.textContent=t})}
+$('buy').onclick=function(){buy(this,'/api/digital-checkout?p=${id}&r=${rk}')};if($('buyon'))$('buyon').onclick=function(){buy(this,'/api/doris-checkout?r=${rk}')};`;
+  const online = d.online ? `<div class="dbuy"><div><b>Play online</b><span>The rest of the game in your browser</span></div><b class="pr">${dlMoney(d.online[cur], cur)}</b><button class="btn ghost" id="buyon" type="button">Unlock online</button></div><p class="note" style="margin-top:4px">Or <a href="${HUB.path}/aunt-doris" data-gate>play Part One free</a> first.</p>` : "";
+  return page(d.name, `<div class="design"><div><div class="stagefr"><div class="stage"><img id="main" class="main-img" alt="${esc(d.name)}"><button id="prev" class="nav prev" type="button" aria-label="Previous picture">‹</button><button id="next" class="nav next" type="button" aria-label="Next picture">›</button><div id="count" class="count"></div></div></div><div id="thumbs" class="thumbs"></div></div>
+<div><p class="label crumbs"><a href="/uk/distractions">← Interaction Distractions</a></p><h1 style="margin-top:4px">${esc(d.name)}</h1><p class="gag">${esc(d.lede)}</p>
+<div class="dbuy"><div><b>${d.online ? "The booklet (PDF)" : "Instant download"}</b><span>${d.online ? "Print it, play it, no screen" : "All seven files, links for 7 days"}</span></div><b class="pr">${dlMoney(d.price[cur], cur)}</b><button class="btn" id="buy" type="button">Buy now</button></div>${online}<p class="say" id="bm"></p>
+<div class="dtext">${d.body}</div></div></div>`, { nav: "dist", desc: d.lede, script });
+}
+async function digitalCheckout(env, url) {
+  const id = url.searchParams.get("p"), d = DIGITAL[id], R = REGIONS[url.searchParams.get("r")] || null, cur = R ? R.cur : "gbp", pre = R ? R.pre : "/uk";
+  if (!d) return json({ error: "That isn’t for sale here." }, 404);
+  if (!(await getSecret(env, "stripe_secret_key"))) return json({ error: "Payments aren’t switched on yet. Please try again soon." }, 503);
+  const token = [...crypto.getRandomValues(new Uint8Array(18))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+  const form = {
+    mode: "payment", locale: R ? R.locale : "en-GB", allow_promotion_codes: "true",
+    "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": cur, "line_items[0][price_data][unit_amount]": String(d.price[cur]),
+    "line_items[0][price_data][product_data][name]": d.name + (d.online ? ": the screen-free booklet (PDF)" : ": digital planner"),
+    "line_items[0][price_data][product_data][description]": "Instant download. Nothing is posted.",
+    "line_items[0][price_data][product_data][images][0]": `${url.origin}/s/${d.pics[0]}.jpg`,
+    "metadata[kind]": "digital", "metadata[product]": id, "metadata[token]": token, "metadata[shop]": R ? R.shop : "IH-UK",
+    "payment_intent_data[metadata][kind]": "digital", "payment_intent_data[metadata][product]": id,
+    "payment_intent_data[description]": `${d.name}. Your downloads (for ${DL_DAYS} days): ${url.origin}/dl/${token}`,
+    "custom_text[submit][message]": `Your download links open straight after payment, and stay open for ${DL_DAYS} days.`,
+    success_url: `${url.origin}/dl/${token}?s={CHECKOUT_SESSION_ID}`, cancel_url: `${url.origin}${pre}/d/${id}`,
+  };
+  try { const s = await stripe(env, "POST", "/checkout/sessions", form); return json({ url: s.url }); }
+  catch (e) { console.error("digital checkout", e); return json({ error: "Sorry, payment is unavailable right now." }, 502); }
+}
+// Makes (or finds) a purchase's download record from a paid Stripe session. Used by the webhook and the thank-you page.
+async function dlRecord(env, s) {
+  const m = s.metadata || {};
+  if (m.kind !== "digital" || !DIGITAL[m.product] || !/^[a-z2-9]{18}$/.test(m.token || "") || s.payment_status !== "paid") return null;
+  const key = "dl:" + m.token, old = await env.PENDING.get(key, "json");
+  if (old) return old;
+  const rec = { p: m.product, s: s.id, at: Date.now(), exp: Date.now() + DL_DAYS * 864e5, n: 0, live: !!s.livemode };
+  await env.PENDING.put(key, JSON.stringify(rec), { expirationTtl: 400 * 86400 });
+  return rec;
+}
+async function dlOrder(env, s) {   // the order list in the approvals app: a download needs no Printify order
+  const key = "shop:order:" + s.id; if (await env.PENDING.get(key)) return;
+  const d = DIGITAL[(s.metadata || {}).product] || {}, cust = s.customer_details || {};
+  const record = { session: s.id, at: Date.now(), livemode: !!s.livemode, kind: "digital", status: "delivered", note: "Download: links sent on the thank-you page and in the receipt.",
+    name: cust.name || "", email: cust.email || "", total: s.amount_total, items: [{ code: (s.metadata || {}).product, name: d.name + " (download)", quantity: 1, amount: s.amount_total }] };
+  await env.PENDING.put(key, JSON.stringify(record));
+  const list = (await env.PENDING.get("shop:orders", "json")) || []; list.unshift(record); await env.PENDING.put("shop:orders", JSON.stringify(list.slice(0, 500)));
+  if (env.ALERT_URL && env.INGEST_SECRET) await fetch(env.ALERT_URL, { method: "POST", headers: { "Content-Type": "application/json", "X-Ingest-Secret": env.INGEST_SECRET }, body: JSON.stringify({ title: record.livemode ? "New download sale" : "Test download sale", body: `${record.name} · ${d.name}`, source: "Shop", link: "/orders" }) }).catch(() => {});
+}
+async function dlPage(env, url, token) {
+  let rec = null;
+  if (isPreview(env) && token === "preview-test") rec = { p: url.searchParams.get("p") === "aunt-doris" ? "aunt-doris" : "escape-plan", exp: Date.now() + DL_DAYS * 864e5, n: 0, test: true };
+  else if (/^[a-z2-9]{18}$/.test(token)) {
+    rec = await env.PENDING.get("dl:" + token, "json");
+    const sid = url.searchParams.get("s") || "";
+    if (!rec && /^cs_/.test(sid)) { try { const s = await stripe(env, "GET", "/checkout/sessions/" + sid); if ((s.metadata || {}).token === token) rec = await dlRecord(env, s); } catch (_) {} }
+  }
+  const sorry = (h, l) => html(page("Your downloads", mascotMsg("peek", h, l, "/uk/distractions", "Interaction Distractions"), { noindex: true }));
+  if (!rec) return sorry("We can’t find that.", "If you’ve just paid, give it a minute and refresh. Still nothing? Email admin@mosspit.org and we’ll sort it.");
+  if (Date.now() > rec.exp) return sorry("These links have closed.", `Download links stay open for ${DL_DAYS} days. Email admin@mosspit.org with your receipt and we’ll open them again.`);
+  const d = DIGITAL[rec.p], left = Math.max(1, Math.ceil((rec.exp - Date.now()) / 864e5));
+  const list = d.files.map(([f, label], i) => `<a class="dfile" href="/dl/${token}/${i + 1}${rec.test ? "?p=" + rec.p : ""}"><b>${esc(label)}</b><span>${esc(f)}</span></a>`).join("");
+  return html(page("Your downloads", `<div class="dl"><h1>Thank you. Here’s ${esc(d.name)}.</h1><p class="muted">Tap each one to download it. These links stay open for ${left} more day${left === 1 ? "" : "s"}; the link is in your email receipt too.</p>
+${rec.test ? `<p class="note">Preview test page: the buttons below explain themselves instead of downloading.</p>` : ""}<div class="dfiles">${list}</div>
+${rec.p === "escape-plan" ? `<p class="note">On a tablet: open a file in GoodNotes, Notability, Samsung Notes or any PDF app. The stickers are inside the zip.</p>` : `<p class="note">Print it at 100% (“actual size”). Black and white is fine.</p>`}
+<p><a class="btn ghost" href="/uk/distractions">Back to Interaction Distractions</a></p></div>`, { nav: "dist", noindex: true }));
+}
+async function dlFile(env, url, token, n) {
+  if (isPreview(env) && token === "preview-test") return html(page("Preview", mascotMsg("peek", "This is the preview.", "On the real site this button downloads the file.", "/dl/preview-test?p=" + (url.searchParams.get("p") || "escape-plan"), "Back"), { noindex: true }));
+  const key = "dl:" + token, rec = /^[a-z2-9]{18}$/.test(token) ? await env.PENDING.get(key, "json") : null;
+  if (!rec || Date.now() > rec.exp || rec.n >= DL_MAX) return Response.redirect(url.origin + "/dl/" + token, 302);
+  const f = (DIGITAL[rec.p].files[n - 1] || [])[0]; if (!f || !env.PHOTOS) return new Response("Not found", { status: 404 });
+  const obj = await env.PHOTOS.get(`digital/${rec.p}/${f}`); if (!obj) return new Response("That file isn’t ready yet. Please email admin@mosspit.org.", { status: 404 });
+  rec.n++; await env.PENDING.put(key, JSON.stringify(rec), { expirationTtl: 400 * 86400 });
+  return new Response(obj.body, { headers: { "Content-Type": f.endsWith(".zip") ? "application/zip" : "application/pdf", "Content-Disposition": `attachment; filename="${f}"`, "Cache-Control": "private, no-store" } });
 }
 
 function dorisPage(cat, print, full) {
@@ -2061,8 +2191,8 @@ ${gameTee(cat || { designs: [], garmentOrder: [] }, ["IH-00012", "IH-00010", "IH
     const pay = `<section class="box pz chap" data-pay hidden><p class="pt">End of Part One</p><h2>She’s still out there</h2>
 <p class="coo">Doris has the photo album out. Your coat’s on, your phone’s charged, and you’re nowhere near the door.</p>
 <p>Sixteen more puzzles, in three more parts, stand between you and your sofa: the photo album, the tea round, charades, the washing-up, the loo queue, Gareth’s speech, the kids’ room, the smokers, the slow dance, the back gate and your own front door.</p>
-<p style="font-size:20px;font-weight:800;margin:14px 0 4px">Unlock the rest: £${(DORIS_PRICE / 100).toFixed(2)}</p><p class="note" style="margin-top:0">One payment. Yours to keep, on any device.</p>
-<p><button class="btn" type="button" id="dzbuy">Unlock the rest</button></p><p class="say" id="dzbm"></p>
+<p style="font-size:20px;font-weight:800;margin:14px 0 4px">Two ways to carry on</p><p class="note" style="margin-top:0">Unlock the rest online, or get the screen-free booklet to print. Both are in Interaction Distractions.</p>
+<p><a class="btn" href="/uk/d/aunt-doris" id="dzgo">Carry on escaping</a></p>
 <details class="dzhave"><summary>Already bought it? Enter your code</summary><form id="dzcf"><input id="dzci" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" aria-label="Your unlock code"><button class="btn ghost" type="submit">Unlock</button></form><p class="say" id="dzcm"></p></details></section>`;
     steps.splice(k, steps.length - k - 1, pay);
   }
@@ -2125,8 +2255,7 @@ function talkNode(s){var n=s.dataset.n,T=TALKS[n],who=s.dataset.who||'Aunt Doris
 addEventListener('pagehide',function(){tick();save()});setInterval(function(){tick();save()},5000);if(go&&prev&&prev.at>0&&!prev.fin){st=prev;show(prev.at)}else show(0);
 ${PRESENTS_JS}
 ihPresents('dorisgame',st.at>0||!!go);
-var buy=$('#dzbuy');if(buy){buy.addEventListener('click',function(){buy.disabled=true;buy.textContent='Opening secure checkout…';tick();save();
- fetch('/api/doris-checkout',{method:'POST'}).then(function(r){return r.json()}).then(function(o){if(o.url){location.href=o.url;return}$('#dzbm').textContent=o.error||'Sorry, payment is unavailable right now.';buy.disabled=false;buy.textContent='Unlock the rest'}).catch(function(){$('#dzbm').textContent='Sorry, payment is unavailable right now.';buy.disabled=false;buy.textContent='Unlock the rest'})});
+var buy=$('#dzcf');if(buy){var go2=$('#dzgo');if(go2)go2.addEventListener('click',function(){tick();save()});
  $('#dzcf').addEventListener('submit',function(e){e.preventDefault();var c=$('#dzci').value;fetch('/api/doris-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})}).then(function(r){return r.json()}).then(function(o){if(o.ok){tick();save();try{sessionStorage.setItem('ih_doris_go','1')}catch(_){}location.reload()}else $('#dzcm').textContent=o.error}).catch(function(){$('#dzcm').textContent='Couldn’t check that just now. Try again.'})})}})();` });
 }
 
