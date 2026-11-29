@@ -7,7 +7,7 @@ Throughout: look must match MEET HOODINI (doorbell): detailed room, cool blue ni
   one dart already in the LEFT side of the calendar, he throws a second (also left), cut. Calendar hangs on a nail through the loop in the middle of the spiral binding.
 2 Montage: real planner pages, each with a concise feature description.
 3 Axe: closer on the dart-riddled calendar; axe like Barry's reference (double crescent blades, dark forged steel, leather-strapped handle, v7/axe-ref.jpg);
-  blade taller than the calendar; arrives in a fraction of a second (Jason Momoa rage) from camera right at a slight angle; THUNK, stays embedded right of the nail, any slit hidden;
+  blade taller than the WHOLE calendar so the cut shears through its entire height (otherwise the right part couldn't fall); axe arrives near-perpendicular to the wall: we see it end-on/edge-on with the handle foreshortened towards camera, NOT its broad side; don't cram the axe into frame: calendar should fill much of the frame, axe can run out of frame; arrives in a fraction of a second (Jason Momoa rage) from camera right at a slight angle; THUNK, stays embedded right of the nail, any slit hidden;
   calendar is a block: divided in two, right part (less than half) drops at once; left part stays on the nail with darts, cut edge against the blade, no swing; no chunks;
   afterwards left to right: calendar remains, axe, bare wall.
 4 Fire: no nozzle; directed high-pressure stream filling much of the frame; remains disintegrate at once; ash floats to the floor; flame recedes; only axe + scorch mark remain.
