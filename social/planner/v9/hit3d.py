@@ -1,12 +1,30 @@
 from PIL import Image, ImageFilter, ImageDraw, ImageEnhance
 import numpy as np, math, os
 W=H=1024
+from scipy import ndimage
+PAL={'steel':[(64,68,80),(112,118,132),(168,174,188)],'wood':[(96,58,34),(146,92,54),(188,128,78)],'leather':[(40,26,20),(66,44,32),(92,64,46)]}
+def flat(rgb,alpha):
+    a=np.array(rgb).astype(float); A=np.array(alpha)>20
+    mx=a.max(2); mn=a.min(2); sat=(mx-mn)/(mx+1); lum=a.mean(2)
+    lum=ndimage.median_filter(lum,7); sat=ndimage.median_filter(sat,7)
+    cls=np.where(sat<0.20,0,np.where(lum>np.percentile(lum[A&(sat>=0.20)],35) if (A&(sat>=0.20)).any() else lum>0,1,2))
+    cls=ndimage.median_filter(cls,9)
+    out=np.zeros_like(a)
+    for ci,name in enumerate(['steel','wood','leather']):
+        m=A&(cls==ci)
+        if not m.any(): continue
+        l=lum[m]; lo,hi=np.percentile(l,35),np.percentile(l,78)
+        tone=np.where(lum<lo,0,np.where(lum<hi,1,2))
+        for ti in range(3):
+            mm=m&(tone==ti); out[mm]=PAL[name][ti]
+    # tidy the tone patches into clean flat shapes
+    for ch in range(3): out[...,ch]=ndimage.median_filter(out[...,ch],5)
+    return Image.fromarray(out.astype(np.uint8))
 def prep(path):
     im=Image.open(path).convert('RGBA'); a=im.split()[3]
-    rgb=ImageEnhance.Brightness(im.convert('RGB')).enhance(1.45)
-    rgb=ImageEnhance.Contrast(rgb).enhance(1.08)
+    rgb=im.convert('RGB')
     out=rgb.convert('RGBA'); out.putalpha(a)
-    ol=Image.new('RGBA',im.size,(18,14,12,255)); ol.putalpha(a.filter(ImageFilter.MaxFilter(5)))
+    ol=Image.new('RGBA',im.size,(18,14,12,255)); ol.putalpha(a.filter(ImageFilter.MaxFilter(7)))
     base=Image.new('RGBA',im.size,(0,0,0,0)); base.alpha_composite(ol); base.alpha_composite(out); return base
 axe=prep('axe_final.png'); fly=[prep('axe_fly%d.png'%i) for i in range(3)]
 before=Image.open('closeMid.png').convert('RGBA').resize((W,H)); wall=Image.open('wallb-0.png').convert('RGBA').resize((W,H))
@@ -14,10 +32,7 @@ sl=np.array(Image.open('axe_slab.png'))[...,3]>40; ys,xs=np.where(sl); CUT=int(x
 def slit(img):
     d=ImageDraw.Draw(img)
     d.polygon([(CUT-4,SY0),(CUT+4,SY0+6),(CUT+6,SY1-6),(CUT-3,SY1)],fill=(22,15,12,255))       # the gash the blade cut
-    d.line([(CUT-5,SY0+4),(CUT-5,SY1-4)],fill=(235,225,205,170),width=2)                          # crushed plaster lip
-    rng2=np.random.default_rng(11)
-    for _ in range(26):
-        y=rng2.uniform(SY0,SY1); x=CUT-6+rng2.normal(0,3); r=rng2.uniform(1.5,4); d.ellipse([x-r,y-r,x+r,y+r],fill=(225,214,196,200))
+
     return img
 # shadow of the axe on the wall (light from upper left)
 sa=axe.split()[3].filter(ImageFilter.GaussianBlur(9)).point(lambda v:int(v*0.5))
