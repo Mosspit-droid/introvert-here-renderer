@@ -8891,7 +8891,7 @@ async function socialPage(env) {
   const label = { pending: "Waiting for you", scheduled: "Scheduled", posted: "Posted", failed: "Failed", change: "Changes asked for", dropped: "Dropped", cancelled: "Cancelled" };
   const colour = { pending: "#fad00c", scheduled: "#7fc38a", posted: "#7fc38a", failed: "#e0705a", change: "#e0b36a", dropped: "#777", cancelled: "#777" };
   const media = (p) => p.media.map((m) => socIsVideo(m) ? `<video src="/sm/${esc(m)}" controls playsinline preload="metadata"${p.cover ? ` poster="/sm/${esc(p.cover)}"` : ""}></video>` : `<img src="/sm/${esc(m)}" alt="" loading="lazy">`).join("") || '<div class="small">(Text only)</div>';
-  const cards = pack.posts.filter((p) => p.status !== "dropped" || Date.parse(p.at) > Date.now() - 7 * 864e5).map((p) => {
+  const card = (p) => {
     const locked = ["scheduled", "posted"].includes(p.status);
     const ticks = SOC_CH.map((c) => { const why = socBlock(c, p); return `<label class="sch${why ? " no" : ""}" title="${esc(why)}"><input type="checkbox" value="${c.k}"${p.platforms.includes(c.k) && !why ? " checked" : ""}${why || locked ? " disabled" : ""}>${c.name}</label>`; }).join("");
     const long = SOC_CH.filter((c) => p.platforms.includes(c.k) && p.caption.length > c.max).map((c) => c.name + " (" + c.max + ")");
@@ -8906,7 +8906,17 @@ async function socialPage(env) {
   ${p.status === "change" && p.note ? `<p class="small">Your note: ${esc(p.note)}</p>` : ""}${p.error ? `<p class="small" style="color:#e0705a">${esc(p.error)}</p>` : ""}
   <div class="sobtn">${locked ? (p.status === "scheduled" ? `<button class="btn" data-act="cancel">Cancel</button>` : "") :
     ["dropped", "change", "failed", "cancelled"].includes(p.status) ? `<button class="btn" data-act="restore">Put back</button>` :
-    `<button class="btn ok" data-act="approve">Approve</button><button class="btn" data-act="change">Change</button><button class="btn" data-act="drop">Drop</button>`}</div></div>`; }).join("");
+    `<button class="btn ok" data-act="approve">Approve</button><button class="btn" data-act="change">Change</button><button class="btn" data-act="drop">Drop</button>`}</div></div>`; };
+  // Barry, 29 Nov: only what needs him at the top; scheduled/posted/left-out folded away; posted ones go after 30 days.
+  const now = Date.now(), t = (p) => Date.parse(p.at) || 0;
+  const live = pack.posts.filter((p) => !(p.status === "posted" && t(p) < now - 30 * 864e5) && !(["dropped", "cancelled"].includes(p.status) && t(p) < now - 7 * 864e5));
+  const top = live.filter((p) => ["pending", "failed", "change"].includes(p.status));
+  const soon = live.filter((p) => p.status === "scheduled").sort((a, b) => t(a) - t(b));
+  const out = live.filter((p) => p.status === "posted").sort((a, b) => t(b) - t(a));
+  const left = live.filter((p) => ["dropped", "cancelled"].includes(p.status));
+  const fold = (title, list) => list.length ? `<details class="sofold"><summary>${title} <span class="small">(${list.length})</span></summary>${list.map(card).join("")}</details>` : "";
+  const cards = top.map(card).join("");
+  const folded = fold("Coming up", soon) + fold("Already out", out) + fold("Left out", left);
   const waiting = pack.posts.filter((p) => p.status === "pending").length;
   return shell(`${brandHeader("Social")}
 <style>.soc{margin-bottom:14px}.sohd{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.sohd b{font:800 17px var(--display)}.sost{font:800 12px var(--display);letter-spacing:.1em;text-transform:uppercase}
@@ -8914,10 +8924,12 @@ async function socialPage(env) {
 .soc textarea,.soc input[type=datetime-local]{display:block;width:100%;margin:6px 0;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);color:var(--text);font:15px var(--body)}
 .soc label.f{display:block;margin-top:12px;font:800 12px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .schs{display:flex;flex-wrap:wrap;gap:6px 14px}.sch{display:flex;gap:6px;align-items:center;font:15px var(--body)}.sch input{width:20px;height:20px}.sch.no{opacity:.45}
+.sofold{margin:14px 0}.sofold>summary{cursor:pointer;font:800 14px var(--display);letter-spacing:.12em;text-transform:uppercase;padding:12px 0;color:var(--muted)}.sofold[open]>summary{color:var(--text)}
 .sobtn .btn{width:auto;margin:10px 8px 0 0}.sobtn .ok{background:#fad00c;color:#0b0b0a;border-color:#fad00c}</style>
 <p class="small">${pack.week ? esc(pack.week) + ". " : ""}${waiting ? `<b>${waiting} post${waiting === 1 ? "" : "s"} waiting for you.</b> ` : ""}Approve schedules a post in Postiz for the ticked channels. Nothing goes out until you approve. Change sends it back with your note; Drop leaves it out.${pz ? ` Postiz: ${pz.channels.length} channels connected.` : " Postiz isn't connected yet (key on the Orders page)."}</p>
 ${waiting > 1 ? `<button class="btn" type="button" id="soAll" style="width:auto;margin-bottom:12px">Approve all ${waiting}</button>` : ""}
-${cards || `<div class="allclear">${icon("check")}<span><b>No posts yet</b>This week's batch appears here once it's ready.</span></div>`}
+${cards || `<div class="allclear">${icon("check")}<span><b>${pack.posts.length ? "All caught up" : "No posts yet"}</b>${pack.posts.length ? "Next week's batch appears here when it's ready." : "This week's batch appears here once it's ready."}</span></div>`}
+${folded}
 <script>
 (function () {
   function post(u, b) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }); }
