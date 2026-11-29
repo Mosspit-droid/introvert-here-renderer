@@ -2,9 +2,9 @@ from PIL import Image, ImageFilter, ImageDraw, ImageChops
 import numpy as np, math, os, sys
 def shift(im,dx,dy,fill=(0,0,0,0)):
     out=Image.new(im.mode,im.size,fill if im.mode=='RGBA' else fill[:3]); out.paste(im,(int(dx),int(dy)),im if im.mode=='RGBA' else None); return out
-ANG=-28; SC=5.0; SLOTX=455; TOPY=230; BURY=0.40
+ANG=-28; SC=5.4; SLOTX=428; TOPY=235; BURY=0.40
 before=Image.open('close2.png').convert('RGBA')
-wall=Image.open('wall-1.png').convert('RGBA')
+wall=Image.open('wallb-0.png').convert('RGBA')
 W,H=before.size
 axe=Image.open('axe-cut.png')
 big=axe.resize((int(axe.width*SC/2),int(axe.height*SC/2)),Image.LANCZOS)
