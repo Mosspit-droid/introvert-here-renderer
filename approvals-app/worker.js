@@ -1668,7 +1668,7 @@ async function creditsKey(request, env) {
   if (fk) {
     if (fk.length < 20) return json({ error: "That doesn't look like a fal.ai key (a long code, usually with a colon in the middle)." }, 400);
     await env.SECRETS.put("fal_key", fk); const f = await falCheck(env, true);
-    if (!f || f.error) { await env.SECRETS.delete("fal_key"); return json({ error: "fal.ai didn't accept that key. It needs to be an ADMIN key. " + ((f && f.error) || "") }, 400); }
+    if (!f || f.error) { await env.SECRETS.delete("fal_key"); return json({ error: "fal.ai didn't accept that key. Make it with the Billing preset. " + ((f && f.error) || "") }, 400); }
     saved.push("fal.ai key");
   }
   const s = (await env.PENDING.get("credits-settings", "json")) || {};
@@ -1758,8 +1758,8 @@ ${lock && lock.length ? `<div class="card small"><b>Builder lock:</b> stopped ${
 <div class="kf"><input id="mt" placeholder="Make API token" autocomplete="off" spellcheck="false"><input id="al" inputmode="numeric" placeholder="Monthly credits, e.g. 40000" value="${esc(s.allowance || "")}"><input id="rd" inputmode="numeric" placeholder="Reset day of month, e.g. 4" value="${esc(s.resetDay || "")}"><input id="ex" inputmode="numeric" placeholder="Extra credits bought this month (0 if none)" value="${esc(s.extras || "")}"><input id="mc" placeholder="Make monthly cost, e.g. $34.12" value="${esc(s.makeCost || "")}">
 <p class="small" style="flex-basis:100%;margin:10px 0 0"><b>Cloudflare:</b> token ${cfTok ? "saved ✓" : "not saved yet"}. To make one: dash.cloudflare.com → your profile icon → My Profile → API Tokens → Create Token → Create Custom Token. Name it <i>Approvals app</i>. Permissions: Account → Account Analytics → Read. Continue → Create, then copy it here.</p>
 <input id="cft" placeholder="Cloudflare API token" autocomplete="off" spellcheck="false">
-<p class="small" style="flex-basis:100%;margin:10px 0 0"><b>fal.ai</b> (AI videos): key ${falKey ? "saved ✓" : "not saved yet"}. To make one: fal.ai → <b>API Keys</b> → <b>Add key</b>. Name it <i>Approvals app</i> and choose the <b>Admin</b> scope (only an admin key can see your balance). Copy it here. It's only used to read your balance.</p>
-<input id="fk" placeholder="fal.ai admin key" autocomplete="off" spellcheck="false">
+<p class="small" style="flex-basis:100%;margin:10px 0 0"><b>fal.ai</b> (AI videos): key ${falKey ? "saved ✓" : "not saved yet"}. To make one: fal.ai → <b>API Keys</b> → <b>Add key</b>. Name it <i>Approvals app</i> and choose the <b>Billing</b> preset (read-only: it can see your balance but can't spend). Copy it here. It's only used to read your balance.</p>
+<input id="fk" placeholder="fal.ai key (Billing preset)" autocomplete="off" spellcheck="false">
 <p class="small" style="flex-basis:100%;margin:10px 0 0"><b>Claude and ChatGPT</b> (for the cards above):</p>
 <input id="cp" placeholder="Claude plan, e.g. Max" value="${esc(s.claudePlan || "")}"><input id="cc" placeholder="Claude cost, e.g. £90" value="${esc(s.claudeCost || "")}"><input id="cr2" inputmode="numeric" placeholder="Claude renews on day…" value="${esc(s.claudeRenew || "")}">
 <input id="gp" placeholder="ChatGPT plan, e.g. Plus" value="${esc(s.gptPlan || "")}"><input id="gc" placeholder="ChatGPT cost, e.g. £20" value="${esc(s.gptCost || "")}"><input id="gr" inputmode="numeric" placeholder="ChatGPT renews on day…" value="${esc(s.gptRenew || "")}"><button class="btn-main" id="ks" type="button">Save</button></div>
@@ -9116,7 +9116,7 @@ function falSpend(f) {
 }
 function falCard(f, hasKey, n0) {
   const head = `<div class="lbl2">fal.ai (AI videos) · pay as you go</div>`;
-  if (!hasKey) return `<div class="card">${head}<p class="small">Add a fal.ai admin key in Settings below to see your balance here.</p></div>`;
+  if (!hasKey) return `<div class="card">${head}<p class="small">Add a fal.ai key (Billing preset) in Settings below to see your balance here.</p></div>`;
   if (!f || f.balance == null) return `<div class="card">${head}<p class="small">${f && f.error ? "Couldn't read fal.ai: " + esc(f.error) : "Reading fal.ai… tap Refresh in a moment."}</p></div>`;
   const sp = falSpend(f), last = sp.slice(-30), wk = sp.slice(-8, -1);
   const avg = wk.length ? wk.reduce((a, x) => a + x[1], 0) / wk.length : 0;
