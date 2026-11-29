@@ -10,17 +10,27 @@ def prep(path):
     base=Image.new('RGBA',im.size,(0,0,0,0)); base.alpha_composite(ol); base.alpha_composite(out); return base
 axe=prep('axe_final.png'); fly=[prep('axe_fly%d.png'%i) for i in range(3)]
 before=Image.open('closeMid.png').convert('RGBA').resize((W,H)); wall=Image.open('wallb-0.png').convert('RGBA').resize((W,H))
-sl=np.array(Image.open('axe_slab.png'))[...,3]>40; ys,xs=np.where(sl); CUT=int(np.median(xs)); print('cut x',CUT)
+sl=np.array(Image.open('axe_slab.png'))[...,3]>40; ys,xs=np.where(sl); CUT=int(xs.min()); SY0,SY1=int(ys.min())-18,int(ys.max())+18; print('cut x',CUT,SY0,SY1)
+def slit(img):
+    d=ImageDraw.Draw(img)
+    d.polygon([(CUT-4,SY0),(CUT+4,SY0+6),(CUT+6,SY1-6),(CUT-3,SY1)],fill=(22,15,12,255))       # the gash the blade cut
+    d.line([(CUT-5,SY0+4),(CUT-5,SY1-4)],fill=(235,225,205,170),width=2)                          # crushed plaster lip
+    rng2=np.random.default_rng(11)
+    for _ in range(26):
+        y=rng2.uniform(SY0,SY1); x=CUT-6+rng2.normal(0,3); r=rng2.uniform(1.5,4); d.ellipse([x-r,y-r,x+r,y+r],fill=(225,214,196,200))
+    return img
 # shadow of the axe on the wall (light from upper left)
 sa=axe.split()[3].filter(ImageFilter.GaussianBlur(9)).point(lambda v:int(v*0.5))
 sh=Image.new('RGBA',(W,H),(10,8,20,0)); sh.putalpha(sa); shp=Image.new('RGBA',(W,H),(0,0,0,0)); shp.paste(sh,(22,10),sh)
 left=Image.new('L',(W,H),0); ImageDraw.Draw(left).rectangle([0,0,CUT,H],fill=255)
 calmask=Image.fromarray((np.abs(np.array(before.convert('RGB')).astype(int)-np.array(wall.convert('RGB')).astype(int)).sum(2)>35).astype(np.uint8)*255).filter(ImageFilter.MaxFilter(5))
 strip=before.copy(); strip.putalpha(Image.fromarray(np.minimum(np.array(calmask),255-np.array(left)).astype(np.uint8)))
-stage=Image.composite(before,wall,left)
+stage=slit(Image.composite(before,wall,left))
 def put(dst,src,dx=0,dy=0):
     t=Image.new('RGBA',(W,H),(0,0,0,0)); t.paste(src,(int(dx),int(dy)),src); dst.alpha_composite(t)
 after=stage.copy(); put(after,shp); put(after,axe); after.convert('RGB').save('after3d.png'); axe.save('axe3dL.png'); shp.save('axe3dShadow.png')
+pn=slit(wall.copy()); put(pn,shp); put(pn,axe); pn.convert('RGB').save('plate_nocal.png')
+sc=slit(Image.open('scorchwall.png').convert('RGBA').resize((W,H))); put(sc,shp); put(sc,axe); sc.convert('RGB').save('scorched3d.png')
 os.makedirs('hit3d_f',exist_ok=True)
 FPS=30; N=int(2.2*FPS); K=12
 rng=np.random.default_rng(7); parts=[(CUT+rng.normal(0,18),rng.uniform(150,780),rng.normal(1,5),rng.normal(-5,5),rng.uniform(3,8)) for _ in range(46)]

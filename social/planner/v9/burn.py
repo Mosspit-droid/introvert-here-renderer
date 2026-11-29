@@ -32,7 +32,15 @@ for k,i in enumerate(range(S0,S1)):
     out=out*(1-edge[...,None]*0.85)+np.array([255,140,40])*edge[...,None]*0.85
     # flame from the clip, in front (it streams past/over the axe side as in the clip)
     fc=np.where(core[...,None],clip,np.array([255,165,45.]))
-    out=out*(1-flame[...,None])+fc*flame[...,None]
+    rows=np.where(core.any(1))[0]
+    if len(rows):
+        CY=int(np.average(np.arange(W),weights=core.sum(1)+1e-6)); SCY=2.7
+        fl_img=Image.fromarray(np.dstack([fc,flame*255]).astype(np.uint8),'RGBA')
+        big=fl_img.resize((W,int(W*SCY)),Image.BICUBIC); top=int(CY*SCY-CY)
+        big=big.crop((0,top,W,top+W)); BA=np.array(big).astype(float)
+        fA=np.clip(BA[...,3]/255*1.15,0,1); fC=BA[...,:3]
+        out=out*(1-fA[...,None])+fC*fA[...,None]
+        glow=ndimage.gaussian_filter(fA,25)*0.35; out=out+np.array([255,140,40.])*glow[...,None]*0.6
     img=Image.fromarray(np.clip(out,0,255).astype(np.uint8)).convert('RGBA')
     # ash: grey flakes drifting down after the burn
     if t>0.45:
