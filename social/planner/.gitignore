@@ -15,3 +15,6 @@ ai/tc/
 ai/clip*.mp4
 v6/t*/
 v6/clip*.mp4
+v7/tb/
+v7/clip*.mp4
+v7/__pycache__/
