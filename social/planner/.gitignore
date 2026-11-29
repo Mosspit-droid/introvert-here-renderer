@@ -24,3 +24,9 @@ v7/hit_f/
 v7/t_*/
 v7/*.mp4
 v7/*.npy
+v8/d_f/
+v8/hit_f/
+v8/t*/
+v8/*.mp4
+v8/*.npy
+v8/__pycache__/

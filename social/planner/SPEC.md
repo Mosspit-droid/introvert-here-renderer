@@ -11,4 +11,4 @@ Throughout: cinematic lighting/feel like earlier videos, not flat; excessive, ov
   calendar is a block: divided in two, right part (less than half) drops at once; left part stays on the nail with darts, cut edge against the blade, no swing; no chunks;
   afterwards left to right: calendar remains, axe, bare wall.
 4 Fire: no nozzle; directed high-pressure stream filling much of the frame; remains disintegrate at once; ash floats to the floor; flame recedes; only axe + scorch mark remain.
-5 End: umbrella closing card (logo only on Etsy).
+5 End: NOT part of this build (Barry: tack the umbrella card on after).
