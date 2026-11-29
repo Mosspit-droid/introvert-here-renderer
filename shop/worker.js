@@ -214,7 +214,7 @@ async function shopRoute(request, env, url, path, R) {
       }
       if (path === "/uk/gifts") return out(giftsPage(await cat()));
       if (path === "/uk/shop" && url.searchParams.get("c") === "ID") return out(distractionsPage(R, await cat()));
-      if (path === "/uk/shop") return out(shopPage(await cat(), url.searchParams.get("c"), url.searchParams.get("t"), url.searchParams.get("n")));
+      if (path === "/uk/shop") return out(shopPage(await cat(), url.searchParams.get("c"), url.searchParams.get("t"), url.searchParams.get("n"), R));
       if (path.startsWith("/uk/p/")) {
         const c = await cat(), want = path.slice(6);
         for (const d of c.designs) for (const t of Object.keys(d.garments)) if (productSlug(d, t) === want) return out(productPage(d, t, c));
@@ -947,7 +947,7 @@ function productSlug(d, t) { return d.slug.slice(0, -d.id.length) + TYPE_SLUG[t]
 // ?n= is how many are showing; the button adds the next 24 in place and updates the address, so going back to the
 // shop from a product lands on the same spot. Without scripts the button is a plain link to the bigger page.
 const SHOP_BATCH = 24;
-function shopPage(cat, only, type, n) {
+function shopPage(cat, only, type, n, R) {
   if (!COLLECTIONS[only]) only = null;
   if (!TYPE_SLUG[type]) type = null;
   const present = [...new Set(cat.designs.map((d) => d.coll))];
@@ -966,7 +966,7 @@ function shopPage(cat, only, type, n) {
   const END = "That’s everything. For now.";
   const more = total > SHOP_BATCH ? `<div class="more"><a class="mv ret" id="mret" href="#"><i><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></b></i><small>Retreat</small></a><span id="mcount">${total > n ? `${n} of ${total}` : END}</span>${total > n ? `<a class="mv dots" id="mbtn" href="${moreHref(n + SHOP_BATCH)}"><i><b><em></em><em></em><em></em></b></i><small>Show more</small></a>` : "<span></span>"}</div>` : "";
   const intro = only ? `<p class="muted">${esc(COLLECTIONS[only].line)}</p>` : `<p class="muted">Clothing for introverts, quiet people and the reluctantly sociable. Free UK delivery on everything.</p>`;
-  return page(only ? COLLECTIONS[only].name : "Shop", `${heroImg(only)}<h1>${only ? esc(COLLECTIONS[only].name) : "The shop"}</h1>${intro}${tabs}${kinds}<div class="grid">${tiles || '<p class="muted">Nothing here yet.</p>'}</div>${more}`, { coll: only, nav: "shop", script: total > SHOP_BATCH ? `
+  return page(only ? COLLECTIONS[only].name : "Shop", `${heroImg(only)}<h1>${only ? esc(COLLECTIONS[only].name) : "The shop"}</h1>${intro}${tabs}${kinds}<div class="grid">${!only && !type ? digitalTiles(R) : ""}${tiles || '<p class="muted">Nothing here yet.</p>'}</div>${more}`, { coll: only, nav: "shop", script: total > SHOP_BATCH ? `
 (function(){var b=document.getElementById('mbtn'),c=document.getElementById('mcount'),N=${n},T=${total},B=${SHOP_BATCH},busy=false,calm=false;
 try{calm=matchMedia('(prefers-reduced-motion:reduce)').matches}catch(_){}
 document.getElementById('mret').addEventListener('click',function(e){e.preventDefault();var t=document.querySelector('nav.tabs');scrollTo({top:t?Math.max(0,t.getBoundingClientRect().top+scrollY-12):0,behavior:calm?'auto':'smooth'})});
@@ -2027,8 +2027,12 @@ function distractionsPage(R, cat) {
   const cur = R ? R.cur : "gbp";
   const present = [...new Set(cat.designs.map((d) => d.coll))];
   const tabs = `<nav class="tabs"><a href="/uk/shop">All ranges</a>${Object.entries(COLLECTIONS).filter(([k]) => present.includes(k)).map(([k, c]) => `<a href="/uk/shop?c=${k}">${esc(c.name)}</a>`).join("")}<a href="${XSU_HREF}" class="on">${esc(XSU.name)}</a></nav>`;
-  const tiles = Object.entries(DIGITAL).map(([id, d]) => `<a class="tile" style="--fc:${FRAME.ID}" href="/uk/d/${d.slug}"><img loading="lazy" src="/s/${d.pics[0]}.jpg" alt="${esc(d.name)}"><div class="cap"><div><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><span>${dlMoney(d.price[cur], cur)}</span></div><img class="rl" loading="lazy" src="/logo-ID.png?v=1" alt=".xsu"></div></a>`).join("");
+  const tiles = digitalTiles(R);
   return page(".xsu", `<h1>.xsu</h1><p class="muted">${esc(XSU.line)}</p>${tabs}<div class="grid">${tiles}</div>`, { nav: "shop" });
+}
+function digitalTiles(R) {
+  const cur = R ? R.cur : "gbp";
+  return Object.entries(DIGITAL).map(([id, d]) => `<a class="tile" style="--fc:${FRAME.ID}" href="/uk/d/${d.slug}"><img loading="lazy" src="/s/${d.pics[0]}.jpg" alt="${esc(d.name)}"><div class="cap"><div><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><span>${dlMoney(d.price[cur], cur)}</span></div><img class="rl" loading="lazy" src="/logo-ID.png?v=1" alt=".xsu"></div></a>`).join("");
 }
 function digitalPage(id, R) {
   const d = DIGITAL[id], cur = R ? R.cur : "gbp", rk = R ? R.key : "";
