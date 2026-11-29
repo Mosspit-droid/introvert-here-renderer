@@ -1,0 +1,14 @@
+# Escape Plan planner video: Barry's spec (compiled 29 Nov from all his messages)
+Check every draft against every line before sending. Send only when all pass.
+
+Throughout: cinematic lighting/feel like earlier videos, not flat; excessive, overkill, absurd escalation; top quality.
+
+1 Darts: over the shoulder, Hoodini camera right; hood + left shoulder right of frame; left-handed; never see his nose; small zoom in;
+  one dart already in the LEFT side of the calendar, he throws a second (also left), cut. Calendar hangs on a nail through the loop in the middle of the spiral binding.
+2 Montage: real planner pages, each with a concise feature description.
+3 Axe: closer on the dart-riddled calendar; axe like Barry's reference (double crescent blades, dark forged steel, leather-strapped handle, v7/axe-ref.jpg);
+  blade taller than the calendar; arrives in a fraction of a second (Jason Momoa rage) from camera right at a slight angle; THUNK, stays embedded right of the nail, any slit hidden;
+  calendar is a block: divided in two, right part (less than half) drops at once; left part stays on the nail with darts, cut edge against the blade, no swing; no chunks;
+  afterwards left to right: calendar remains, axe, bare wall.
+4 Fire: no nozzle; directed high-pressure stream filling much of the frame; remains disintegrate at once; ash floats to the floor; flame recedes; only axe + scorch mark remain.
+5 End: umbrella closing card (logo only on Etsy).
