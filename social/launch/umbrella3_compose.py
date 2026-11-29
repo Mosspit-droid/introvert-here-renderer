@@ -50,49 +50,45 @@ VIS=np.clip((dist+3)/2,0,1)[...,None]
 VIS=np.maximum(VIS,(pool>0.01)[...,None].astype(np.float32))
 
 T=300                                                      # max canopy thickness (px) when tracing its underside
-def shadow(L):
+from scipy.ndimage import median_filter
+def shadow(L,A):
     m=L>0.5; tops=np.argmax(m,axis=0); has=m.any(axis=0)
     if not has.any(): return None
-    mt=tops[has].min()
-    canopy=has&(tops<mt+170)                               # columns whose highest pixel is the canopy
-    xsC=np.where(canopy)[0]
-    x0,x1=xsC.min(),xsC.max()
+    ys_,_=np.where(m); ct_,ft_=ys_.min(),ys_.max(); cm_=m.copy(); cm_[int(ct_+0.5*(ft_-ct_)):]=False
+    canopy=cm_.any(axis=0); xsC=np.where(canopy)[0]; x0,x1=xsC.min(),xsC.max()
     if x1-x0<380: return None                              # umbrella not open yet
-    rim=np.full(W,np.nan)
-    for x in range(x0,x1+1):
+    topc=np.argmax(cm_,axis=0)
+    raw=np.full(x1-x0+1,np.nan); viacol=np.zeros(x1-x0+1,bool)
+    blue=m&(A[...,2]>=98)&(A[...,1]<120)&((A[...,2]-A[...,0])>45)   # canopy fabric colour (hood navy is darker)
+    for k,x in enumerate(range(x0,x1+1)):
         if not canopy[x]: continue
-        col=m[:,x]; y=tops[x]
-        while y+1<H and col[y+1] and y-tops[x]<T: y+=1
-        if y-tops[x]<T: rim[x]=y
-    idx=np.arange(W); ok=~np.isnan(rim)
+        col=m[:,x]; y=topc[x]
+        while y+1<H and col[y+1] and y-topc[x]<T: y+=1
+        if y-topc[x]<T: raw[k]=y; continue                  # run ends in open air: that's the canopy's lower edge
+        seg=blue[topc[x]:topc[x]+T,x]                      # run carries on into Hoodini: use the fabric colour
+        if seg.any(): raw[k]=topc[x]+np.where(seg)[0].max(); viacol[k]=True
+    kk=np.arange(len(raw)); ok=~np.isnan(raw)
     if ok.sum()<50: return None
-    xv,yv=idx[ok],rim[ok]
-    for _ in range(3):                                     # smooth curve through the clean underside columns
-        c=np.polyfit(xv,yv,2); res=yv-np.polyval(c,xv); keep=np.abs(res)<25
-        if keep.sum()<30: break
-        xv,yv=xv[keep],yv[keep]
-    fit=np.polyval(c,idx[x0:x1+1]); rr=rim[x0:x1+1]
-    r=np.where(np.isnan(rr),fit,np.maximum(rr,fit-6))      # never above the curve: no cuts into the canopy
-    r=np.where(np.abs(r-fit)>40,fit,r)
-    xs_=idx[x0:x1+1].astype(np.float32); ur=(xs_-AX)/(r-AY); dr=r-AY
-    ys_,xs_m=np.where(m); ct_,ft_=ys_.min(),ys_.max(); cm_=m.copy(); cm_[int(ct_+0.5*(ft_-ct_)):]=False
-    _,cxs=np.where(cm_); xl=cxs.min(); xr=cxs.max(); yl=np.where(cm_[:,xl])[0].max(); yr=np.where(cm_[:,xr])[0].max()
-    ur=np.concatenate([[(xl-AX)/(yl-AY)],ur,[(xr-AX)/(yr-AY)]]); dr=np.concatenate([[yl-AY],dr,[yr-AY]])
+    filled=np.interp(kk,kk[ok],raw[ok]); med=median_filter(filled,size=31,mode='nearest')
+    bad=(~ok)|(np.abs(filled-med)>15)                      # handle/body runs and stray short runs
+    r=np.interp(kk,kk[~bad],filled[~bad]) if (~bad).sum()>20 else med
+    from scipy.ndimage import uniform_filter1d
+    sm_r=uniform_filter1d(median_filter(r,size=9,mode='nearest'),21,mode='nearest')
+    wcol=uniform_filter1d(viacol.astype(np.float32),21,mode='nearest')   # blend into the smoothed edge where colour was used
+    r=r*(1-wcol)+sm_r*wcol
+    xs_=np.arange(x0,x1+1).astype(np.float32); ur=(xs_-AX)/(r-AY); dr=r-AY
     o=np.argsort(ur); ur,dr=ur[o],dr[o]
     U=(XX-AX)/(YY-AY); D=YY-AY
     inside=np.clip((np.minimum(U-ur[0],ur[-1]-U)*(YY-AY)+3)/1.5+0.5,0,1)
-    beyond=np.clip((D-np.interp(U,ur,dr))/1.5+0.5,0,1)
+    beyond=np.clip((D-np.interp(U,ur,dr)+1.0)/1.5,0,1)
     S=inside*beyond
-    # background (and soft key fringe) tucked under the canopy -- scallop gaps between the ribs, wedges under the tips:
-    # the canopy blocks the light there too
-    bg=L<0.9
-    under=np.zeros((H,W),bool)
-    cols=np.where(cm_.any(axis=0))[0]
-    topc=np.argmax(cm_,axis=0)
     rows=np.arange(H)[:,None]
-    under[:,cols]=(rows>topc[cols][None,:])
-    under&=bg
-    S=np.maximum(S,under.astype(np.float32))
+    rimfull=np.full(W,-1.0); rimfull[x0:x1+1]=r
+    protect=m&(rows<=rimfull[None,:]-1)                    # the canopy itself is never darkened
+    S[protect]=0
+    under=np.zeros((H,W),bool); cols=np.where(canopy)[0]
+    under[:,cols]=rows>topc[cols][None,:]
+    S=np.maximum(S,(under&(L<0.9)).astype(np.float32))     # air tucked under the canopy is in shadow too
     return S[...,None]
 def tilt(L):
     m=L>0.5; ys,xs=np.where(m)
@@ -120,7 +116,7 @@ for i in range(int((END+HOLD)*FPS)):
     else:
         j=0 if t<T1 else min(N-1,CLIP0+int((t-T1)*FPS))
         A,L=key(fs[j]); A,L=rot(A,L,TILT.get(j,0.0)*sm((j-LV0)/(LV1-LV0)))
-        S=shadow(L) if j>=106 else None
+        S=shadow(L,A) if j>=106 else None
         L3=(L[...,None])*VIS
         out=on*(1-L3)+A*L3
         if S is not None:
