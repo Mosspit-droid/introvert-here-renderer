@@ -33,3 +33,4 @@ v8/__pycache__/
 v9/hit_f/
 v9/*.npy
 v9/__pycache__/
+v9/*.glb
