@@ -17,7 +17,7 @@ hands usually in the hoodie pocket, and the pocket isn't drawn when hands are ou
 | 8 | Lying down / sleeping | gpt-lying-8.png | Approved (8 starfish reads as standing) |
 | 9 | Props: umbrella, phone, tea, laptop, headphones, takeaway, parcel, book | gpt-props-9.png | Approved |
 | 10 | With other people (wave, hug, handshake, chatty, pillar, drink, neighbour, slip past) | gpt-people-10.png | Approved (supporting cast in game-character style) |
-| 11 | Drawstrings pulled, 5 stages front + side | gpt-drawstrings-11b-fixed.png | Side row good (eye-like marks painted out by Claude); front row hood goes pointy |
+| 11 | Drawstrings pulled | ref-drawstrings-pull.png (BARRY'S OWN DRAWING = MASTER) | Barry 29 Nov: not happy with any GPT version; his drawing is the closest. Use it as the pinned end frame when a video needs the cinch. GPT tries (gpt-drawstrings-11*) are reference only. |
 
 Also here: turn-0.png (fal first try, superseded), gpt-actions-4-rejected.png (drifted proportions).
 Backups: R2 introvert-here-shop-photos/backup/hoodini-sheets/.
