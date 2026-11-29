@@ -30,3 +30,6 @@ v8/t*/
 v8/*.mp4
 v8/*.npy
 v8/__pycache__/
+v9/hit_f/
+v9/*.npy
+v9/__pycache__/
