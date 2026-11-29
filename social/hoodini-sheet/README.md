@@ -16,6 +16,7 @@ hands usually in the hoodie pocket, and the pocket isn't drawn when hands are ou
 | 7 | Moods (body language) | gpt-moods-7.png | Approved (5 relieved and 8 content close to 2 smug) |
 | 8 | Lying down / sleeping | gpt-lying-8.png | Approved (8 starfish reads as standing) |
 | 9 | Props: umbrella, phone, tea, laptop, headphones, takeaway, parcel, book | gpt-props-9.png | Approved |
+| 10 | With other people (wave, hug, handshake, chatty, pillar, drink, neighbour, slip past) | gpt-people-10.png | Approved (supporting cast in game-character style) |
 
 Also here: turn-0.png (fal first try, superseded), gpt-actions-4-rejected.png (drifted proportions).
 Backups: R2 introvert-here-shop-photos/backup/hoodini-sheets/.
