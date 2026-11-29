@@ -201,7 +201,7 @@ async function shopRoute(request, env, url, path, R) {
     if (chose) return Response.redirect(url.origin + chose.pre + path.slice(3) + url.search, 302);
     if (cc !== "GB") {
       let to = ETSY_SHOP;
-      if (path.startsWith("/uk/d/") && DIGITAL[path.slice(6)]) to = DIGITAL[path.slice(6)].etsy;
+      if (path.startsWith("/uk/d/")) { const k = dById(path.slice(6)) || (DIGITAL[path.slice(6)] && path.slice(6)); if (k) to = DIGITAL[k].etsy; }
       if (path.startsWith("/uk/p/")) { const c = await catalog(env); for (const d of c.designs) for (const t of Object.keys(d.garments)) if (productSlug(d, t) === path.slice(6) && d.garments[t].etsyUrl) to = d.garments[t].etsyUrl; }
       return Response.redirect(to, 302);
     }
@@ -213,6 +213,7 @@ async function shopRoute(request, env, url, path, R) {
         return out(frontPage(await cat()));
       }
       if (path === "/uk/gifts") return out(giftsPage(await cat()));
+      if (path === "/uk/shop" && url.searchParams.get("c") === "ID") return out(distractionsPage(R, await cat()));
       if (path === "/uk/shop") return out(shopPage(await cat(), url.searchParams.get("c"), url.searchParams.get("t"), url.searchParams.get("n")));
       if (path.startsWith("/uk/p/")) {
         const c = await cat(), want = path.slice(6);
@@ -224,8 +225,8 @@ async function shopRoute(request, env, url, path, R) {
       }
       if (path === "/uk/basket") return out(basketPage());
       if (path === "/uk/thanks") return out(thanksPage());
-      if (path === "/uk/distractions") return out(distractionsPage(R));
-      if (path.startsWith("/uk/d/")) { const id = path.slice(6); if (DIGITAL[id]) return out(digitalPage(id, R)); return Response.redirect(url.origin + (R ? R.pre : "/uk") + "/distractions", 302); }
+      if (path === "/uk/distractions") return Response.redirect(url.origin + (R ? R.pre : "/uk") + "/shop?c=ID", 301);
+      if (path.startsWith("/uk/d/")) { const w = path.slice(6), id = dById(w); if (id) return out(digitalPage(id, R)); if (DIGITAL[w]) return Response.redirect(url.origin + (R ? R.pre : "/uk") + "/d/" + DIGITAL[w].slug, 301); return Response.redirect(url.origin + (R ? R.pre : "/uk") + "/shop?c=ID", 302); }
   return null;
 }
 
@@ -526,7 +527,7 @@ header{position:relative;z-index:5}header img.wl.er{height:72px;margin-bottom:-3
 nav.top{display:flex;align-items:center;gap:clamp(10px,2.4vw,26px);font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 nav.top a{text-decoration:none;opacity:.78;white-space:nowrap}nav.top a:hover,nav.top a.on{opacity:1}nav.top a.on:not(.basket-link){border-bottom:2px solid currentColor;padding-bottom:2px}
 nav.top .basket-link{opacity:1;letter-spacing:.02em;text-transform:none}
-@media(max-width:520px){header .wrap{flex-wrap:wrap;row-gap:8px}nav.top{width:100%;justify-content:space-between;font-size:12px;gap:8px;letter-spacing:.04em}header img{height:40px}header img.wl{height:auto;width:29vw;max-width:150px}header{--fw:min(29vw,150px)}header img.wl.er{height:auto;margin-bottom:0}nav.top .basket-link{padding:5px 10px}}
+@media(max-width:520px){nav.top{font-size:12px;gap:10px;letter-spacing:.04em}header img{height:40px}header img.wl{height:auto;width:29vw;max-width:150px}header{--fw:min(29vw,150px)}header img.wl.er{height:auto;margin-bottom:-3.8vw}nav.top .basket-link{padding:5px 10px}}
 /* Front page: two doors of equal weight, then a strip from each side */
 .doors{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,22px);margin:clamp(14px,2.4vw,26px) 0 0}
 .door{position:relative;display:block;overflow:hidden;border-radius:clamp(14px,1.8vw,22px);aspect-ratio:4/5;max-height:74vh;width:100%;text-decoration:none;color:#fff;background:#000;box-sizing:border-box;border:clamp(4px,.55vw,7px) solid #f2f0ea;border-bottom-width:clamp(11px,1.5vw,19px);box-shadow:0 24px 60px rgba(0,0,0,.45);isolation:isolate}
@@ -887,7 +888,7 @@ function page(title, body, opts = {}) {
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} | ${SHOP_NAME}</title><meta name="description" content="${esc(opts.desc || "Clothing for introverts, quiet people and the reluctantly sociable.")}">
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ""}<link rel="icon" href="/icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800${opts.font ? "&family=" + opts.font : ""}&display=swap" rel="stylesheet"><style>${STYLE}</style></head><body${opts.body ? ` class="${opts.body}"` : opts.coll && opts.coll !== "IH" ? ` class="r-${opts.coll}" style="--fc:${FRAME[opts.coll] || FRAME.IH}"` : ""}>
-<header><div class="wrap"><a href="/uk">${opts.nav === "hub" ? `<img class="wl er" src="/logo-ER-wide.png?v=5" alt="${SHOP_NAME}: ${esc(HUB.name)}">` : (xmasOn() ? `<img class="wl xm" src="/logo-xmas.png?v=1" alt="${SHOP_NAME}">` : `<img class="wl" src="${LOGO}" alt="${SHOP_NAME}">`)}</a>${opts.noBasket ? "" : `<nav class="top"><a href="/uk/shop"${opts.nav === "shop" ? ' class="on"' : ""}>Shop</a><a href="/uk/distractions"${opts.nav === "dist" ? ' class="on"' : ""}>Distractions</a><a href="${HUB.path}" data-gate${opts.nav === "hub" ? ' class="on"' : ""}>${esc(HUB.short)}</a><a class="basket-link" href="/uk/basket">Basket <span id="bc">0</span></a></nav>`}</div></header>
+<header><div class="wrap"><a href="/uk">${opts.nav === "hub" ? `<img class="wl er" src="/logo-ER-wide.png?v=5" alt="${SHOP_NAME}: ${esc(HUB.name)}">` : (xmasOn() ? `<img class="wl xm" src="/logo-xmas.png?v=1" alt="${SHOP_NAME}">` : `<img class="wl" src="${LOGO}" alt="${SHOP_NAME}">`)}</a>${opts.noBasket ? "" : `<nav class="top"><a href="/uk/shop"${opts.nav === "shop" ? ' class="on"' : ""}>Shop</a><a href="${HUB.path}" data-gate${opts.nav === "hub" ? ' class="on"' : ""}>${esc(HUB.short)}</a><a class="basket-link" href="/uk/basket">Basket <span id="bc">0</span></a></nav>`}</div></header>
 <main class="wrap">${opts.nav === "shop" || opts.nav === "home" || opts.coll ? (opts.noXmas ? "" : xmasNotice(false)) : ""}${body}</main>
 <footer><div class="wrap"><a href="/terms">Terms</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/?change=1">Change country</a>
 <p>Introvert Here is a Mosspit Studios brand. Payments are handled securely by Stripe.</p>${STAMP ? `<p>Preview copy, updated ${esc(STAMP)}.</p>` : ""}</div></footer>
@@ -933,7 +934,7 @@ function elsewherePage(c) {
 }
 
 // Each banner is framed in its range logo's own colour (Barry, 20 Nov), so it reads as a sign on the wall, not a patch of it.
-const FRAME = { IH: "#f2f0ea", SH: "#a8cea8", PC: "#a7322d", OS: "#e1aa3b", EX: "#d9141b", IP: "#4a8fe7" };
+const FRAME = { ID: "#E2C07C", IH: "#f2f0ea", SH: "#a8cea8", PC: "#a7322d", OS: "#e1aa3b", EX: "#d9141b", IP: "#4a8fe7" };
 function heroImg(coll) {
   if (coll && COLLECTIONS[coll] && coll !== "IH" && !COLLECTIONS[coll].plain) return `<div class="hero" style="--fc:${FRAME[coll] || FRAME.IH}"><img src="/hero-${coll}.jpg?v=${ASSET_V}" alt="${esc(COLLECTIONS[coll].name)}"></div>`;
   return `<div class="hero"><img src="/hero.jpg?v=${ASSET_V}" alt="Introvert Here: quiet humour for socially exhausted people"></div>`;
@@ -951,7 +952,7 @@ function shopPage(cat, only, type, n) {
   if (!TYPE_SLUG[type]) type = null;
   const present = [...new Set(cat.designs.map((d) => d.coll))];
   const link = (c, t) => "/uk/shop" + (c || t ? "?" + [c && "c=" + c, t && "t=" + t].filter(Boolean).join("&") : "");
-  const tabs = `<nav class="tabs"><a href="${link(null, type)}" class="${only ? "" : "on"}">All ranges</a>${Object.entries(COLLECTIONS).filter(([k]) => present.includes(k)).map(([k, c]) => `<a href="${link(k, type)}" class="${only === k ? "on" : ""}">${esc(c.name)}</a>`).join("")}</nav>`;
+  const tabs = `<nav class="tabs"><a href="${link(null, type)}" class="${only ? "" : "on"}">All ranges</a>${Object.entries(COLLECTIONS).filter(([k]) => present.includes(k)).map(([k, c]) => `<a href="${link(k, type)}" class="${only === k ? "on" : ""}">${esc(c.name)}</a>`).join("")}<a href="${XSU_HREF}">${esc(XSU.name)}</a></nav>`;
   const list = cat.designs.filter((d) => !only || d.coll === only);
   const types = cat.garmentOrder.filter((t) => list.some((d) => d.garments[t]));
   const kinds = `<nav class="tabs kinds"><a href="${link(only, null)}" class="${type ? "" : "on"}">Everything</a>${types.map((t) => `<a href="${link(only, t)}" class="${type === t ? "on" : ""}">${TYPE_PLURAL[t]}</a>`).join("")}</nav>`;
@@ -1995,7 +1996,7 @@ async function dorisThanks(env, url) {
 // Planner buyers here also get the light 2027 versions (no 20 MB limit off Etsy). Only the five country shops sell
 // these; everyone else is sent to Etsy (selling downloads straight to EU buyers would need EU VAT registration).
 const DIGITAL = {
-  "escape-plan": { name: "The Escape Plan", sub: "Digital planner · 2027 and undated", etsy: "https://www.etsy.com/listing/4627941141",
+  "escape-plan": { code: "ID-00002", slug: "the-escape-plan-id-00002", name: "The Escape Plan", sub: "Digital planner · 2027 and undated", etsy: "https://www.etsy.com/listing/4627941141",
     price: { gbp: 1299, usd: 1599, cad: 2199, aud: 2499, nzd: 2799 },
     pics: ["plan-01", "plan-02", "plan-03", "plan-04", "plan-05", "plan-06", "plan-07", "plan-08", "plan-09", "plan-10", "plan-11", "plan-12", "plan-13", "plan-14"],
     lede: "A proper planner for people who’d rather not have plans.",
@@ -2005,7 +2006,7 @@ const DIGITAL = {
 <p class="note">Works in GoodNotes, Notability, Samsung Notes, Noteshelf and any app that lets you write on a PDF. Instant download; nothing is posted.</p>`,
     files: [["The Escape Plan - dark.pdf", "Undated, dark"], ["The Escape Plan - light.pdf", "Undated, light"], ["The Escape Plan 2027 - weeks start Monday.pdf", "2027, Monday start, dark"], ["The Escape Plan 2027 - weeks start Sunday.pdf", "2027, Sunday start, dark"],
       ["The Escape Plan 2027 - weeks start Monday - light.pdf", "2027, Monday start, light"], ["The Escape Plan 2027 - weeks start Sunday - light.pdf", "2027, Sunday start, light"], ["The Escape Plan - printables and stickers.zip", "Printables (A4, A5, US Letter) and 25 stickers"]] },
-  "aunt-doris": { name: "Escape From Aunt Doris", sub: "Printable escape room · screen-free", etsy: ETSY_SHOP,
+  "aunt-doris": { code: "ID-00001", slug: "escape-from-aunt-doris-id-00001", name: "Escape From Aunt Doris", sub: "Printable escape room · screen-free", etsy: ETSY_SHOP,
     price: { gbp: 999, usd: 1299, cad: 1699, aud: 1999, nzd: 2199 },
     pics: ["doris-l1", "doris-l2", "doris-l3", "doris-l4", "doris-l5", "doris-l6"],
     lede: "She’s at every party. Now she’s in a printable escape room.",
@@ -2016,11 +2017,18 @@ const DIGITAL = {
     online: { gbp: 499, usd: 599, cad: 799, aud: 899, nzd: 999 } },
 };
 const DL_DAYS = 7, DL_MAX = 60;
+// The .xsu range (code ID, as in Core's DIGITAL_PRODUCTS; Barry, 29 Nov): its own tab in the shop's row of ranges.
+const XSU = { name: ".XSU", line: "Interaction distractions: things to do instead of talking to people. Instant downloads; nothing is posted." };
+const XSU_HREF = "/uk/shop?c=ID";
+const dSlug = (id) => DIGITAL[id].slug;
+const dById = (slug) => Object.keys(DIGITAL).find((k) => DIGITAL[k].slug === slug);
 const dlMoney = (p, cur) => (cur === "gbp" ? "£" : "$") + (p / 100).toFixed(2);
-function distractionsPage(R) {
+function distractionsPage(R, cat) {
   const cur = R ? R.cur : "gbp";
-  const tiles = Object.entries(DIGITAL).map(([id, d]) => `<a class="tile" style="--fc:#fad00c" href="/uk/d/${id}"><img loading="lazy" src="/s/${d.pics[0]}.jpg" alt="${esc(d.name)}"><div class="cap"><div><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><span>${dlMoney(d.price[cur], cur)}</span></div></div></a>`).join("");
-  return page("Interaction Distractions", `<h1>Interaction Distractions</h1><p class="muted">Things to do instead of talking to people. Instant downloads; nothing is posted.</p><div class="grid">${tiles}</div>`, { nav: "dist" });
+  const present = [...new Set(cat.designs.map((d) => d.coll))];
+  const tabs = `<nav class="tabs"><a href="/uk/shop">All ranges</a>${Object.entries(COLLECTIONS).filter(([k]) => present.includes(k)).map(([k, c]) => `<a href="/uk/shop?c=${k}">${esc(c.name)}</a>`).join("")}<a href="${XSU_HREF}" class="on">${esc(XSU.name)}</a></nav>`;
+  const tiles = Object.entries(DIGITAL).map(([id, d]) => `<a class="tile" style="--fc:${FRAME.ID}" href="/uk/d/${d.slug}"><img loading="lazy" src="/s/${d.pics[0]}.jpg" alt="${esc(d.name)}"><div class="cap"><div><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><span>${dlMoney(d.price[cur], cur)}</span></div><img class="rl" loading="lazy" src="/logo-ID.png?v=1" alt=".xsu"></div></a>`).join("");
+  return page(".xsu", `<h1>.xsu</h1><p class="muted">${esc(XSU.line)}</p>${tabs}<div class="grid">${tiles}</div>`, { nav: "shop" });
 }
 function digitalPage(id, R) {
   const d = DIGITAL[id], cur = R ? R.cur : "gbp", rk = R ? R.key : "";
@@ -2035,9 +2043,9 @@ function buy(btn,url){btn.disabled=true;var t=btn.textContent;btn.textContent='O
 $('buy').onclick=function(){buy(this,'/api/digital-checkout?p=${id}&r=${rk}')};if($('buyon'))$('buyon').onclick=function(){buy(this,'/api/doris-checkout?r=${rk}')};`;
   const online = d.online ? `<div class="dbuy"><div><b>Play online</b><span>The rest of the game in your browser</span></div><b class="pr">${dlMoney(d.online[cur], cur)}</b><button class="btn ghost" id="buyon" type="button">Unlock online</button></div><p class="note" style="margin-top:4px">Or <a href="${HUB.path}/aunt-doris" data-gate>play Part One free</a> first.</p>` : "";
   return page(d.name, `<div class="design"><div><div class="stagefr"><div class="stage"><img id="main" class="main-img" alt="${esc(d.name)}"><button id="prev" class="nav prev" type="button" aria-label="Previous picture">‹</button><button id="next" class="nav next" type="button" aria-label="Next picture">›</button><div id="count" class="count"></div></div></div><div id="thumbs" class="thumbs"></div></div>
-<div><p class="label crumbs"><a href="/uk/distractions">← Interaction Distractions</a></p><h1 style="margin-top:4px">${esc(d.name)}</h1><p class="gag">${esc(d.lede)}</p>
+<div><p class="label crumbs"><a href="${XSU_HREF}">← .xsu</a></p><h1 style="margin-top:4px">${esc(d.name)}</h1><p class="gag">${esc(d.lede)}</p>
 <div class="dbuy"><div><b>${d.online ? "The booklet (PDF)" : "Instant download"}</b><span>${d.online ? "Print it, play it, no screen" : "All seven files, links for 7 days"}</span></div><b class="pr">${dlMoney(d.price[cur], cur)}</b><button class="btn" id="buy" type="button">Buy now</button></div>${online}<p class="say" id="bm"></p>
-<div class="dtext">${d.body}</div></div></div>`, { nav: "dist", desc: d.lede, script });
+<div class="dtext">${d.body}</div></div></div>`, { nav: "shop", desc: d.lede, script });
 }
 async function digitalCheckout(env, url) {
   const id = url.searchParams.get("p"), d = DIGITAL[id], R = REGIONS[url.searchParams.get("r")] || null, cur = R ? R.cur : "gbp", pre = R ? R.pre : "/uk";
@@ -2054,7 +2062,7 @@ async function digitalCheckout(env, url) {
     "payment_intent_data[metadata][kind]": "digital", "payment_intent_data[metadata][product]": id,
     "payment_intent_data[description]": `${d.name}. Your downloads (for ${DL_DAYS} days): ${url.origin}/dl/${token}`,
     "custom_text[submit][message]": `Your download links open straight after payment, and stay open for ${DL_DAYS} days.`,
-    success_url: `${url.origin}/dl/${token}?s={CHECKOUT_SESSION_ID}`, cancel_url: `${url.origin}${pre}/d/${id}`,
+    success_url: `${url.origin}/dl/${token}?s={CHECKOUT_SESSION_ID}`, cancel_url: `${url.origin}${pre}/d/${d.slug}`,
   };
   try { const s = await stripe(env, "POST", "/checkout/sessions", form); return json({ url: s.url }); }
   catch (e) { console.error("digital checkout", e); return json({ error: "Sorry, payment is unavailable right now." }, 502); }
@@ -2086,7 +2094,7 @@ async function dlPage(env, url, token) {
     const sid = url.searchParams.get("s") || "";
     if (!rec && /^cs_/.test(sid)) { try { const s = await stripe(env, "GET", "/checkout/sessions/" + sid); if ((s.metadata || {}).token === token) rec = await dlRecord(env, s); } catch (_) {} }
   }
-  const sorry = (h, l) => html(page("Your downloads", mascotMsg("peek", h, l, "/uk/distractions", "Interaction Distractions"), { noindex: true }));
+  const sorry = (h, l) => html(page("Your downloads", mascotMsg("peek", h, l, XSU_HREF, "Back to .xsu"), { noindex: true }));
   if (!rec) return sorry("We can’t find that.", "If you’ve just paid, give it a minute and refresh. Still nothing? Email admin@mosspit.org and we’ll sort it.");
   if (Date.now() > rec.exp) return sorry("These links have closed.", `Download links stay open for ${DL_DAYS} days. Email admin@mosspit.org with your receipt and we’ll open them again.`);
   const d = DIGITAL[rec.p], left = Math.max(1, Math.ceil((rec.exp - Date.now()) / 864e5));
@@ -2094,7 +2102,7 @@ async function dlPage(env, url, token) {
   return html(page("Your downloads", `<div class="dl"><h1>Thank you. Here’s ${esc(d.name)}.</h1><p class="muted">Tap each one to download it. These links stay open for ${left} more day${left === 1 ? "" : "s"}; the link is in your email receipt too.</p>
 ${rec.test ? `<p class="note">Preview test page: the buttons below explain themselves instead of downloading.</p>` : ""}<div class="dfiles">${list}</div>
 ${rec.p === "escape-plan" ? `<p class="note">On a tablet: open a file in GoodNotes, Notability, Samsung Notes or any PDF app. The stickers are inside the zip.</p>` : `<p class="note">Print it at 100% (“actual size”). Black and white is fine.</p>`}
-<p><a class="btn ghost" href="/uk/distractions">Back to Interaction Distractions</a></p></div>`, { nav: "dist", noindex: true }));
+<p><a class="btn ghost" href="${XSU_HREF}">Back to .xsu</a></p></div>`, { nav: "shop", noindex: true }));
 }
 async function dlFile(env, url, token, n) {
   if (isPreview(env) && token === "preview-test") return html(page("Preview", mascotMsg("peek", "This is the preview.", "On the real site this button downloads the file.", "/dl/preview-test?p=" + (url.searchParams.get("p") || "escape-plan"), "Back"), { noindex: true }));
@@ -2192,7 +2200,7 @@ ${gameTee(cat || { designs: [], garmentOrder: [] }, ["IH-00012", "IH-00010", "IH
 <p class="coo">Doris has the photo album out. Your coat’s on, your phone’s charged, and you’re nowhere near the door.</p>
 <p>Sixteen more puzzles, in three more parts, stand between you and your sofa: the photo album, the tea round, charades, the washing-up, the loo queue, Gareth’s speech, the kids’ room, the smokers, the slow dance, the back gate and your own front door.</p>
 <p style="font-size:20px;font-weight:800;margin:14px 0 4px">Two ways to carry on</p><p class="note" style="margin-top:0">Unlock the rest online, or get the screen-free booklet to print. Both are in Interaction Distractions.</p>
-<p><a class="btn" href="/uk/d/aunt-doris" id="dzgo">Carry on escaping</a></p>
+<p><a class="btn" href="/uk/d/escape-from-aunt-doris-id-00001" id="dzgo">Carry on escaping</a></p>
 <details class="dzhave"><summary>Already bought it? Enter your code</summary><form id="dzcf"><input id="dzci" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" aria-label="Your unlock code"><button class="btn ghost" type="submit">Unlock</button></form><p class="say" id="dzcm"></p></details></section>`;
     steps.splice(k, steps.length - k - 1, pay);
   }
