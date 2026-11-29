@@ -12,7 +12,10 @@ hands usually in the hoodie pocket, and the pocket isn't drawn when hands are ou
 | 3 | Head and shoulders (8 views; 7 and 8 missed, 1-6 good) | gpt-heads-3.png | Approved |
 | 4 | Actions: throw from behind x2, throw side, walk, run, shrug, point, startled | gpt-actions-4.png | Approved (dart in pose 1 reads as a flower) |
 | 5 | Sitting: office chair x3, sofa x2, floor x2, stool | gpt-sitting-5.png | Approved |
-| 6 | Hands close-up | | Prompt given 29 Nov |
+| 6 | Hands close-up (12) | gpt-hands-6.png | Approved |
+| 7 | Moods (body language) | | Prompt given 29 Nov |
+| 8 | Lying down / sleeping | | To do |
+| 9 | Props (umbrella, phone, tea, laptop) | | To do |
 
 Also here: turn-0.png (fal first try, superseded), gpt-actions-4-rejected.png (drifted proportions).
 Backups: R2 introvert-here-shop-photos/backup/hoodini-sheets/.
