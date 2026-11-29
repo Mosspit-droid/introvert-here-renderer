@@ -15,12 +15,12 @@ function rrSq(X,Y,W,H,R){return `M${X+R},${Y} H${X+W-R} A${R},${R} 0 0 1 ${X+W},
 function rr(X,Y,W,H,R){return `M${X+R},${Y} H${X+W-R} A${R},${R} 0 0 1 ${X+W},${Y+R} V${Y+H-R} A${R},${R} 0 0 1 ${X+W-R},${Y+H} H${X+R} A${R},${R} 0 0 1 ${X},${Y+H-R} V${Y+R} A${R},${R} 0 0 1 ${X+R},${Y} Z`;}
 function logo(k){const s=STD[k],[x,y,w,h]=s.frame,[t,r,b,l]=s.th,[tw,th,fs]=s.tab,R=s.ro;
  const xr=x+w,yb=y+h,xl=xr-tw,sl=th*0.85,tr=Math.min(R,th*0.45);
- // upside-down folder tab: its sloped left edge lines up with the middle of the R in HERE (Barry, 29 Nov);: straight down the right edge, rounded bottom-right, sloped left side
+ // upside-down folder tab, left blank (Barry adds the .xsu text himself in Canva); its sloped left edge lines up with the middle of the R in HERE (Barry, 29 Nov);: straight down the right edge, rounded bottom-right, sloped left side
  const tab=`M${xl},${yb-1} H${xr} V${yb+th-tr} A${tr},${tr} 0 0 1 ${xr-tr},${yb+th} H${xl+sl+tr*0.4} Q${xl+sl},${yb+th} ${xl+sl-tr*0.3},${yb+th-tr*0.35} L${xl},${yb-1} Z`;
  const frame=`<path fill="${BUFF}" fill-rule="evenodd" d="${rrSq(x,y,w,h,R)} ${rr(x+l,y+t,w-l-r,h-t-b,s.ri)}"/><path fill="${BUFF}" d="${tab}"/>`;
  const lines=k==='wide'?[s.text]:[s.l1,s.l2];
  return `<svg width="4500" height="1500" style="position:absolute;left:0;top:0">${frame}
- <text x="${(xl+sl/2+xr)/2}" y="${yb+th*0.58}" text-anchor="middle" dominant-baseline="central" font-family="X" font-weight="800" font-size="${fs}" fill="#18161a">.xsu</text></svg>
+ </svg>
  <img class="fig" data-cx="${s.fig[2]}" data-legs="0.498" src="${png('fig-xs')}" style="position:absolute;top:${s.fig[0]}px;height:${s.fig[1]-s.fig[0]}px">
  ${lines.map(([txt,x,r,cap,capb])=>`<div class="t" data-x="${x}" data-r="${r}" data-cap="${cap}" data-capb="${capb}">${txt}</div>`).join('')}`;}
 const css=`@font-face{font-family:Montserrat;src:url(${font(dir+'/montserrat-700.ttf')});font-weight:700}@font-face{font-family:X;src:url(${font('/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-ExtraBold.ttf')});font-weight:800}
