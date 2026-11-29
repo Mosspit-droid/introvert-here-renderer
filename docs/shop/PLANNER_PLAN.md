@@ -7,7 +7,20 @@ Draft for Barry, 28 Nov 2026. Nothing is built beyond three sample pages. Change
 A proper, usable planner for people who'd rather not have plans. It works every day like any good planner, and the
 jokes live in the headings, side panels and an Extras section, never in the way of writing your week down.
 
-## What the buyer gets (one Etsy download, five files)
+## The five Etsy files (as built, 29 Nov; Barry chose option A)
+
+| File | Size |
+|---|---|
+| The Escape Plan - dark.pdf (undated, 504 pages) | 17.1 MB |
+| The Escape Plan - light.pdf (undated, 504 pages) | 17.1 MB |
+| The Escape Plan 2027 - weeks start Monday.pdf (dark) | 17.2 MB |
+| The Escape Plan 2027 - weeks start Sunday.pdf (dark) | 17.2 MB |
+| The Escape Plan - printables and stickers.zip (A4, A5, US Letter printables of 49 pages each, 25 stickers) | 10.4 MB |
+
+Light 2027 versions exist (built by `planner/build.mjs light 2027 [--sun]`) and are sent on request through Etsy messages.
+A PDF barely shrinks in a zip, so two planners can't share one 20 MB file.
+
+## What the buyer gets (original plan, five files)
 
 | File | What it is | For |
 |---|---|---|
