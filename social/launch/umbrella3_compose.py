@@ -82,7 +82,18 @@ def shadow(L):
     U=(XX-AX)/(YY-AY); D=YY-AY
     inside=np.clip((np.minimum(U-ur[0],ur[-1]-U)*(YY-AY)+3)/1.5+0.5,0,1)
     beyond=np.clip((D-np.interp(U,ur,dr))/1.5+0.5,0,1)
-    return (inside*beyond)[...,None]
+    S=inside*beyond
+    # background (and soft key fringe) tucked under the canopy -- scallop gaps between the ribs, wedges under the tips:
+    # the canopy blocks the light there too
+    bg=L<0.9
+    under=np.zeros((H,W),bool)
+    cols=np.where(cm_.any(axis=0))[0]
+    topc=np.argmax(cm_,axis=0)
+    rows=np.arange(H)[:,None]
+    under[:,cols]=(rows>topc[cols][None,:])
+    under&=bg
+    S=np.maximum(S,under.astype(np.float32))
+    return S[...,None]
 def tilt(L):
     m=L>0.5; ys,xs=np.where(m)
     if len(ys)==0: return 0.0
