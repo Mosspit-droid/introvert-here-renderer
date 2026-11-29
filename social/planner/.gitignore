@@ -20,3 +20,6 @@ v7/clip*.mp4
 v7/__pycache__/
 v7/tk/
 v7/kling-*.mp4
+v7/hit_f/
+v7/t_*/
+v7/*.mp4
