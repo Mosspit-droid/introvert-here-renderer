@@ -41,13 +41,14 @@ cone=np.clip(dist/1.5+0.5,0,1)
 fy=YY/H; alpha=np.where(fy<0.8,0.24-0.12*fy/0.8,0.12-0.06*(fy-0.8)/0.2)
 GND=1560; PW=KB*(GND-AY)
 PL=AX+SL*(GND-AY); PR=AX+SR*(GND-AY); PC=(PL+PR)/2; PW=(PR-PL)/2
-pool=np.clip(1-np.sqrt(((XX-PC)/PW)**2+((YY-GND)/70)**2),0,1)
-pool=np.clip(pool*1.9,0,1)**1.3*0.5
+EH=70.0
+ell=np.sqrt(((XX-PC)/PW)**2+((YY-GND)/EH)**2)              # the pool: where the cone meets the floor
+e_in=np.clip((1-ell)*40+0.5,0,1)
+floor=np.where(YY<GND,1.0,e_in)                             # the cone ends at the pool; nothing in front of it
+pool=np.clip((1-ell)*1.9,0,1)**1.3*0.75
 lightc=np.array([255,246,220],np.float32)
-on=(np.maximum(cone*alpha,pool*(YY>GND-70)*cone+pool*(YY>GND)))[...,None]*lightc
-on=np.clip(on,0,255)
-VIS=np.clip((dist+3)/2,0,1)[...,None]
-VIS=np.maximum(VIS,(pool>0.01)[...,None].astype(np.float32))
+on=np.clip(np.maximum(cone*alpha*floor,pool*np.clip(dist/1.5+0.5,0,1))[...,None]*lightc,0,255)
+VIS=(np.clip((dist+3)/2,0,1)*np.where(YY<GND,1.0,np.clip((1-ell)*40+2,0,1)))[...,None]
 
 T=300                                                      # max canopy thickness (px) when tracing its underside
 from scipy.ndimage import median_filter
@@ -79,13 +80,15 @@ def shadow(L,A):
     xs_=np.arange(x0,x1+1).astype(np.float32); ur=(xs_-AX)/(r-AY); dr=r-AY
     o=np.argsort(ur); ur,dr=ur[o],dr[o]
     U=(XX-AX)/(YY-AY); D=YY-AY
-    inside=np.clip((np.minimum(U-ur[0],ur[-1]-U)*(YY-AY)+3)/1.5+0.5,0,1)
+    inside=np.clip((np.minimum(U-ur[0],ur[-1]-U)*(YY-AY)+10)/1.5+0.5,0,1)
     beyond=np.clip((D-np.interp(U,ur,dr)+1.0)/1.5,0,1)
     S=inside*beyond
     rows=np.arange(H)[:,None]
     rimfull=np.full(W,-1.0); rimfull[x0:x1+1]=r
     protect=m&(rows<=rimfull[None,:]-1)                    # the canopy itself is never darkened
     S[protect]=0
+    tips=m&(A.min(axis=2)>170)&(rows>=rimfull[None,:]-2)&(rows<=rimfull[None,:]+35)
+    S[tips]=0                                              # the white rib tips hang just below the edge: keep them
     under=np.zeros((H,W),bool); cols=np.where(canopy)[0]
     under[:,cols]=rows>topc[cols][None,:]
     S=np.maximum(S,(under&(L<0.9)).astype(np.float32))     # air tucked under the canopy is in shadow too
