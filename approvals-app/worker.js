@@ -8761,11 +8761,32 @@ async function socPackIn(request, env) {
   return json({ ok: true, added, kept, total: pack.posts.length });
 }
 
+// Videos go up with adjust=true: Postiz re-encodes them to H.264/AAC at 1080 short side. Bluesky refused an un-adjusted
+// video on 29 Nov ("missing jobId"); the social thread found the adjusted upload works. While Postiz is adjusting, the
+// media status is "processing"; a post made then would use the original file, so socWaitReady waits for "ready".
 async function socUpload(env, name, cache) {
-  if (cache[name]) return cache[name];
-  const r = await pzFetch(env, "/upload-from-url", "POST", { url: APP_ORIGIN + "/sm/" + name });
+  const vid = socIsVideo(name), ck = vid ? name + "#adj" : name;
+  if (cache[ck]) return cache[ck];
+  const r = await pzFetch(env, "/upload-from-url", "POST", vid ? { url: APP_ORIGIN + "/sm/" + name, adjust: true } : { url: APP_ORIGIN + "/sm/" + name });
   if (!r.ok || !r.j || !r.j.id) throw new Error("Postiz wouldn't take " + name + " (" + r.status + " " + ((r.j && (r.j.msg || r.j.message)) || r.t).toString().slice(0, 160) + ")");
-  cache[name] = { id: r.j.id, path: r.j.path }; return cache[name];
+  cache[ck] = { id: r.j.id, path: r.j.path }; if (vid && r.j.status === "processing") cache[ck].processing = true;
+  return cache[ck];
+}
+async function socWaitReady(env, items) {
+  const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+  for (const m of items.filter((x) => x && x.processing)) {
+    let ready = false, still = false;
+    for (let i = 0; i < 4 && !ready; i++) {   // Postiz allows ~30 calls an hour, so check sparingly
+      await wait(i ? 12000 : 8000);
+      const r = await pzFetch(env, "/media/" + encodeURIComponent(m.id) + "/status").catch(() => null);
+      const st = r && r.ok && r.j && (r.j.status || (r.j.media && r.j.media.status));
+      if (st === "processing") still = true;
+      else if (st) ready = true;
+      else { await wait(15000); ready = true; }   // status not readable: give it the usual few seconds and go on
+    }
+    if (!ready && still) throw new Error("Postiz is still preparing the video. Tap Approve again in a minute.");
+    delete m.processing;
+  }
 }
 
 function socSettings(c, p, isVid) {
@@ -8801,6 +8822,8 @@ async function socApprove(env, id, edits) {
   const cache = (await env.PENDING.get("social-media-cache", "json")) || {};
   const media = []; for (const m of p.media) media.push(await socUpload(env, m, cache));
   const cover = p.cover ? await socUpload(env, p.cover, cache) : null;
+  await env.PENDING.put("social-media-cache", JSON.stringify(cache));
+  await socWaitReady(env, media);
   await env.PENDING.put("social-media-cache", JSON.stringify(cache));
   const vid = p.media.some(socIsVideo);
   const posts = chans.map((c) => {
