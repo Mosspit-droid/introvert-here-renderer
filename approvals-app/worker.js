@@ -46,6 +46,7 @@ export default {
     ctx.waitUntil(socStatusTick(env).catch(() => {}));
     ctx.waitUntil(refundWatchTick(env).catch(() => {}));
     ctx.waitUntil(renderForwardTick(env).catch(() => {}));
+    ctx.waitUntil(appBackupTick(env).catch(() => {}));
     ctx.waitUntil(siteAheadTick(env).catch(() => {}));
     ctx.waitUntil(pendingTagSaves(env).catch(() => {}));
     ctx.waitUntil(titleTestTick(env).catch(() => {}));
@@ -80,6 +81,8 @@ export default {
       if (pathname === "/api/render-request" && method === "POST") return await renderRequest(request, env);
       if (pathname === "/api/render-queue" && method === "GET") return await renderQueueGet(request, env, url);
       if (pathname === "/api/render-done" && method === "POST") return await renderDone(request, env, url);
+      if (pathname === "/api/backup-info" && method === "GET") return await backupInfo(request, env, url);
+      if (pathname === "/api/backup-file" && method === "GET") return await backupFile(request, env, url);
       if (pathname === "/api/social-media" && method === "POST") return await socMediaIn(request, env, url);
       if (pathname.startsWith("/sm/") && (method === "GET" || method === "HEAD")) return await socMediaOut(request, env, pathname.slice(4));
       if (pathname === "/api/tool-result" && method === "POST") {   // results from Make helper scenarios whose own outputs don't come back (Pinterest tool, 25 Nov)
@@ -9010,4 +9013,58 @@ async function renderForwardTick(env) {
     job.status = r && r.ok ? "done" : "callback-failed"; job.doneAt = Date.now(); job.cbStatus = r ? r.status : 0; job.size = buf.byteLength;
   }
   await env.PENDING.put(RQ, JSON.stringify(q));
+}
+
+// ---------- Nightly app backup to OneDrive (Barry, 29 Nov: "include the data in the backup") ----------
+// Each night (01:00–02:00 UTC) the app copies every text entry in its store (orders, settings, queues, gag data…)
+// into R2 backups/app/<date>/part-N.jsonl, a few hundred at a time. Pictures are skipped: they are copies of
+// Etsy/Printify photos or brand files that live in the code backup. Make's "Nightly app + code backup" fetches
+// /api/backup-file?which=data and puts it on OneDrive, plus the latest code zip when it has changed.
+const BK = "appbackup:state", BK_CODE = "appbackup:code";
+const BK_SKIP = /^(asset:|mirror:[0-9a-f]{8}|shop:bg-|appbackup:)/;
+async function appBackupTick(env) {
+  const now = new Date(), date = now.toISOString().slice(0, 10);
+  if (now.getUTCHours() !== 1) return;
+  let st = (await env.PENDING.get(BK, "json")) || {};
+  if (st.date !== date) st = { date, cursor: null, part: 0, keys: 0, skipped: 0, done: false };
+  if (st.done) return;
+  const list = await env.PENDING.list({ limit: 300, cursor: st.cursor || undefined });
+  const dec = new TextDecoder("utf-8", { fatal: true });
+  const lines = [];
+  for (const k of list.keys) {
+    if (BK_SKIP.test(k.name)) { st.skipped++; continue; }
+    const buf = await env.PENDING.get(k.name, "arrayBuffer"); if (buf == null) continue;
+    let t; try { t = dec.decode(buf); } catch (e) { st.skipped++; continue; }
+    lines.push(JSON.stringify({ k: k.name, v: t, exp: k.expiration || undefined }));
+  }
+  if (lines.length) { await env.PHOTOS.put(`backups/app/${date}/part-${String(st.part).padStart(3, "0")}.jsonl`, lines.join("\n") + "\n", { httpMetadata: { contentType: "application/x-ndjson" } }); st.part++; st.keys += lines.length; }
+  st.cursor = list.list_complete ? null : list.cursor;
+  if (list.list_complete) {
+    st.done = true; st.doneAt = Date.now();
+    // keep 14 nights in R2 (OneDrive keeps them all)
+    const old = await env.PHOTOS.list({ prefix: "backups/app/", limit: 1000 });
+    const cut = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+    for (const o of old.objects) { const d = o.key.split("/")[2]; if (d && d < cut) await env.PHOTOS.delete(o.key); }
+  }
+  await env.PENDING.put(BK, JSON.stringify(st));
+}
+async function backupInfo(request, env, url) {
+  if (!rqAuth(request, env, url)) return json({ error: "bad secret" }, 403);
+  const st = (await env.PENDING.get(BK, "json")) || {}; const code = (await env.PENDING.get(BK_CODE, "json")) || {};
+  return json({ date: st.date || "", dataReady: !!st.done, keys: st.keys || 0, codeNew: !!(code.sha && code.sentSha !== code.sha), codeName: code.sha ? `CODE_${(code.at || "").slice(0, 10)}_${code.sha.slice(0, 7)}.zip` : "" });
+}
+async function backupFile(request, env, url) {
+  if (!rqAuth(request, env, url)) return json({ error: "bad secret" }, 403);
+  if (url.searchParams.get("which") === "code") {
+    const code = (await env.PENDING.get(BK_CODE, "json")) || {}; const o = await env.PHOTOS.get("backups/code/latest.zip");
+    if (!o) return json({ error: "no code backup yet" }, 404);
+    code.sentSha = code.sha; code.sentAt = Date.now(); await env.PENDING.put(BK_CODE, JSON.stringify(code));
+    return new Response(o.body, { headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="CODE.zip"` } });
+  }
+  const st = (await env.PENDING.get(BK, "json")) || {}; const date = url.searchParams.get("date") || st.date;
+  const parts = (await env.PHOTOS.list({ prefix: `backups/app/${date}/`, limit: 1000 })).objects.map((o) => o.key).sort();
+  if (!parts.length) return json({ error: "no backup for " + date }, 404);
+  const { readable, writable } = new TransformStream();
+  (async () => { for (const k of parts) { const o = await env.PHOTOS.get(k); if (o) await o.body.pipeTo(writable, { preventClose: true }); } await writable.close(); })();
+  return new Response(readable, { headers: { "Content-Type": "application/x-ndjson", "Content-Disposition": `attachment; filename="APP_DATA_${date}.jsonl"` } });
 }
