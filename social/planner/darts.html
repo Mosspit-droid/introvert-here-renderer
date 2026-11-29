@@ -1,0 +1,144 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1080px;overflow:hidden;background:#000;font-family:Montserrat,sans-serif}
+.s{position:absolute;inset:0;overflow:hidden;opacity:0}
+svg{position:absolute;left:0;top:0}
+</style></head><body>
+<!-- SCENE A: over the shoulder, three darts -->
+<div class="s" id="A"><svg id="svA" width="1080" height="1080" viewBox="0 0 1080 1080"></svg></div>
+<!-- SCENE C: close-up, axe, flamethrower -->
+<div class="s" id="C"><svg id="svC" width="1080" height="1080" viewBox="0 0 1080 1080"></svg></div>
+<script>
+const NS='http://www.w3.org/2000/svg';
+const c=x=>Math.max(0,Math.min(1,x)), e=x=>{x=c(x);return x*x*(3-2*x)}, L=(a,b,t)=>a+(b-a)*t;
+const NAVY='#22305e', OUT='#111', PEACH='#f3a98a', WALL='#d9d1c0', WALL2='#cfc6b3';
+function calendar(x,y,w,h,id){ // flat cartoon wall calendar
+  const hd=h*0.11, pad=w*0.035, gx=x+pad, gy=y+pad*2+hd, gw=w-2*pad, gh=h-(gy-y)-pad, cw=gw/7, ch=gh/5;
+  let s=`<g id="${id}"><rect x="${x+w*0.02}" y="${y+h*0.02}" width="${w}" height="${h}" fill="rgba(0,0,0,.15)"/>`+
+   `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="${OUT}" stroke-width="${w*0.014}"/>`+
+   `<rect x="${x+pad}" y="${y+pad}" width="${w-2*pad}" height="${hd}" fill="#cfcfcf" stroke="${OUT}" stroke-width="${w*0.007}"/>`+
+   `<text x="${x+w/2}" y="${y+pad+hd*0.74}" text-anchor="middle" font-weight="800" font-size="${hd*0.62}" letter-spacing="${hd*0.1}" fill="${OUT}">DECEMBER</text>`;
+  for(let r=0;r<5;r++)for(let k=0;k<7;k++){const n=r*7+k; s+=`<rect x="${gx+k*cw}" y="${gy+r*ch}" width="${cw}" height="${ch}" fill="none" stroke="${OUT}" stroke-width="${w*0.0055}"/>`;
+    if(n>=1&&n<=31) s+=`<text x="${gx+k*cw+cw*0.1}" y="${gy+r*ch+ch*0.3}" font-weight="700" font-size="${ch*0.22}" fill="${OUT}">${n}</text>`;}
+  return s+'</g>';
+}
+function tailDart(sc,ang=-135){ // sc: overall size; ang: direction the dart points (degrees, screen)
+  const r=ang*Math.PI/180, dx=Math.cos(r), dy=Math.sin(r), Ls=46*sc;
+  const tx=dx*Ls, ty=dy*Ls;                 // tip end (far)
+  const f=13*sc;
+  return `<g stroke="${OUT}" stroke-width="${Math.max(2,3*sc)}" stroke-linecap="round" stroke-linejoin="round">
+   <line x1="0" y1="0" x2="${tx}" y2="${ty}" stroke="${OUT}" stroke-width="${8*sc}"/>
+   <line x1="${tx*0.25}" y1="${ty*0.25}" x2="${tx*0.8}" y2="${ty*0.8}" stroke="#d4231f" stroke-width="${6*sc}"/>
+   <path d="M0,${-f} L${f*0.35},0 L0,${f} L${-f*0.35},0 Z" fill="#e3342f"/>
+   <path d="M${-f},0 L0,${f*0.35} L${f},0 L0,${-f*0.35} Z" fill="#e3342f"/>
+   <circle cx="0" cy="0" r="${2.5*sc}" fill="#555"/></g>`;}
+function cell(x,y,w,h,n){const pad=w*0.035,hd=h*0.11,gx=x+pad,gy=y+pad*2+hd,cw=(w-2*pad)/7,ch=(h-(gy-y)-pad)/5;return [gx+(n%7+0.5)*cw,gy+(Math.floor(n/7)+0.55)*ch];}
+// a dart seen from behind/at an angle: tip at (0,0), pointing along +x; s = scale
+function dart(s,op=1){return `<g opacity="${op}"><g stroke="${OUT}" stroke-width="${3/s}" stroke-linejoin="round">
+ <polygon points="0,0 22,-5 22,5" fill="#bdbdbd"/><rect x="20" y="-8" width="60" height="16" rx="7" fill="#d4231f"/>
+ <rect x="78" y="-4" width="30" height="8" fill="#555"/><path d="M104,0 L150,-26 L140,0 L150,26 Z" fill="#e3342f"/></g></g>`;}
+// ---------- SCENE A ----------
+const CA={x:140,y:150,w:420,h:440}, TG=[11,17,24];
+const THROWS=[0.45,1.45,2.45];
+function sceneA(t){
+  const z=1+0.07*e(t/3.6);
+  let s=`<g transform="translate(540 540) scale(${z}) translate(-540 -540)">`+
+    `<rect width="1080" height="1080" fill="${WALL}"/><rect y="980" width="1080" height="100" fill="${WALL2}"/><line x1="0" y1="980" x2="1080" y2="980" stroke="${OUT}" stroke-width="5"/>`;
+  // calendar with darts that have landed
+  let shake=0; THROWS.forEach(T=>{const d=t-(T+0.42); if(d>0&&d<0.3) shake+=Math.sin(d*90)*Math.exp(-d*14)*4;});
+  s+=`<g transform="translate(${shake} 0)">`+calendar(CA.x,CA.y,CA.w,CA.h,'calA');
+  THROWS.forEach((T,i)=>{ if(t>=T+0.42){ const [cx,cy]=cell(CA.x,CA.y,CA.w,CA.h,TG[i]); const d=t-(T+0.42);
+     const wob=Math.sin(d*60)*Math.exp(-d*10)*8;
+     s+=`<g transform="translate(${cx+16} ${cy+16}) rotate(${wob})">${tailDart(0.9,-135)}</g>`; }});
+  s+='</g>';
+  // Hoodini from behind, over his left shoulder (body at frame right, left arm on the inner side)
+  // arm pose: rest -> windup (hand by hood) -> release (arm reaching to the wall)
+  let w=0,r=0,flying=null;
+  THROWS.forEach((T,i)=>{const a=t-T;
+    if(a>-0.3&&a<0) w=Math.max(w,e((a+0.3)/0.25));
+    if(a>=0&&a<0.12){ r=e(a/0.12); w=1-r; }
+    if(a>=0.12&&a<0.5){ r=1-e((a-0.2)/0.3); w=0; }
+    if(a>=0.08&&a<0.42) flying={i,p:(a-0.08)/0.34};
+  });
+  const SH=[640,880], REST_E=[600,1010], REST_H=[640,1100], WIN_E=[520,760], WIN_H=[575,575], REL_E=[520,700], REL_H=[440,560];
+  const pt=(a,b,c2)=>[L(L(a[0],b[0],w),c2[0],r),L(L(a[1],b[1],w),c2[1],r)];
+  const E=pt(REST_E,WIN_E,REL_E), Hd=pt(REST_H,WIN_H,REL_H);
+  const handR=L(44,34,r);
+  // body + shoulder
+  s+=`<path d="M560,1080 C560,960 600,860 690,820 L1080,800 L1080,1080 Z" fill="${NAVY}" stroke="${OUT}" stroke-width="10" stroke-linejoin="round"/>`;
+  // arm (drawn behind hood when raised)
+  const armW=L(78,64,r);
+  s+=`<path d="M${SH[0]},${SH[1]} L${E[0]},${E[1]} L${Hd[0]},${Hd[1]}" fill="none" stroke="${OUT}" stroke-width="${armW+16}" stroke-linecap="round" stroke-linejoin="round"/>`+
+     `<path d="M${SH[0]},${SH[1]} L${E[0]},${E[1]} L${Hd[0]},${Hd[1]}" fill="none" stroke="${NAVY}" stroke-width="${armW}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // dart in hand while winding up
+  const holding=THROWS.some(T=>t>T-0.3&&t<T+0.08);
+  if(holding&&w>0.2){ const ang=Math.atan2(CA.y+CA.h/2-Hd[1],CA.x+CA.w/2-Hd[0])*180/Math.PI;
+    s+=`<g transform="translate(${Hd[0]+6} ${Hd[1]+4})">${tailDart(1.9,ang)}</g>`; }
+  s+=`<circle cx="${Hd[0]}" cy="${Hd[1]}" r="${handR}" fill="${PEACH}" stroke="${OUT}" stroke-width="9"/>`;
+  // hood (the back of it: a big navy dome)
+  s+=`<path d="M650,820 C600,700 620,470 800,390 C930,335 1080,360 1110,420 L1110,840 Z" fill="${NAVY}" stroke="${OUT}" stroke-width="11" stroke-linejoin="round"/>`;
+  // dart in flight: from the hand to its square, shrinking with distance
+  if(flying){ const [tx,ty]=cell(CA.x,CA.y,CA.w,CA.h,TG[flying.i]); const p=e(flying.p);
+    const x0=REL_H[0]-30,y0=REL_H[1]-20; const x=L(x0,tx,p), y=L(y0,ty,p)-Math.sin(p*Math.PI)*40, sc=L(0.8,0.42,p);
+    const ang=Math.atan2(ty-y0,tx-x0)*180/Math.PI;
+    s+=`<g transform="translate(${x+16*p} ${y+16*p})">${tailDart(L(1.9,0.9,p),ang)}</g>`; }
+  return s+'</g>';
+}
+// ---------- SCENE C ----------
+const CC={x:90,y:70,w:900,h:940};
+function axe(op=1,char=0){const wood=char>0?`rgb(${L(154,60,char)},${L(95,40,char)},${L(55,25,char)})`:'#9a5f37';
+ // origin = middle of the slot where the blade has gone into the wall; the head flares back from it, handle runs down-right
+ return `<g opacity="${op}" stroke="${OUT}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M0,-120 C40,-95 70,-70 90,-38 L150,-32 L150,32 L90,38 C70,70 40,95 0,120 Z" fill="#c9ccd1"/>
+  <path d="M18,-92 C45,-70 62,-50 74,-30" fill="none" stroke="#eef0f3" stroke-width="8"/>
+  <rect x="130" y="-46" width="70" height="92" rx="10" fill="#8f949b"/>
+  <path d="M175,25 L520,250 L492,292 L150,62 Z" fill="${wood}"/>
+  <line x1="0" y1="-128" x2="0" y2="128" stroke="#000" stroke-width="16"/>
+  <path d="M-6,-128 L-22,-150 M-6,128 L-24,146 M-6,-40 L-30,-52 M-6,60 L-28,72" stroke="#2a2a2a" stroke-width="6"/></g>`;}
+function flames(t,cx,cy,len,seed){ // a flamethrower stream from the right edge towards (cx,cy)
+  let s=''; const N=26;
+  for(let i=0;i<N;i++){ const u=((i/N)+t*2.2+seed)%1; const x=L(1180,cx,u), y=cy+Math.sin(i*1.7+t*20)*40*u;
+    const r=L(30,140,u)*(0.7+0.3*Math.sin(i*3.1+t*31));
+    const col=u<0.35?'#fff3a8':u<0.7?'#ffb52e':'#f0631d';
+    s+=`<path d="M${x-r},${y} C${x-r},${y-r*0.9} ${x-r*0.2},${y-r*1.6} ${x+r*0.3},${y-r*1.9} C${x+r*0.1},${y-r*1.1} ${x+r},${y-r*0.6} ${x+r},${y} C${x+r},${y+r*0.8} ${x-r},${y+r*0.8} ${x-r},${y} Z" fill="${col}" stroke="${OUT}" stroke-width="6" opacity="${0.92}"/>`;}
+  return s;}
+function sceneC(t){
+  let s=`<rect width="1080" height="1080" fill="${WALL}"/>`;
+  const hit=0.55, split=0.75, fireA=1.45, fireB=2.6;
+  const sh=t>hit?Math.sin((t-hit)*80)*Math.exp(-(t-hit)*10)*10:0;
+  // scorch on the wall grows with the fire
+  const sc=e((t-fireA-0.3)/0.9);
+  if(sc>0) s+=`<defs><filter id="rough" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="140"/></filter>
+     <filter id="blur6"><feGaussianBlur stdDeviation="6"/></filter></defs>
+     <g opacity="${sc}" filter="url(#rough)"><ellipse cx="660" cy="540" rx="${L(60,460,sc)}" ry="${L(60,500,sc)}" fill="#5a4330" filter="url(#blur6)"/><ellipse cx="660" cy="545" rx="${L(40,380,sc)}" ry="${L(40,420,sc)}" fill="#2a1d14"/><ellipse cx="650" cy="550" rx="${L(20,260,sc)}" ry="${L(20,300,sc)}" fill="#120c08"/></g>`;
+  // calendar: split down the axe line at split time; the left half falls away
+  const cal=calendar(CC.x,CC.y,CC.w,CC.h,'calC');
+  const darts=TG.map((n,i)=>{const [x,y]=cell(CC.x,CC.y,CC.w,CC.h,n);return `<g transform="translate(${x+30} ${y+30})">${tailDart(2.3,-135+i*12)}</g>`}).join('');
+  const AXX=560;
+  const f=e((t-split)/0.7), fall=Math.max(0,t-split);
+  const burn=e((t-fireA-0.2)/0.7), gone=e((t-fireA-0.6)/0.5);
+  s+=`<defs><clipPath id="lh"><rect x="0" y="0" width="${AXX}" height="1080"/></clipPath><clipPath id="rh"><rect x="${AXX}" y="0" width="1080" height="1080"/></clipPath>
+      <filter id="charf"><feColorMatrix type="matrix" values="${[0.35,0.2,0.1,0,0, 0.25,0.15,0.08,0,0, 0.15,0.1,0.05,0,0, 0,0,0,1,0].join(' ')}"/></filter></defs>`;
+  // left half
+  if(fall<1.4) s+=`<g transform="translate(${sh} ${fall*fall*900}) rotate(${-f*28} ${AXX} ${CC.y})" clip-path="url(#lh)">${cal}${darts}</g>`;
+  // right half: chars then crumbles
+  if(gone<1) s+=`<g transform="translate(${sh} 0)" clip-path="url(#rh)" opacity="${1-gone}"><g ${burn>0.05?'filter="url(#charf)"':''} opacity="1">${cal}${darts}</g></g>`;
+  // the axe: flies in spinning from the right, thuds in at the centre line
+  const ap=e((t-0.2)/(hit-0.2));
+  if(t>0.2){ const ax=t<hit?L(1300,AXX+10,ap):AXX+10, ay=t<hit?L(300,560,ap):560, rot=t<hit?L(-540,-20,ap):-20+ (t-hit<0.4?Math.sin((t-hit)*70)*Math.exp(-(t-hit)*9)*6:0);
+    s+=`<g transform="translate(${ax} ${ay}) rotate(${rot}) scale(0.95)">${axe(1,burn*0.6)}</g>`; }
+  // flamethrower
+  if(t>fireA&&t<fireB){ const k=Math.min(e((t-fireA)/0.2),1-e((t-fireB+0.25)/0.25)); s+=`<g opacity="${k}">${flames(t,640,560,0,0)}${flames(t,700,420,0,0.37)}${flames(t,720,700,0,0.71)}</g>`; }
+  // smoke afterwards
+  if(t>fireB-0.3){ const k=e((t-fireB+0.3)/0.5); for(let i=0;i<6;i++){const u=((t-fireB)*0.35+i/6)%1; s+=`<circle cx="${560+i*40+Math.sin(u*6+i)*30}" cy="${L(620,80,u)}" r="${L(30,110,u)}" fill="#555" opacity="${k*(1-u)*0.45}"/>`;} }
+  return s;
+}
+// ---------- timeline ----------
+const A_END=3.6;
+window.frame=t=>{ if(t<0)t=2.9;
+  document.getElementById('A').style.opacity=1; document.getElementById('svA').innerHTML=sceneA(t);
+};
+window.frameC=t=>{ document.getElementById('A').style.opacity=0; document.getElementById('C').style.opacity=1; document.getElementById('svC').innerHTML=sceneC(t); };
+document.fonts.ready.then(()=>frame(-1));
+</script></body></html>
