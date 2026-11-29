@@ -44,6 +44,7 @@ export default {
     ctx.waitUntil(coreSettingsTick(env).catch(() => {}));
     ctx.waitUntil(mlWatchTick(env).catch(() => {}));
     ctx.waitUntil(socStatusTick(env).catch(() => {}));
+    ctx.waitUntil(refundWatchTick(env).catch(() => {}));
     ctx.waitUntil(siteAheadTick(env).catch(() => {}));
     ctx.waitUntil(pendingTagSaves(env).catch(() => {}));
     ctx.waitUntil(titleTestTick(env).catch(() => {}));
@@ -4450,7 +4451,7 @@ ${rows || '<p class="small">No sales recorded yet.</p>'}</div>${await siteSalesC
 }
 // Sales from the website (live payments only), next to Etsy's (Barry, 22 Nov).
 async function siteSalesCard(env) {
-  const orders = ((await env.PENDING.get("shop:orders", "json")) || []).filter((o) => o && o.livemode && o.status !== "failed");
+  const orders = ((await env.PENDING.get("shop:orders", "json")) || []).filter((o) => o && o.livemode && !["failed", "refunded", "cancelled"].includes(o.status));
   const now = Date.now(), d30 = now - 30 * 864e5, agg = {};
   orders.forEach((o) => (o.items || []).forEach((i) => { const c = /^(IH|SH|PC|OS|EX|IP)-/.test(i.code || "") ? i.code.slice(0, 2) : "OTHER", a = (agg[c] ||= { n: 0, n30: 0, gbp: 0 });
     const q = Number(i.quantity) || 1; a.n += q; a.gbp += (Number(i.amount) || 0) / 100; if ((o.at || 0) >= d30) a.n30 += q; }));
@@ -7629,7 +7630,7 @@ async function ordersPage(env) {
   const stripeState = await last4("stripe_secret_key");
   const pState = env.SECRETS && (await env.SECRETS.get("printify_token")) ? "saved ✓" : "not saved yet";
   const gbp = (p) => (p == null ? "" : "£" + (p / 100).toFixed(2));
-  const label = { "on-hold": ["wait", "Waiting for you: send to Printify"], "sent-to-production": ["ok", "Sent to Printify for printing"], "test-not-sent": ["ok", "Test payment (not sent to Printify)"], failed: ["bad", "NOT placed: needs you"], processing: ["wait", "Processing…"], "in-person": ["ok", "In Person only: it's in the In Person orders above"] };
+  const label = { "on-hold": ["wait", "Waiting for you: send to Printify"], "sent-to-production": ["ok", "Sent to Printify for printing"], "test-not-sent": ["ok", "Test payment (not sent to Printify)"], failed: ["bad", "NOT placed: needs you"], refunded: ["ok", "Refunded"], cancelled: ["ok", "Cancelled"], processing: ["wait", "Processing…"], "in-person": ["ok", "In Person only: it's in the In Person orders above"] };
   const ipWord = { waiting: "waiting to be picked up", printing: "print being made", check: "check the name above", draft: "test draft in Printify", ordered: "sent to Printify", shipped: "posted", problem: "needs you (see above)" };
   const rows = orders.map((o) => {
     const [cls, txt] = label[o.status] || ["wait", o.status];
@@ -8887,4 +8888,46 @@ ${cards || `<div class="allclear">${icon("check")}<span><b>No posts yet</b>This 
   };
 })();
 </script>`);
+}
+
+// Refund watch (Barry, 28 Nov): the app only heard about orders when they were placed, so refunded or cancelled site
+// orders kept showing as live. Hourly: ask Stripe whether each site order's payment was refunded, and Printify whether
+// its order was cancelled; mark the order (app + Core ORDERS) so it never counts as a sale or as one to send.
+async function refundWatchTick(env) {
+  const last = Number((await env.PENDING.get("refund-watch-at")) || 0); if (Date.now() - last < 3600e3) return;
+  await env.PENDING.put("refund-watch-at", String(Date.now()));
+  const list = (await env.PENDING.get("shop:orders", "json")) || []; if (!list.length) return;
+  const sk = env.SECRETS && (await env.SECRETS.get("stripe_secret_key"));
+  const ptok = env.SECRETS && (await env.SECRETS.get("printify_token"));
+  const keyLive = sk && /_live_/.test(sk);
+  const logs = []; let changed = false;
+  for (const o of list) {
+    if (!o || !o.session || ["refunded", "cancelled"].includes(o.status)) continue;
+    let st = "";
+    if (sk && (o.session.startsWith("cs_live_") === !!keyLive)) {
+      try {
+        const r = await fetch("https://api.stripe.com/v1/checkout/sessions/" + encodeURIComponent(o.session) + "?expand[]=payment_intent.latest_charge", { headers: { Authorization: "Bearer " + sk } });
+        const j = r.ok ? await r.json() : null; const ch = j && j.payment_intent && j.payment_intent.latest_charge;
+        if (ch && ch.refunded) st = "refunded";
+        else if (ch && ch.amount_refunded > 0) { if (o.refundedPart !== ch.amount_refunded) { o.refundedPart = ch.amount_refunded; changed = true; } }
+      } catch (e) {}
+    }
+    if (!st && ptok && o.printifyOrder) {
+      try {
+        const r = await fetch("https://api.printify.com/v1/shops/27154106/orders/" + o.printifyOrder + ".json", { headers: { Authorization: "Bearer " + ptok, "User-Agent": "IntrovertHereShop/1.0" } });
+        const j = r.ok ? await r.json() : null; if (j && /cancel/i.test(String(j.status || ""))) st = "cancelled";
+      } catch (e) {}
+    }
+    if (!st) continue;
+    o.status = st; o.statusAt = Date.now(); changed = true;
+    const rec = await env.PENDING.get("shop:order:" + o.session, "json");
+    if (rec) { rec.status = st; rec.statusAt = o.statusAt; await env.PENDING.put("shop:order:" + o.session, JSON.stringify(rec)); }
+    if (o.livemode) (o.items || []).forEach((it, k) => logs.push({ ORDER_REF: "site-" + o.session.slice(-14) + "-i" + (k + 1), STATUS: st === "refunded" ? "Refunded" : "Cancelled" }));
+  }
+  if (changed) {   // re-read: the shop may have added an order meanwhile
+    const by = {}; list.forEach((o) => { if (o && o.session) by[o.session] = o; });
+    const fresh = (await env.PENDING.get("shop:orders", "json")) || [];
+    await env.PENDING.put("shop:orders", JSON.stringify(fresh.map((r) => (r && by[r.session]) ? { ...r, status: by[r.session].status, statusAt: by[r.session].statusAt, refundedPart: by[r.session].refundedPart } : r)));
+  }
+  if (logs.length) await orderLog(env, logs);
 }
