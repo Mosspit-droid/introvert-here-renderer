@@ -34,3 +34,9 @@ v9/hit_f/
 v9/*.npy
 v9/__pycache__/
 v9/*.glb
+v9/d9_f/
+v9/hit3d_f/
+v9/burn_f/
+v9/f3/
+v9/t*/
+v9/*.mp4
