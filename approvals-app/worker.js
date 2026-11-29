@@ -9021,7 +9021,7 @@ async function renderForwardTick(env) {
 // Etsy/Printify photos or brand files that live in the code backup. Make's "Nightly app + code backup" fetches
 // /api/backup-file?which=data and puts it on OneDrive, plus the latest code zip when it has changed.
 const BK = "appbackup:state", BK_CODE = "appbackup:code";
-const BK_SKIP = /^(asset:|mirror:[0-9a-f]{8}|shop:bg-|appbackup:)/;
+const BK_SKIP = /^(asset:|mirror:[0-9a-f]{8}|shop:bg-|shop:m-|video:|appbackup:)|\.(jpe?g|png|webp|mp4)$/i;
 async function appBackupTick(env) {
   const now = new Date(), date = now.toISOString().slice(0, 10);
   if (now.getUTCHours() !== 1) return;
