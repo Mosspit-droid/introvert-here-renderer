@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&family=Caveat:wght@700&display=swap" rel="stylesheet">
+<style>*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1080px;overflow:hidden;background:#2e2e30;font-family:Montserrat,sans-serif;color:#f1ece0}
+.s{position:absolute;inset:0;opacity:0;overflow:hidden}
+/* calendar close-up, drawn in the clip's flat style */
+#sCal{background:#d8d2c4;opacity:1}
+#cal{position:absolute;left:90px;top:70px;width:900px;height:940px;background:#fff;border:12px solid #111;border-radius:6px;box-shadow:14px 14px 0 rgba(0,0,0,.18);transform-origin:50% 50%}
+#cal .hd{position:absolute;left:28px;right:28px;top:26px;height:90px;background:#cfcfcf;border:5px solid #111;font-weight:800;font-size:58px;letter-spacing:.12em;text-align:center;line-height:80px;color:#111}
+#grid{position:absolute;left:28px;right:28px;top:140px;bottom:28px}
+.c{position:absolute;border:4px solid #111;margin:-2px;font-weight:700;font-size:30px;color:#111;padding:8px 12px}
+.party{position:absolute;font-family:Caveat,cursive;font-size:40px;line-height:.95;color:#1b3f8f;left:12px;top:44px;white-space:nowrap}
+.stk{position:absolute;height:8px;background:#d4231f;border-radius:5px;transform-origin:0 50%;left:6px;width:100px}
+#stamp{position:absolute;left:150px;top:600px;font-weight:800;font-size:78px;letter-spacing:.06em;color:#d4231f;border:10px solid #d4231f;padding:6px 26px;border-radius:12px;transform:rotate(-12deg);opacity:0}
+#dart{position:absolute;width:320px;transform-origin:8px 50%}
+/* montage */
+.pg{position:absolute;left:50px;top:150px;width:980px;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.5);transform-origin:50% 40%}
+.cap{position:absolute;left:40px;right:40px;top:880px;text-align:center;font-weight:800;font-size:54px;line-height:1.15;color:#f1ece0}
+.cap b{color:#f2c81a}
+.kick{position:absolute;left:0;right:0;top:70px;text-align:center;font-weight:700;font-size:26px;letter-spacing:.2em;color:#9a948a}
+</style></head><body>
+<div class="s" id="sCal">
+  <div id="cal"><div class="hd">DECEMBER</div><div id="grid"></div>
+    <div id="stamp">CANCELLED</div>
+  </div>
+  <svg id="dart" viewBox="0 0 420 120"><g stroke="#111" stroke-width="6" stroke-linejoin="round">
+    <polygon points="4,60 60,52 60,68" fill="#bfbfbf"/>
+    <rect x="58" y="48" width="150" height="24" rx="10" fill="#d4231f"/>
+    <rect x="200" y="54" width="90" height="12" fill="#555"/>
+    <path d="M280,60 L410,8 L380,60 L410,112 Z" fill="#e3342f"/>
+  </g></svg>
+</div>
+<div class="s" id="m1"><div class="kick">THE ESCAPE PLAN</div><img class="pg" src="art/pg-day.png"><div class="cap">A new excuse<br><b>every single day.</b></div></div>
+<div class="s" id="m2"><div class="kick">THE ESCAPE PLAN</div><img class="pg" src="art/pg-week.png"><div class="cap">Recovery<br><b>booked in.</b></div></div>
+<div class="s" id="m3"><div class="kick">THE ESCAPE PLAN</div><img class="pg" src="art/pg-bingo.png"><div class="cap">Party bingo,<br><b>and other extras.</b></div></div>
+<div class="s" id="m4"><div class="kick">THE ESCAPE PLAN</div><img class="pg" src="art/pg-darklight.png" style="left:150px;width:780px;top:140px"><div class="cap">Dark or light.<br><b>Printable too.</b></div></div>
+<script>
+const $=id=>document.getElementById(id), c=x=>Math.max(0,Math.min(1,x)), e=x=>{x=c(x);return x*x*(3-2*x)};
+// calendar grid: 7 x 5, December 2026 starts on a Tuesday (Mon-first grid)
+const W=844/7, H=772/5; let g='';
+for(let r=0;r<5;r++)for(let col=0;col<7;col++){const d=r*7+col-0; const n=d; const day=n-0; const date=r*7+col-0; const num=date-0; const dn=r*7+col-1+1-1; const D=r*7+col-0-0;
+  const v=r*7+col-1+1-1+ -0; const dd=r*7+col-0; const value=dd-0; const label=dd-0; const k=dd-1+1; const x=col*W, y=r*H; const dnum=k-0-0; const show=k>=1&&k<=31?k:'';
+  g+=`<div class="c" id="c${k}" style="left:${x}px;top:${y}px;width:${W}px;height:${H}px">${show}</div>`;}
+$('grid').innerHTML=g;
+// party note in the box for the 18th
+const box=$('c18'); box.insertAdjacentHTML('beforeend','<div class="party">Office<br>party</div><div class="stk" id="sk1" style="top:62px"></div><div class="stk" id="sk2" style="top:100px;width:96px"></div>');
+window.frame=t=>{ if(t<0)t=1.6;
+  // calendar: dart already stuck on the first frame (cut on impact), wobble then settle
+  $('sCal').style.opacity=1-e((t-1.75)/0.25);
+  const r=box.getBoundingClientRect(); const tipX=r.left+r.width*0.86, tipY=r.top+r.height*0.80;
+  const wob=Math.exp(-t*7)*Math.sin(t*55)*9;
+  const dart=$('dart'); dart.style.left=(tipX-8)+'px'; dart.style.top=(tipY-60*420/420*120/120*1-0)+'px';
+  dart.style.top=(tipY-60*(320/420))+'px'; dart.style.transform=`rotate(${-28+wob}deg)`;
+  $('cal').style.transform=`translate(${Math.exp(-t*12)*Math.sin(t*80)*6}px,0) scale(${1+0.03*t})`;
+  $('sk1').style.transform=`scaleX(${e((t-0.35)/0.18)})`; $('sk2').style.transform=`scaleX(${e((t-0.5)/0.18)})`;
+  const st=e((t-0.75)/0.12); $('stamp').style.opacity=st; $('stamp').style.transform=`rotate(-12deg) scale(${1.6-0.6*st})`;
+  // montage
+  const M=[['m1',1.75,2.95],['m2',2.95,4.1],['m3',4.1,5.3],['m4',5.3,6.6]];
+  M.forEach(([id,a,b],i)=>{const o=Math.min(e((t-a)/0.25), i==3?1:e((b+0.25-t)/0.25)); $(id).style.opacity=o; $(id).querySelector('.pg').style.transform=`scale(${1+0.035*c((t-a)/(b-a+0.25))})`;});
+};
+document.fonts.ready.then(()=>frame(-1));
+</script></body></html>
