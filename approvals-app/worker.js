@@ -45,6 +45,7 @@ export default {
     ctx.waitUntil(mlWatchTick(env).catch(() => {}));
     ctx.waitUntil(socStatusTick(env).catch(() => {}));
     ctx.waitUntil(refundWatchTick(env).catch(() => {}));
+    ctx.waitUntil(renderForwardTick(env).catch(() => {}));
     ctx.waitUntil(siteAheadTick(env).catch(() => {}));
     ctx.waitUntil(pendingTagSaves(env).catch(() => {}));
     ctx.waitUntil(titleTestTick(env).catch(() => {}));
@@ -76,6 +77,9 @@ export default {
       if (pathname === "/api/lock" && method === "POST") return await lockOp(request, env);
       if (pathname === "/api/site-built" && method === "POST") return await siteBuilt(request, env);
       if (pathname === "/api/social-pack" && method === "POST") return await socPackIn(request, env);
+      if (pathname === "/api/render-request" && method === "POST") return await renderRequest(request, env);
+      if (pathname === "/api/render-queue" && method === "GET") return await renderQueueGet(request, env, url);
+      if (pathname === "/api/render-done" && method === "POST") return await renderDone(request, env, url);
       if (pathname === "/api/social-media" && method === "POST") return await socMediaIn(request, env, url);
       if (pathname.startsWith("/sm/") && (method === "GET" || method === "HEAD")) return await socMediaOut(request, env, pathname.slice(4));
       if (pathname === "/api/tool-result" && method === "POST") {   // results from Make helper scenarios whose own outputs don't come back (Pinterest tool, 25 Nov)
@@ -8941,4 +8945,69 @@ async function refundWatchTick(env) {
     await env.PENDING.put("shop:orders", JSON.stringify(fresh.map((r) => (r && by[r.session]) ? { ...r, status: by[r.session].status, statusAt: by[r.session].statusAt, refundedPart: by[r.session].refundedPart } : r)));
   }
   if (logs.length) await orderLog(env, logs);
+}
+
+// ───────────────────────── Render queue (in-house video making, 29 Nov) ─────────────────────────
+// GitHub (where videos used to be made) was suspended, and Barry wants operations in-house. Make's render-trigger
+// scenario (7696096) now POSTs the same {ref, inputs:{render_spec, callback_url}} it sent to GitHub to
+// /api/render-request. Jobs wait in KV "render-queue". A renderer (Claude's session by hand for now; a Cloudflare
+// Container later) takes a job, makes the mp4 and POSTs it to /api/render-done?id=…; the app stores it in R2
+// renders/<id>.mp4 and forwards it to the job's callback (Make's video-finish webhook), exactly as GitHub did.
+const RQ = "render-queue";
+const rqAuth = (request, env, url) => checkSecret(request, env) || (url && env.INGEST_SECRET && safeEqual(url.searchParams.get("key") || "", env.INGEST_SECRET));
+async function renderRequest(request, env) {
+  if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
+  let d = null;   // JSON body, or a form field "payload" holding the JSON (how Make's HTTP step sends it)
+  if (/form/i.test(request.headers.get("Content-Type") || "")) { try { d = JSON.parse(String((await request.formData()).get("payload") || "")); } catch (e) {} }
+  else d = await request.json().catch(() => null);
+  const inp = d && (d.inputs || d);
+  let spec = inp && inp.render_spec; if (typeof spec === "string") { try { spec = JSON.parse(spec); } catch (e) { return json({ error: "render_spec is not JSON" }, 400); } }
+  const cb = inp && String(inp.callback_url || "");
+  if (!spec || !/^https:\/\//.test(cb)) return json({ error: "render_spec and callback_url needed" }, 400);
+  const q = (await env.PENDING.get(RQ, "json")) || { jobs: [] };
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let code = ""; try { code = new URL(cb).searchParams.get("product_code") || ""; } catch (e) {}
+  // Copy the job's pictures into R2 (renders/<id>/…) so a renderer that can't reach Etsy or OneDrive still has them.
+  const assets = {};
+  const grab = async (u, key) => { try { const r = await fetch(u); if (r.ok) { await env.PHOTOS.put("renders/" + id + "/" + key, r.body, { httpMetadata: { contentType: r.headers.get("Content-Type") || "image/jpeg" } }); assets[key] = u; } } catch (e) {} };
+  if (spec.backgroundImageUrl) await grab(spec.backgroundImageUrl, "bg");
+  for (let i = 0; i < (spec.productImages || []).length; i++) if (spec.productImages[i] && spec.productImages[i].url) await grab(spec.productImages[i].url, "p" + i);
+  q.jobs.push({ id, code, spec, callback: cb, status: "waiting", at: Date.now(), assets });
+  q.jobs = q.jobs.filter((j) => j.status !== "done" || Date.now() - j.at < 7 * 864e5).slice(-60);
+  await env.PENDING.put(RQ, JSON.stringify(q));
+  return json({ ok: true, id });
+}
+async function renderQueueGet(request, env, url) {
+  if (!rqAuth(request, env, url)) return json({ error: "bad secret" }, 403);
+  return json((await env.PENDING.get(RQ, "json")) || { jobs: [] });
+}
+async function renderDone(request, env, url) {
+  if (!rqAuth(request, env, url)) return json({ error: "bad secret" }, 403);
+  const id = url.searchParams.get("id") || ""; const q = (await env.PENDING.get(RQ, "json")) || { jobs: [] };
+  const job = q.jobs.find((j) => j.id === id); if (!job) return json({ error: "no such job" }, 404);
+  // Accept the mp4 as multipart ("file", as render-once.js sends it) or a raw body.
+  let buf, name = (job.code || "video") + ".mp4";
+  const ct = request.headers.get("Content-Type") || "";
+  if (/multipart\/form-data/i.test(ct)) { const f = (await request.formData()).get("file"); if (!f) return json({ error: "no file" }, 400); buf = await f.arrayBuffer(); name = f.name || name; }
+  else buf = await request.arrayBuffer();
+  if (!buf || buf.byteLength < 10000) return json({ error: "file too small" }, 400);
+  await env.PHOTOS.put("renders/" + id + ".mp4", buf, { httpMetadata: { contentType: "video/mp4" } });
+  const fd = new FormData(); fd.append("file", new Blob([buf], { type: "video/mp4" }), name);
+  const r = await fetch(job.callback, { method: "POST", body: fd });
+  job.status = r.ok ? "done" : "callback-failed"; job.doneAt = Date.now(); job.cbStatus = r.status; job.size = buf.byteLength;
+  await env.PENDING.put(RQ, JSON.stringify(q));
+  return json({ ok: r.ok, status: job.status, callback: r.status });
+}
+// Every 5 minutes: a renderer that can't call the app directly marks a job "rendered" (mp4 in R2 renders/<id>.mp4);
+// pass it to the job's callback, as /api/render-done would have.
+async function renderForwardTick(env) {
+  const q = await env.PENDING.get(RQ, "json"); if (!q || !q.jobs.some((j) => j.status === "rendered")) return;
+  for (const job of q.jobs.filter((j) => j.status === "rendered")) {
+    const o = await env.PHOTOS.get("renders/" + job.id + ".mp4"); if (!o) { job.status = "missing-file"; continue; }
+    const buf = await o.arrayBuffer();
+    const fd = new FormData(); fd.append("file", new Blob([buf], { type: "video/mp4" }), (job.code || "video") + ".mp4");
+    const r = await fetch(job.callback, { method: "POST", body: fd }).catch(() => null);
+    job.status = r && r.ok ? "done" : "callback-failed"; job.doneAt = Date.now(); job.cbStatus = r ? r.status : 0; job.size = buf.byteLength;
+  }
+  await env.PENDING.put(RQ, JSON.stringify(q));
 }
