@@ -971,6 +971,7 @@ input[type=password]{width:100%;min-height:52px;padding:0 14px;font:17px var(--b
 .tiles .tile.tall{grid-row:span 2}
 .quickbar{display:flex;align-items:center;gap:16px;padding:18px 20px;margin:0 0 12px;border-radius:var(--r);background:var(--accent);color:#141413;text-decoration:none;border:2px solid var(--accent);transition:transform .15s}
 .quickbar:hover{transform:translateY(-2px)}
+.quickbar.site{background:var(--card);color:var(--text);border-color:rgba(242,240,235,.5)}.quickbar.site .st{color:var(--muted)}.quickbar.site .ic{background:var(--accent);color:#141413}.quickbar.site .qgo{background:var(--accent);color:#141413}
 .quickbar .ic{width:48px;height:48px;border-radius:13px;background:#141413;color:var(--accent);display:grid;place-items:center;flex:none}.quickbar .ic svg{width:28px;height:28px}
 .quickbar .nm{display:block;font:800 16px var(--display);letter-spacing:.08em;text-transform:uppercase}
 .quickbar .st{display:block;font-size:13px;margin-top:3px;color:#2b2a27}
@@ -2039,6 +2040,7 @@ need("warn", lowRanges.length, "Gags to write", esc(lowRanges.join(", ")) + (low
 ${todayStrip}
 <h2>Studio</h2>
 <a class="quickbar" href="/gags?now=1"><span class="ic">${icon("gags")}</span><span><span class="nm">List a gag now</span><span class="st">Write it and it's built straight away, outside the weekly schedule. It comes to Approvals before it goes live.</span></span><span class="qgo">Start ›</span></a>
+<a class="quickbar site" href="https://introverthere.com/uk" target="_blank" rel="noopener"><span class="ic">${icon("links")}</span><span><span class="nm">Your website</span><span class="st">introverthere.com · the live shop</span></span><span class="qgo">Open ›</span></a>
 <div class="tiles">
   ${tile("/gags", "gags", "Gags", `<b>${gags && gags.all ? gags.all.length : "—"}</b> written${next ? " · next release " + esc(dayName(next.date)) : ""} · write, edit and check`, true)}
   ${tile("/calendar", "cal", "Calendar", next ? "Next release " + esc(dayName(next.date)) + " · sales dates and seasons" : "Releases, sales dates and seasons")}
@@ -4254,10 +4256,18 @@ const BRAND_LINKS = [
   ["Facebook", "https://www.facebook.com/1396268276895585", "#1877F2", '<circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M17.6 28.5V18h3.2l.5-3.6h-3.7v-2.3c0-1 .4-1.8 1.9-1.8h1.9V7.2a24 24 0 0 0-2.8-.2c-2.8 0-4.6 1.7-4.6 4.8v2.6h-3V18h3v10.5" fill="currentColor"/>'],
   ["Instagram", "https://www.instagram.com/introverthere.shop/", "#E1306C", '<rect x="4.5" y="4.5" width="23" height="23" rx="7" fill="none" stroke="currentColor" stroke-width="2.8"/><circle cx="16" cy="16" r="5.4" fill="none" stroke="currentColor" stroke-width="2.8"/><circle cx="22.6" cy="9.4" r="1.7" fill="currentColor"/>'],
   ["Pinterest", "https://www.pinterest.com/introverthereshop/", "#E60023", '<circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M14.2 27.6l2.4-9.4M13.6 19.4c-1.4-.7-2-2.2-2-3.8 0-3 2.4-5.4 5.6-5.4 2.9 0 4.8 2 4.8 4.6 0 3.2-1.8 5.6-4.3 5.6-1.3 0-2.2-1-1.9-2.2l1-3.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["Stripe", "https://dashboard.stripe.com/payments", "#635BFF", '<path d="M21 11.2c-1.3-.8-3-1.3-4.7-1.3-2.4 0-4 1.1-4 2.9 0 4 8.6 2.6 8.6 7.6 0 2.5-2.2 4-5.3 4-2 0-4-.6-5.6-1.6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'],
+  ["Postiz", "https://platform.postiz.com/launches", "#7B4BFF", '<path d="M10 27V6h7.5a6.5 6.5 0 0 1 0 13H10" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>'],
+  ["MailerLite", "https://dashboard.mailerlite.com/", "#09C269", '<rect x="4" y="7" width="24" height="18" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M5.5 9.5l10.5 8 10.5-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["fal.ai", "https://fal.ai/dashboard", "#A855F7", '<path d="M19 5.5c-3.5 0-5.5 1.8-5.5 5.5V27M9 14h11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>'],
+  ["TikTok", "https://www.tiktok.com/@introverthere.shop", "#25F4EE", '<path d="M18 5v15.5a4.5 4.5 0 1 1-4.5-4.5M18 5c.6 3.6 3 6 6.5 6.3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["YouTube", "https://www.youtube.com/@introverthereshop", "#FF0000", '<rect x="3.5" y="7.5" width="25" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M13.5 12v8l7-4z" fill="currentColor"/>'],
+  ["Threads", "https://www.threads.net/@introverthere.shop", "#d8d8d8", '<path d="M21.5 13.5c-.8-3-3-4.5-6-4.5-4 0-6.5 3-6.5 7.5S11.5 24 16 24c3.2 0 5.8-1.8 5.8-4.7 0-2.8-2.4-4.3-5.4-4.3-2.2 0-3.6 1.1-3.6 2.6s1.4 2.4 3 2.4c3.2 0 4.7-2.6 4.7-6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'],
+  ["Bluesky", "https://bsky.app/profile/introverthereshop.bsky.social", "#1185FE", '<path d="M16 15c-2-4-6.5-8-9-8-1.6 0-1.5 2.4-1 5 .6 3 3 4.6 6 4.2-3.6.8-4.5 3.2-2 5.4 3.4 3 5-1.2 6-4.6 1 3.4 2.6 7.6 6 4.6 2.5-2.2 1.6-4.6-2-5.4 3 .4 5.4-1.2 6-4.2.5-2.6.6-5-1-5-2.5 0-7 4-9 8z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>'],
 ];
 // App and site buttons (addresses come from Core's LINKS sheet when present).
 const OWN_LINKS = [
-  ["Introvert Here", /^(own shop|introvert here)/i, "https://introvert-here-shop.mosspit.workers.dev", "#f2f0eb", '<rect x="4" y="4" width="24" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="16" cy="10" r="2.6" fill="currentColor"/><rect x="13.2" y="13.6" width="5.6" height="6.6" rx="1.8" fill="currentColor"/><rect x="13.2" y="18" width="2.4" height="6.5" rx="1.2" fill="currentColor"/><rect x="16.4" y="18" width="2.4" height="6.5" rx="1.2" fill="currentColor"/>'],
+  ["Introvert Here", /^(own shop|introvert here website \(live\)|introvert here)/i, "https://introverthere.com", "#f2f0eb", '<rect x="4" y="4" width="24" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="16" cy="10" r="2.6" fill="currentColor"/><rect x="13.2" y="13.6" width="5.6" height="6.6" rx="1.8" fill="currentColor"/><rect x="13.2" y="18" width="2.4" height="6.5" rx="1.2" fill="currentColor"/><rect x="16.4" y="18" width="2.4" height="6.5" rx="1.2" fill="currentColor"/>'],
   ["Tag Checker", /^tag checker/i, "https://tag-checker.mosspit.workers.dev", "#c9a434", '<path d="M4 6v9.5L17.5 29 29 17.5 15.5 4H6a2 2 0 0 0-2 2z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="10.5" cy="10.5" r="2.4" fill="currentColor"/><path d="M14 18.5l3 3 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'],
   ["Mosspit Studios", /^(studio site|mosspit)/i, "https://mosspit-draft.mosspit.workers.dev", "#f08a4b", '<path d="M16 9.5c-2-2.6-6.2-2.8-8.6-.3-2.8 2.9-2.6 8.6.4 12.8 2.2 3.1 5.4 5 8.2 5s6-1.9 8.2-5c3-4.2 3.2-9.9.4-12.8-2.4-2.5-6.6-2.3-8.6.3z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M16 9.5c.6 4.2.4 9.8-1.2 16.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M16.4 8.6c1.2-3 3.8-4.6 7.4-4.4-1 3.4-3.8 5-7.4 4.4z" fill="currentColor"/><path d="M15.6 9c-.2-1.8-.8-3.2-1.8-4.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'],
   ["Core", /^core\b/i, "https://mosspitstudios-my.sharepoint.com/personal/admin_mosspit_org/_layouts/15/Doc.aspx?sourcedoc=%7BEA717AD9-320A-4722-B604-03270C9D7310%7D&file=001A_INTROVERT_HERE_CORE.xlsx&action=default&mobileredirect=true", "#33c481", '<rect x="4" y="5" width="24" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M4 12h24M4 19h24M13 5v22" fill="none" stroke="currentColor" stroke-width="2.2"/>'],
@@ -8453,8 +8463,8 @@ async function mlCheck(env) {
 // A page where Barry sees his subscribers, edits a draft newsletter the app writes for him, previews it, and sends a
 // TEST copy to his own address. Nothing ever goes to subscribers from here: that comes later, with his OK every time.
 // The test goes through MailerLite: a group holding only his test address, a campaign for that group, sent at once.
-// The up-to-date shop is the preview worker until introverthere.com is attached (shop thread). Switch this then.
-const NL_SITE = "https://introvert-here-shop-preview.mosspit.workers.dev";
+// The live shop (introverthere.com, attached 28 Nov).
+const NL_SITE = "https://introverthere.com";
 const NL_TEST_GROUP = "App test (Barry only)";
 const nlCollName = { IH: "Introvert Here", SH: "Shhh.", PC: "Passive Collective", OS: "Off The Shelf", IP: "In Person", EX: "Exclusive" };
 const nlLines = (t) => String(t || "").replace(/^[.…\s]+/, "").replace(/\s*\n\s*/g, " ").replace(/\s+/g, " ").trim();
