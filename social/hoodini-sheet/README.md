@@ -13,8 +13,8 @@ hands usually in the hoodie pocket, and the pocket isn't drawn when hands are ou
 | 4 | Actions: throw from behind x2, throw side, walk, run, shrug, point, startled | gpt-actions-4.png | Approved (dart in pose 1 reads as a flower) |
 | 5 | Sitting: office chair x3, sofa x2, floor x2, stool | gpt-sitting-5.png | Approved |
 | 6 | Hands close-up (12) | gpt-hands-6.png | Approved |
-| 7 | Moods (body language) | | Prompt given 29 Nov |
-| 8 | Lying down / sleeping | | To do |
+| 7 | Moods (body language) | gpt-moods-7.png | Approved (5 relieved and 8 content close to 2 smug) |
+| 8 | Lying down / sleeping | | Prompt given 29 Nov |
 | 9 | Props (umbrella, phone, tea, laptop) | | To do |
 
 Also here: turn-0.png (fal first try, superseded), gpt-actions-4-rejected.png (drifted proportions).
