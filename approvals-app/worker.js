@@ -47,6 +47,7 @@ export default {
     ctx.waitUntil(refundWatchTick(env).catch(() => {}));
     ctx.waitUntil(renderForwardTick(env).catch(() => {}));
     ctx.waitUntil(appBackupTick(env).catch(() => {}));
+    ctx.waitUntil(falCheck(env, false).catch(() => {}));
     ctx.waitUntil(siteAheadTick(env).catch(() => {}));
     ctx.waitUntil(pendingTagSaves(env).catch(() => {}));
     ctx.waitUntil(titleTestTick(env).catch(() => {}));
@@ -1663,6 +1664,13 @@ async function creditsKey(request, env) {
     if (!t || t.error) { await env.SECRETS.delete("cf_token"); return json({ error: "Cloudflare didn't accept that token. Make sure it has Account Analytics: Read. " + ((t && t.error) || "") }, 400); }
     saved.push("Cloudflare token");
   }
+  const fk = str(d.fal_key).replace(/\s+/g, "");
+  if (fk) {
+    if (fk.length < 20) return json({ error: "That doesn't look like a fal.ai key (a long code, usually with a colon in the middle)." }, 400);
+    await env.SECRETS.put("fal_key", fk); const f = await falCheck(env, true);
+    if (!f || f.error) { await env.SECRETS.delete("fal_key"); return json({ error: "fal.ai didn't accept that key. It needs to be an ADMIN key. " + ((f && f.error) || "") }, 400); }
+    saved.push("fal.ai key");
+  }
   const s = (await env.PENDING.get("credits-settings", "json")) || {};
   for (const k of ["claudePlan", "claudeCost", "claudeRenew", "gptPlan", "gptCost", "gptRenew", "makeCost"]) {
     if (d[k] !== undefined && String(d[k]) !== String(s[k] || "")) { s[k] = str(d[k]).slice(0, 40); saved.push(k.replace(/^claude/, "Claude ").replace(/^gpt/, "ChatGPT ").replace(/^make/, "Make ").toLowerCase()); }
@@ -1741,13 +1749,17 @@ ${lock && lock.length ? `<div class="card small"><b>Builder lock:</b> stopped ${
   // Video renders run on GitHub's free minutes, which are unlimited only while the renderer repo is public (Barry, 18 Nov).
   const gh = await env.PENDING.get("github-check", "json");
   const ghCard = `<div class="card${gh && gh.private ? " warnc" : ""}"><div class="lbl2">GitHub (makes the videos) · free</div>${!gh ? `<p class="small">Checking… it's checked every 6 hours.</p>` : gh.private ? `<p class="bad"><b>The renderer repo is private, so video renders now use your 2,000 free minutes a month.</b> When they run out, videos stop. Make it public again: github.com/${GH_REPO} → Settings → Change visibility.</p>` : gh.error ? `<p class="small">Couldn't check GitHub (${esc(gh.error)}). Checked ${esc(when(gh.at))}.</p>` : `<p class="small">The renderer repo is public, so video renders are free and unlimited. Checked ${esc(when(gh.at))}.</p>`}</div>`;
-  body += cfCard + ghCard + aiCards + costCard;
+  const falKey = env.SECRETS && (await env.SECRETS.get("fal_key"));
+  const fal = await env.PENDING.get("fal-credits", "json");
+  body += cfCard + falCard(fal, !!falKey, n0) + aiCards + costCard;
   const settingsCard = `<details class="card" ${tok ? "" : "open"}><summary class="lbl2" style="cursor:pointer">Settings</summary>
 <p class="small">Monthly credits = your plan's credits (Make → Subscription → Current plan). Add any extras you buy in the extra-credits box; set it back to 0 after the reset.</p>
 <p class="small">Make token: <b>${tok ? "saved ✓ (…" + esc(tok.slice(-4)) + ")" : "not saved yet"}</b>. To make one: Make → your profile picture → Profile → <b>API access</b> → Add token. Name it <i>Approvals app</i>, tick <b>scenarios:read</b>, <b>scenarios:run</b> and <b>organizations:read</b>, then paste it here. (scenarios:run lets the app start the copy watch, the reviews check and List it now.) It's stored privately and never shown again.</p>
 <div class="kf"><input id="mt" placeholder="Make API token" autocomplete="off" spellcheck="false"><input id="al" inputmode="numeric" placeholder="Monthly credits, e.g. 40000" value="${esc(s.allowance || "")}"><input id="rd" inputmode="numeric" placeholder="Reset day of month, e.g. 4" value="${esc(s.resetDay || "")}"><input id="ex" inputmode="numeric" placeholder="Extra credits bought this month (0 if none)" value="${esc(s.extras || "")}"><input id="mc" placeholder="Make monthly cost, e.g. $34.12" value="${esc(s.makeCost || "")}">
 <p class="small" style="flex-basis:100%;margin:10px 0 0"><b>Cloudflare:</b> token ${cfTok ? "saved ✓" : "not saved yet"}. To make one: dash.cloudflare.com → your profile icon → My Profile → API Tokens → Create Token → Create Custom Token. Name it <i>Approvals app</i>. Permissions: Account → Account Analytics → Read. Continue → Create, then copy it here.</p>
 <input id="cft" placeholder="Cloudflare API token" autocomplete="off" spellcheck="false">
+<p class="small" style="flex-basis:100%;margin:10px 0 0"><b>fal.ai</b> (AI videos): key ${falKey ? "saved ✓" : "not saved yet"}. To make one: fal.ai → <b>API Keys</b> → <b>Add key</b>. Name it <i>Approvals app</i> and choose the <b>Admin</b> scope (only an admin key can see your balance). Copy it here. It's only used to read your balance.</p>
+<input id="fk" placeholder="fal.ai admin key" autocomplete="off" spellcheck="false">
 <p class="small" style="flex-basis:100%;margin:10px 0 0"><b>Claude and ChatGPT</b> (for the cards above):</p>
 <input id="cp" placeholder="Claude plan, e.g. Max" value="${esc(s.claudePlan || "")}"><input id="cc" placeholder="Claude cost, e.g. £90" value="${esc(s.claudeCost || "")}"><input id="cr2" inputmode="numeric" placeholder="Claude renews on day…" value="${esc(s.claudeRenew || "")}">
 <input id="gp" placeholder="ChatGPT plan, e.g. Plus" value="${esc(s.gptPlan || "")}"><input id="gc" placeholder="ChatGPT cost, e.g. £20" value="${esc(s.gptCost || "")}"><input id="gr" inputmode="numeric" placeholder="ChatGPT renews on day…" value="${esc(s.gptRenew || "")}"><button class="btn-main" id="ks" type="button">Save</button></div>
@@ -1775,7 +1787,7 @@ ${settingsCard}
 (function () {
   function go(url, b) { return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || "Couldn't do that"); return j; }); }); }
   document.getElementById("cr").onclick = function () { this.disabled = true; go("/api/credits-refresh").then(function () { location.reload(); }).catch(function (e) { toast(e.message, true); document.getElementById("cr").disabled = false; }); };
-  document.getElementById("ks").onclick = function () { var b = { make_token: document.getElementById("mt").value, allowance: document.getElementById("al").value, resetDay: document.getElementById("rd").value, extras: document.getElementById("ex").value, makeCost: document.getElementById("mc").value, cf_token: document.getElementById("cft").value,
+  document.getElementById("ks").onclick = function () { var b = { make_token: document.getElementById("mt").value, allowance: document.getElementById("al").value, resetDay: document.getElementById("rd").value, extras: document.getElementById("ex").value, makeCost: document.getElementById("mc").value, cf_token: document.getElementById("cft").value, fal_key: document.getElementById("fk").value,
       claudePlan: document.getElementById("cp").value, claudeCost: document.getElementById("cc").value, claudeRenew: document.getElementById("cr2").value, gptPlan: document.getElementById("gp").value, gptCost: document.getElementById("gc").value, gptRenew: document.getElementById("gr").value };
     go("/api/credits-key", b).then(function (j) { toast("Saved " + j.saved.join(", ")); setTimeout(function () { location.reload(); }, 700); }).catch(function (e) { toast(e.message, true); }); };
 })();
@@ -9067,4 +9079,53 @@ async function backupFile(request, env, url) {
   const { readable, writable } = new TransformStream();
   (async () => { for (const k of parts) { const o = await env.PHOTOS.get(k); if (o) await o.body.pipeTo(writable, { preventClose: true }); } await writable.close(); })();
   return new Response(readable, { headers: { "Content-Type": "application/x-ndjson", "Content-Disposition": `attachment; filename="APP_DATA_${date}.jsonl"` } });
+}
+
+// ---------- fal.ai credits (AI videos, pay as you go; Barry asked 29 Nov) ----------
+// Reads the balance hourly with an ADMIN key (SECRETS "fal_key"). fal doesn't give a daily spend list, so the app keeps
+// each day's opening and closing balance: spend for a day = how much the balance dropped (top-ups are counted separately).
+async function falCheck(env, force) {
+  const key = env.SECRETS && (await env.SECRETS.get("fal_key")); if (!key) return null;
+  const prev = (await env.PENDING.get("fal-credits", "json")) || { hist: {} };
+  if (!force && prev.at && Date.now() - prev.at < 55 * 60000) return prev;
+  let r, j;
+  try { r = await fetch("https://api.fal.ai/v1/account/billing?expand=credits", { headers: { Authorization: "Key " + key, Accept: "application/json" } }); j = await r.json().catch(() => null); }
+  catch (e) { const out = { ...prev, error: "couldn't reach fal.ai", errorAt: Date.now() }; await env.PENDING.put("fal-credits", JSON.stringify(out)); return out; }
+  const c = j && (j.credits || j);
+  const bal = c ? Number(c.current_balance ?? c.balance ?? c.credits_balance) : NaN;
+  if (!r.ok || !Number.isFinite(bal)) {
+    const why = j && (j.detail || j.message || j.error);
+    const out = { ...prev, error: "fal.ai said " + r.status + (why ? ": " + String(typeof why === "string" ? why : JSON.stringify(why)).slice(0, 160) : ""), errorAt: Date.now() };
+    await env.PENDING.put("fal-credits", JSON.stringify(out)); return out;
+  }
+  const day = new Date().toISOString().slice(0, 10), hist = prev.hist || {};
+  if (!hist[day]) hist[day] = { open: prev.balance != null ? prev.balance : bal, topups: 0 };
+  const topup = prev.balance != null && bal > prev.balance + 0.005 ? bal - prev.balance : 0;
+  hist[day].close = bal; hist[day].topups = (hist[day].topups || 0) + topup;
+  const keep = {}; for (const k of Object.keys(hist).sort().slice(-60)) keep[k] = hist[k];
+  const out = { balance: bal, currency: (c && c.currency) || "USD", at: Date.now(), hist: keep, low: !!prev.low };
+  // Low-balance alert, once each time it drops under $10.
+  if (bal < 10 && !prev.low) { out.low = true; try { await notify(env, "", "fal.ai credits low: $" + bal.toFixed(2), "AI videos stop when it reaches $0. Top up at fal.ai.", "warning"); } catch (e) {} }
+  if (bal >= 10) out.low = false;
+  await env.PENDING.put("fal-credits", JSON.stringify(out));
+  return out;
+}
+function falSpend(f) {
+  const days = Object.keys((f && f.hist) || {}).sort();
+  return days.map((k) => { const h = f.hist[k]; return [k, Math.max(0, (h.open || 0) + (h.topups || 0) - (h.close || 0))]; });
+}
+function falCard(f, hasKey, n0) {
+  const head = `<div class="lbl2">fal.ai (AI videos) · pay as you go</div>`;
+  if (!hasKey) return `<div class="card">${head}<p class="small">Add a fal.ai admin key in Settings below to see your balance here.</p></div>`;
+  if (!f || f.balance == null) return `<div class="card">${head}<p class="small">${f && f.error ? "Couldn't read fal.ai: " + esc(f.error) : "Reading fal.ai… tap Refresh in a moment."}</p></div>`;
+  const sp = falSpend(f), last = sp.slice(-30), wk = sp.slice(-8, -1);
+  const avg = wk.length ? wk.reduce((a, x) => a + x[1], 0) / wk.length : 0;
+  const daysLeft = avg > 0.01 ? f.balance / avg : null;
+  const tone = f.balance < 5 ? "var(--warn)" : f.balance < 10 ? "#e6b450" : "var(--go)";
+  const max = Math.max(0.01, ...last.map((x) => x[1]));
+  const bars = last.map((x) => `<div class="cb" title="${esc(x[0])}: $${x[1].toFixed(2)}"><i style="height:${Math.max(2, (x[1] / max) * 100)}%"></i></div>`).join("");
+  return `<div class="card${f.balance < 5 ? " warnc" : ""}">${head}<div class="big2" style="color:${tone}">$${f.balance.toFixed(2)}<small> left</small></div>
+<div class="small">${avg > 0.01 ? `Spending about $${avg.toFixed(2)} a day lately${daysLeft != null ? ` · lasts about <b>${daysLeft < 1 ? "less than a day" : Math.floor(daysLeft) + " day" + (Math.floor(daysLeft) === 1 ? "" : "s")}</b> at that rate` : ""}.` : "No spending seen yet. The app learns your daily spend from here on."}</div>
+${last.length > 1 ? `<div class="cbars" style="margin-top:10px">${bars}</div>` : ""}
+<div class="small" style="margin-top:6px">${f.error ? "Last check failed: " + esc(f.error) + " · " : ""}Checked ${esc(when(f.at))}. You'll get an alert if it drops under $10. Top up at <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai</a>.</div></div>`;
 }
