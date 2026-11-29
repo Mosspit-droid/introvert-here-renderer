@@ -1,7 +1,7 @@
 # Escape Plan planner video: Barry's spec (compiled 29 Nov from all his messages)
 Check every draft against every line before sending. Send only when all pass.
 
-Throughout: cinematic lighting/feel like earlier videos, not flat; excessive, overkill, absurd escalation; top quality.
+Throughout: look must match MEET HOODINI (doorbell): detailed room, cool blue night ambience with warm light, textured cartoon, varied shot sizes; NO lamp or light fitting in shot (light comes from off screen); not flat; excessive, overkill, absurd escalation; top quality.
 
 1 Darts: over the shoulder, Hoodini camera right; hood + left shoulder right of frame; left-handed; never see his nose; small zoom in;
   one dart already in the LEFT side of the calendar, he throws a second (also left), cut. Calendar hangs on a nail through the loop in the middle of the spiral binding.
