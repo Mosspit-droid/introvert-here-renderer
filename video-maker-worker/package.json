@@ -1,0 +1,1 @@
+{ "name": "ih-video-maker", "private": true, "type": "module", "dependencies": { "@cloudflare/containers": "^0.0.28" } }

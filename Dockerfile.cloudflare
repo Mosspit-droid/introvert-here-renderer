@@ -1,0 +1,22 @@
+# Video maker for the Cloudflare Container. Based on the same Playwright image the GitHub version used
+# (Chromium already inside), plus ffmpeg. Firefox and WebKit are removed.
+FROM mcr.microsoft.com/playwright:v1.63.0-jammy
+WORKDIR /app
+# Build-time only: proxy and CA for building inside a locked-down network (build args, removed at the end).
+ARG http_proxy
+ARG https_proxy
+COPY build-ca.crt* /tmp/
+RUN rm -f /etc/apt/sources.list.d/nodesource.list && \
+    sed -i 's#http://azure.archive.ubuntu.com#https://archive.ubuntu.com#g; s#http://security.ubuntu.com#https://security.ubuntu.com#g; s#http://archive.ubuntu.com#https://archive.ubuntu.com#g' /etc/apt/sources.list && \
+    CA=$( [ -f /tmp/build-ca.crt ] && echo "-o Acquire::https::CAInfo=/tmp/build-ca.crt" ) && \
+    apt-get $CA update && apt-get $CA install -y --no-install-recommends ffmpeg && \
+    rm -rf /var/lib/apt/lists/* /ms-playwright/firefox-* /ms-playwright/webkit-*
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+RUN echo '{"name":"ih-video-maker","private":true,"dependencies":{"playwright":"1.63.0"}}' > package.json && \
+    ( [ -f /tmp/build-ca.crt ] && export NODE_EXTRA_CA_CERTS=/tmp/build-ca.crt; npm install --omit=dev ) && \
+    rm -rf /root/.npm /tmp/build-ca.crt
+COPY render-once.js buildPage.js container-server.js ./
+COPY backgrounds ./backgrounds
+ENV NODE_ENV=production PORT=8080
+EXPOSE 8080
+CMD ["node", "container-server.js"]

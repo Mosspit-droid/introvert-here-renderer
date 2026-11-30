@@ -1,0 +1,12 @@
+{
+  "name": "ih-video-maker",
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "containers": [
+    { "class_name": "VideoMaker", "image": "registry.cloudflare.com/82725ced954062d2cb0d30912fbd923c/ih-video-maker:v1", "max_instances": 1, "instance_type": "standard-1" }
+  ],
+  "durable_objects": { "bindings": [{ "name": "VIDEO_MAKER", "class_name": "VideoMaker" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VideoMaker"] }],
+  "observability": { "enabled": true }
+}

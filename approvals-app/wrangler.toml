@@ -26,3 +26,8 @@ binding = "AI"
 [[r2_buckets]]
 binding = "PHOTOS"
 bucket_name = "introvert-here-shop-photos"
+
+# Video maker container (30 Nov 2026): only this app can call it.
+[[services]]
+binding = "VIDEO"
+service = "ih-video-maker"

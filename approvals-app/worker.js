@@ -45,7 +45,7 @@ export default {
     ctx.waitUntil(mlWatchTick(env).catch(() => {}));
     ctx.waitUntil(socStatusTick(env).catch(() => {}));
     ctx.waitUntil(refundWatchTick(env).catch(() => {}));
-    ctx.waitUntil(renderForwardTick(env).catch(() => {}));
+    ctx.waitUntil(renderCloudTick(env).catch(() => {}).then(() => renderForwardTick(env)).catch(() => {}));   // one after the other: both rewrite the queue
     ctx.waitUntil(appBackupTick(env).catch(() => {}));
     ctx.waitUntil(falCheck(env, false).catch(() => {}));
     ctx.waitUntil(siteViewsCheck(env, false).catch(() => {}));
@@ -9230,4 +9230,45 @@ ${v.daily.length > 1 ? `<div class="cbars">${bars}</div>` : ""}
 <div><p class="small" style="margin:12px 0 4px"><b>Countries</b> (7 days)</p>${list(v.countries, (c) => SV_COUNTRY[c] || c || "Unknown")}
 <p class="small" style="margin:12px 0 4px"><b>Came from</b> (7 days)</p>${list(v.refs, (h) => h)}</div></div>
 <p class="small" style="margin-top:8px">${devT ? `Phones ${Math.round((mob / devT) * 100)}% · computers ${Math.round((desk / devT) * 100)}% · ` : ""}${v.error ? "Last check failed: " + esc(v.error) + " · " : ""}Checked ${esc(when(v.at))}</p></div>`;
+}
+
+// ---------- Video maker on Cloudflare (30 Nov: GitHub gone; Barry: "bring everything in house") ----------
+// Every 5 minutes: take the oldest waiting job, inline its pictures from R2 (renders/<id>/bg, p0, p1…), send it
+// to the ih-video-maker container through the VIDEO service binding, store the mp4 in R2 and mark it "rendered".
+// renderForwardTick then hands it to Make exactly as before. Three failed tries -> "failed" + alert.
+function b64(buf) {
+  const u = new Uint8Array(buf); let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function renderCloudTick(env) {
+  if (!env.VIDEO) return;
+  let q = await env.PENDING.get(RQ, "json"); if (!q || !q.jobs) return;
+  const now = Date.now();
+  let changed = false;
+  for (const j of q.jobs) if (j.status === "rendering" && now - (j.startedAt || 0) > 15 * 60e3) { j.status = "waiting"; changed = true; }   // stuck: try again
+  const job = q.jobs.find((j) => j.status === "waiting" && (!j.nextTry || j.nextTry <= now));
+  if (!job) { if (changed) await env.PENDING.put(RQ, JSON.stringify(q)); return; }
+  job.status = "rendering"; job.startedAt = now; job.tries = (job.tries || 0) + 1;
+  await env.PENDING.put(RQ, JSON.stringify(q));
+  let err = "";
+  try {
+    const spec = JSON.parse(JSON.stringify(job.spec));
+    const pic = async (key, orig) => { const o = await env.PHOTOS.get("renders/" + job.id + "/" + key); return o ? "data:" + ((o.httpMetadata && o.httpMetadata.contentType) || "image/jpeg") + ";base64," + b64(await o.arrayBuffer()) : orig; };
+    if (spec.backgroundImageUrl) spec.backgroundImageUrl = await pic("bg", spec.backgroundImageUrl);
+    for (let i = 0; i < (spec.productImages || []).length; i++) if (spec.productImages[i] && spec.productImages[i].url) spec.productImages[i].url = await pic("p" + i, spec.productImages[i].url);
+    const r = await env.VIDEO.fetch("https://video-maker/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spec }) });
+    if (!r.ok) throw new Error("video maker said " + r.status + ": " + (await r.text()).slice(-300));
+    const mp4 = await r.arrayBuffer(); if (mp4.byteLength < 10000) throw new Error("video too small (" + mp4.byteLength + " bytes)");
+    await env.PHOTOS.put("renders/" + job.id + ".mp4", mp4, { httpMetadata: { contentType: "video/mp4" } });
+  } catch (e) { err = String((e && e.message) || e).slice(0, 400); }
+  q = (await env.PENDING.get(RQ, "json")) || { jobs: [] };   // re-read: a new job may have arrived meanwhile
+  const j2 = q.jobs.find((x) => x.id === job.id); if (!j2) return;
+  j2.tries = job.tries;
+  if (!err) { j2.status = "rendered"; j2.renderedAt = Date.now(); j2.renderedBy = "cloudflare"; j2.error = ""; }
+  else if (job.tries >= 3) {
+    j2.status = "failed"; j2.error = err;
+    try { await notify(env, "", "A listing video couldn't be made", (job.code || "A listing") + ": the video maker failed 3 times. Ask Claude to look.", "warning"); } catch (e) {}
+  } else { j2.status = "waiting"; j2.error = err; j2.nextTry = Date.now() + 5 * 60e3; }
+  await env.PENDING.put(RQ, JSON.stringify(q));
 }
