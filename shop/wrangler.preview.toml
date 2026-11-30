@@ -21,3 +21,9 @@ id = "1c5342ad32504af1abd1da52c342f3ce"
 [[r2_buckets]]
 binding = "PHOTOS"
 bucket_name = "introvert-here-shop-photos"
+
+# Website visitors (30 Nov): one data point per page view, read by the approvals app's Stats page. The preview has
+# its own dataset so test visits never mix with real ones.
+[[analytics_engine_datasets]]
+binding = "VIEWS"
+dataset = "ih_site_views_preview"

@@ -64,10 +64,26 @@ const cookie = (req, name) => ((req.headers.get("Cookie") || "").match(new RegEx
 // before the real picture files, is hidden from search engines and can't take orders.
 const isPreview = (env) => env.PREVIEW === "yes";
 let STAMP = "";   // set per request on the preview copy (wrangler --var BUILD:"...")
+let CUR = { path: "/", search: "" };   // the page being served, for canonical links and structured data (set per request)
+const SITE = "https://introverthere.com";
+const BOT_RE = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora link|whatsapp|telegram|discord|preview|headless|lighthouse|pingdom|uptime|curl|wget|python|go-http|java\//i;
+// Website visitors (Barry via the app thread, 30 Nov): one data point per HTML page view in Workers Analytics Engine
+// (no cookies, nothing stored about the person). blobs: path, country, referrer host, device, bot, status.
+function countView(request, env, res, path) {
+  try {
+    if (!env.VIEWS || request.method !== "GET" || !/^text\/html/.test(res.headers.get("Content-Type") || "")) return;
+    const ua = request.headers.get("User-Agent") || "", cf = request.cf || {};
+    let ref = ""; try { const r = new URL(request.headers.get("Referer") || ""); ref = r.host === new URL(request.url).host ? "" : r.host; } catch (_) {}
+    const bot = cf.botManagement && typeof cf.botManagement.verifiedBot === "boolean" ? (cf.botManagement.verifiedBot || (cf.botManagement.score || 99) < 30) : BOT_RE.test(ua);
+    env.VIEWS.writeDataPoint({ blobs: [path, cf.country || "", ref, /Mobi|Android|iPhone|iPad/i.test(ua) ? "mobile" : "desktop", bot ? "1" : "0", String(res.status)], doubles: [1], indexes: [path.slice(0, 96)] });
+  } catch (_) {}
+}
 export default {
   async fetch(request, env, ctx) {
-    STAMP = isPreview(env) ? env.BUILD || "" : "";
+    STAMP = isPreview(env) ? env.BUILD || "" : ""; GSC_TOKEN = env.GSC_TOKEN || "";
+    { const u = new URL(request.url); CUR = { path: u.pathname.replace(/\/+$/, "") || "/", search: u.search }; }
     const res = await route(request, env, ctx);
+    countView(request, env, res, CUR.path);
     if (!isPreview(env)) return res;
     const h = new Headers(res.headers); h.set("X-Robots-Tag", "noindex, nofollow"); if (!/^image\//.test(h.get("Content-Type") || "") || !/\?v=/.test(request.url)) h.set("Cache-Control", "no-store");
     return new Response(res.body, { status: res.status, headers: h });
@@ -102,6 +118,10 @@ async function route(request, env, ctx) {
       { const dm = /^\/dl\/([a-z0-9-]+)(?:\/(\d+))?$/.exec(path); if (dm) return dm[2] ? await dlFile(env, url, dm[1], +dm[2]) : await dlPage(env, url, dm[1]); }   // explains itself on the preview   // works on the preview too (its own tally)
       if (isPreview(env) && path.startsWith("/api/")) return json({ error: "This is the preview copy of the shop, so checkout is switched off." }, 403);
       if (isPreview(env) && path === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain" } });
+      if (path === "/robots.txt") return new Response(`User-agent: *\nDisallow: /api/\nDisallow: /dl/\nDisallow: /uk/basket\nDisallow: /uk/thanks\n\nSitemap: ${SITE}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain" } });
+      if (path === "/sitemap.xml") return new Response(sitemap(await catalog(env)), { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+      if (path === "/manifest.webmanifest") return new Response(JSON.stringify(MANIFEST), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=86400" } });
+      if (path === "/sw.js") return new Response(SW_JS, { headers: { "Content-Type": "text/javascript", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/" } });
       if (path === "/api/stripe-webhook" && request.method === "POST") return await stripeWebhook(request, env, ctx);
       if (path === "/api/checkout" && request.method === "POST") return await checkout(request, env, url);
       if (path === "/country") {
@@ -887,13 +907,62 @@ function page(title, body, opts = {}) {
   if (opts.bare) return barePage(title, body, opts);
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} | ${SHOP_NAME}</title><meta name="description" content="${esc(opts.desc || "Clothing for introverts, quiet people and the reluctantly sociable.")}">
-${opts.noindex ? '<meta name="robots" content="noindex">' : ""}<link rel="icon" href="/icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800${opts.font ? "&family=" + opts.font : ""}&display=swap" rel="stylesheet"><style>${STYLE}</style></head><body${opts.body ? ` class="${opts.body}"` : opts.coll && opts.coll !== "IH" ? ` class="r-${opts.coll}" style="--fc:${FRAME[opts.coll] || FRAME.IH}"` : ""}>
+${opts.noindex ? '<meta name="robots" content="noindex">' : ""}${seoHead(title, opts)}<link rel="icon" href="/icon.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800${opts.font ? "&family=" + opts.font : ""}&display=swap" rel="stylesheet"><style>${STYLE}</style></head><body${opts.body ? ` class="${opts.body}"` : opts.coll && opts.coll !== "IH" ? ` class="r-${opts.coll}" style="--fc:${FRAME[opts.coll] || FRAME.IH}"` : ""}>
 <header><div class="wrap"><a href="/uk">${opts.nav === "hub" ? `<img class="wl er" src="/logo-ER-wide.png?v=5" alt="${SHOP_NAME}: ${esc(HUB.name)}">` : (xmasOn() ? `<img class="wl xm" src="/logo-xmas.png?v=1" alt="${SHOP_NAME}">` : `<img class="wl" src="${LOGO}" alt="${SHOP_NAME}">`)}</a>${opts.noBasket ? "" : `<nav class="top"><a href="/uk/shop"${opts.nav === "shop" ? ' class="on"' : ""}>Shop</a><a href="${HUB.path}" data-gate${opts.nav === "hub" ? ' class="on"' : ""}>${esc(HUB.short)}</a><a class="basket-link" href="/uk/basket">Basket <span id="bc">0</span></a></nav>`}</div></header>
 <main class="wrap">${opts.nav === "shop" || opts.nav === "home" || opts.coll ? (opts.noXmas ? "" : xmasNotice(false)) : ""}${body}</main>
 <footer><div class="wrap"><a href="/terms">Terms</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/?change=1">Change country</a>
 <p>Introvert Here is a Mosspit Studios brand. Payments are handled securely by Stripe.</p>${STAMP ? `<p>Preview copy, updated ${esc(STAMP)}.</p>` : ""}</div></footer>
-<script>${BASKET_JS}</script><script>${huntJs()}</script>${opts.script ? `<script>${opts.script}</script>` : ""}</body></html>`;
+<script>${BASKET_JS}</script><script>${huntJs()}</script><script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})</script>${opts.script ? `<script>${opts.script}</script>` : ""}</body></html>`;
 }
+// Search and sharing (30 Nov): canonical address on introverthere.com, Open Graph tags for link previews, Product
+// structured data on product pages, the web app manifest, and Google Search Console's verification tag (GSC_TOKEN).
+const CANON_KEEP = ["c", "t"];   // shop filters make different pages; other query strings don't
+function canonical() { const q = new URLSearchParams(CUR.search), k = new URLSearchParams(); for (const n of CANON_KEEP) if (q.get(n)) k.set(n, q.get(n)); const qs = k.toString(); return SITE + CUR.path + (qs ? "?" + qs : ""); }
+const CUR_REGION = () => Object.values(REGIONS).find((r) => CUR.path === r.pre || CUR.path.startsWith(r.pre + "/"));
+let GSC_TOKEN = "";
+function seoHead(title, opts) {
+  const url = canonical(), img = opts.image ? (opts.image.startsWith("/") ? SITE + opts.image : opts.image) : SITE + "/s/og-default.jpg";
+  const desc = opts.desc || "Clothing for introverts, quiet people and the reluctantly sociable.";
+  let ld = "";
+  if (opts.product) {
+    const R = CUR_REGION(), cur = (R ? R.cur : "gbp").toUpperCase(), pr = opts.product;
+    ld = `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "Product", name: pr.name, description: desc, image: [img], sku: pr.sku, brand: { "@type": "Brand", name: SHOP_NAME },
+      offers: { "@type": "Offer", url, priceCurrency: cur, price: (pr.price / 100).toFixed(2), availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition" } }).replace(/</g, "\\u003c")}</script>`;
+  }
+  return `<link rel="canonical" href="${esc(url)}"><meta property="og:site_name" content="${SHOP_NAME}"><meta property="og:type" content="${opts.product ? "product" : "website"}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(img)}"><meta name="twitter:card" content="summary_large_image">${ld}
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#121211"><link rel="apple-touch-icon" href="/s/icon-192.png">${GSC_TOKEN && (CUR.path === "/" || CUR.path === "/uk") ? `<meta name="google-site-verification" content="${esc(GSC_TOKEN)}">` : ""}`;
+}
+// Every public page, for Google (/sitemap.xml). Each country shop is listed with its own product pages.
+function sitemap(cat) {
+  const today = new Date().toISOString().slice(0, 10), urls = new Set();
+  const add = (u) => urls.add(SITE + u);
+  add("/");
+  const shops = [null, ...Object.values(REGIONS)];
+  for (const R of shops) {
+    const pre = R ? R.pre : "/uk", c = R ? regionCatalog(cat, R) : cat;
+    add(pre); add(pre + "/shop"); add(pre + "/gifts");
+    for (const k of [...new Set(c.designs.map((d) => d.coll))]) add(pre + "/shop?c=" + k);
+    add(pre + "/shop?c=ID");
+    for (const d of c.designs) for (const t of Object.keys(d.garments)) add(pre + "/p/" + productSlug(d, t));
+    for (const id of Object.keys(DIGITAL)) add(pre + "/d/" + DIGITAL[id].slug);
+  }
+  for (const p of ["", "/look-busy", "/excuses", "/newsletter", "/spot", "/escape-the-party", "/aunt-doris", "/vote"]) add(HUB.path + p);
+  for (const p of ["/terms", "/returns", "/privacy", "/contact"]) add(p);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...urls].map((u) => `<url><loc>${esc(u)}</loc><lastmod>${today}</lastmod></url>`).join("\n")}\n</urlset>\n`;
+}
+// Installable site (Barry's to-do, 30 Nov): the web app manifest, and a small service worker. Pages are fetched fresh
+// whenever there's a connection (so the shop is never stale) and kept as a fallback for offline; the Escape Room
+// games are saved on install so they work offline. Checkout, basket, downloads and APIs are never cached.
+const MANIFEST = { name: "Introvert Here", short_name: "Introvert Here", description: "Clothing and distractions for introverts.", start_url: "/?source=app", scope: "/", display: "standalone", background_color: "#121211", theme_color: "#121211",
+  icons: [{ src: "/s/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" }, { src: "/s/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] };
+const SW_JS = `const V='ih-v1',GAMES=['/uk/escape-room','/uk/escape-room/excuses','/uk/escape-room/look-busy','/uk/escape-room/spot','/uk/escape-room/escape-the-party','/uk/escape-room/aunt-doris'];
+const NEVER=/^\\/(api|dl)\\/|\\/(basket|thanks)$|^\\/uk\\/escape-room\\/aunt-doris\\/unlocked/;
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(GAMES.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin||NEVER.test(u.pathname))return;
+ const asset=/^\\/(s|p|v|m)\\/|\\.(png|jpg|webp)$/.test(u.pathname);
+ if(asset){e.respondWith(caches.match(r).then(h=>h||fetch(r).then(res=>{if(res.ok&&u.pathname.indexOf('/v/')!==0){const c=res.clone();caches.open(V).then(x=>x.put(r,c))}return res})));return}
+ if(r.mode==='navigate'||(r.headers.get('accept')||'').includes('text/html')){e.respondWith(fetch(r).then(res=>{if(res.ok){const c=res.clone();caches.open(V).then(x=>x.put(r,c))}return res}).catch(()=>caches.match(r).then(h=>h||caches.match(u.pathname).then(h2=>h2||new Response('<!doctype html><title>Offline</title><meta name=viewport content="width=device-width"><body style="background:#121211;color:#f2f0ea;font-family:sans-serif;padding:24px"><h1>You\\'re offline.</h1><p>Honestly, good for you. The Escape Room games still work: <a style="color:#fad00c" href="/uk/escape-room">go in</a>.</p>',{headers:{'Content-Type':'text/html'}})))))}});`;
 // A page with no way into the shop or the rest of the site (Barry, 28 Nov): the answer checker for the printed Aunt Doris
 // booklet, which is sold on Etsy. Etsy doesn't allow listings to send buyers off Etsy to shop elsewhere, so this page
 // has the logo but no menu, no basket, no footer links and no Hoodini hunt.
@@ -2049,7 +2118,7 @@ $('buy').onclick=function(){buy(this,'/api/digital-checkout?p=${id}&r=${rk}')};i
   return page(d.name, `<div class="design"><div><div class="stagefr"><div class="stage"><img id="main" class="main-img" alt="${esc(d.name)}"><button id="prev" class="nav prev" type="button" aria-label="Previous picture">‹</button><button id="next" class="nav next" type="button" aria-label="Next picture">›</button><div id="count" class="count"></div></div></div><div id="thumbs" class="thumbs"></div></div>
 <div><p class="label crumbs"><a href="${XSU_HREF}">← .xsu</a></p><h1 style="margin-top:4px">${esc(d.name)}</h1><p class="gag">${esc(d.lede)}</p>
 <div class="dbuy"><div><b>${d.online ? "The booklet (PDF)" : "Instant download"}</b><span>${d.online ? "Print it, play it, no screen" : "All seven files, links for 7 days"}</span></div><b class="pr">${dlMoney(d.price[cur], cur)}</b><button class="btn" id="buy" type="button">Buy now</button></div>${online}<p class="say" id="bm"></p>
-<div class="dtext">${d.body}</div></div></div>`, { nav: "shop", desc: d.lede, script });
+<div class="dtext">${d.body}</div></div></div>`, { nav: "shop", desc: d.lede, script, image: `/s/${d.pics[0]}.jpg`, product: { name: d.name, sku: d.code, price: d.price[R ? R.cur : "gbp"] } });
 }
 async function digitalCheckout(env, url) {
   const id = url.searchParams.get("p"), d = DIGITAL[id], R = REGIONS[url.searchParams.get("r")] || null, cur = R ? R.cur : "gbp", pre = R ? R.pre : "/uk";
@@ -2746,7 +2815,7 @@ ${g0.personal ? `<div class="label">Your name</div><input id="pname" class="pnam
 <div id="added" class="box" style="display:none">Added. <a href="/uk/basket"><b>Go to basket →</b></a></div>
 <div class="box"><p class="note" style="margin:0 0 8px">${esc(coll.line)}</p><p id="features" class="note" style="white-space:pre-line;margin:0"></p></div>
 ${others.length ? `<p class="note">Also on: ${others.map((t) => `<a href="/uk/p/${productSlug(d, t)}">${esc(d.garments[t].label)}</a>`).join(" · ")}</p>` : ""}
-${g0.etsyUrl ? `<p class="note">Prefer Etsy? <a id="etsy" href="#" rel="noopener">This ${esc(g0.label.toLowerCase())} on Etsy</a></p>` : `<p class="note">New here first: this one isn’t on Etsy yet.</p>`}</div></div>`, { script, coll: d.coll, desc: `${name}: ${d.text.replace(/\s+/g, " ")}` });
+${g0.etsyUrl ? `<p class="note">Prefer Etsy? <a id="etsy" href="#" rel="noopener">This ${esc(g0.label.toLowerCase())} on Etsy</a></p>` : `<p class="note">New here first: this one isn’t on Etsy yet.</p>`}</div></div>`, { script, coll: d.coll, desc: `${name}: ${d.text.replace(/\s+/g, " ")}`, image: g0.tile || (g0.images[0] || {}).url, product: { name, sku: g0.code, price: g0.priceFrom } });
 }
 
 // The mascot (Barry's hoodie character, brand-logos/mascot/): a short message with him in a pose, for empty or lost
