@@ -934,7 +934,7 @@ function seoHead(title, opts) {
       offers: { "@type": "Offer", url, priceCurrency: cur, price: (pr.price / 100).toFixed(2), availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition" } }).replace(/</g, "\\u003c")}</script>`;
   }
   return `<link rel="canonical" href="${esc(url)}"><meta property="og:site_name" content="${SHOP_NAME}"><meta property="og:type" content="${opts.product ? "product" : "website"}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(img)}"><meta name="twitter:card" content="summary_large_image">${ld}
-<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#121211"><link rel="apple-touch-icon" href="/s/icon-192.png">${GSC_TOKEN && (CUR.path === "/" || CUR.path === "/uk") ? `<meta name="google-site-verification" content="${esc(GSC_TOKEN)}">` : ""}`;
+<meta name="p:domain_verify" content="adffedef357b823edcb1002004ef15cd"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#121211"><link rel="apple-touch-icon" href="/s/icon-192.png">${GSC_TOKEN && (CUR.path === "/" || CUR.path === "/uk") ? `<meta name="google-site-verification" content="${esc(GSC_TOKEN)}">` : ""}`;
 }
 // Every public page, for Google (/sitemap.xml). Each country shop is listed with its own product pages.
 function sitemap(cat) {
