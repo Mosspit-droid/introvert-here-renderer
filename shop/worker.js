@@ -66,16 +66,19 @@ const isPreview = (env) => env.PREVIEW === "yes";
 let STAMP = "";   // set per request on the preview copy (wrangler --var BUILD:"...")
 let CUR = { path: "/", search: "" };   // the page being served, for canonical links and structured data (set per request)
 const SITE = "https://introverthere.com";
-const BOT_RE = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora link|whatsapp|telegram|discord|preview|headless|lighthouse|pingdom|uptime|curl|wget|python|go-http|java\//i;
+const BOT_RE = /bot|crawl|spider|slurp|google|bing|yandex|baidu|applebot|petalsearch|ahrefs|semrush|mj12|dotbot|bytespider|gptbot|claude|perplexity|meta-external|amazon|scrapy|httpclient|okhttp|axios|node-fetch|bingpreview|facebookexternalhit|embedly|quora link|whatsapp|telegram|discord|preview|headless|lighthouse|pingdom|uptime|curl|wget|python|go-http|java\//i;
+// Big data-centre networks (Google, Microsoft, Amazon, Cloudflare Workers, DigitalOcean, OVH, Hetzner, Linode, Oracle,
+// Alibaba, Tencent): visits from these are crawlers and scanners, not people (Barry, 30 Nov: US crawler counted as visitors).
+const DC_ASN = new Set([15169, 396982, 19527, 36040, 8075, 8068, 16509, 14618, 13335, 14061, 16276, 24940, 63949, 31898, 45102, 132203, 20473, 9009, 51167]);
 // Website visitors (Barry via the app thread, 30 Nov): one data point per HTML page view in Workers Analytics Engine
-// (no cookies, nothing stored about the person). blobs: path, country, referrer host, device, bot, status.
+// (no cookies, nothing stored about the person). blobs: path, country, referrer host, device, bot, status, network (ASN).
 function countView(request, env, res, path) {
   try {
     if (!env.VIEWS || request.method !== "GET" || /^\/google[0-9a-f]+\.html$/.test(path) || !/^text\/html/.test(res.headers.get("Content-Type") || "")) return;
     const ua = request.headers.get("User-Agent") || "", cf = request.cf || {};
     let ref = ""; try { const r = new URL(request.headers.get("Referer") || ""); ref = r.host === new URL(request.url).host ? "" : r.host; } catch (_) {}
-    const bot = cf.botManagement && typeof cf.botManagement.verifiedBot === "boolean" ? (cf.botManagement.verifiedBot || (cf.botManagement.score || 99) < 30) : BOT_RE.test(ua);
-    env.VIEWS.writeDataPoint({ blobs: [path, cf.country || "", ref, /Mobi|Android|iPhone|iPad/i.test(ua) ? "mobile" : "desktop", bot ? "1" : "0", String(res.status)], doubles: [1], indexes: [path.slice(0, 96)] });
+    const bot = BOT_RE.test(ua) || !ua || !!cf.verifiedBotCategory || DC_ASN.has(cf.asn) || !!(cf.botManagement && (cf.botManagement.verifiedBot || (cf.botManagement.score || 99) < 30));
+    env.VIEWS.writeDataPoint({ blobs: [path, cf.country || "", ref, /Mobi|Android|iPhone|iPad/i.test(ua) ? "mobile" : "desktop", bot ? "1" : "0", String(res.status), String(cf.asn || "")], doubles: [1], indexes: [path.slice(0, 96)] });
   } catch (_) {}
 }
 export default {
