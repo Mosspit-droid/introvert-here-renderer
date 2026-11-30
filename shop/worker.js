@@ -71,7 +71,7 @@ const BOT_RE = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|q
 // (no cookies, nothing stored about the person). blobs: path, country, referrer host, device, bot, status.
 function countView(request, env, res, path) {
   try {
-    if (!env.VIEWS || request.method !== "GET" || !/^text\/html/.test(res.headers.get("Content-Type") || "")) return;
+    if (!env.VIEWS || request.method !== "GET" || /^\/google[0-9a-f]+\.html$/.test(path) || !/^text\/html/.test(res.headers.get("Content-Type") || "")) return;
     const ua = request.headers.get("User-Agent") || "", cf = request.cf || {};
     let ref = ""; try { const r = new URL(request.headers.get("Referer") || ""); ref = r.host === new URL(request.url).host ? "" : r.host; } catch (_) {}
     const bot = cf.botManagement && typeof cf.botManagement.verifiedBot === "boolean" ? (cf.botManagement.verifiedBot || (cf.botManagement.score || 99) < 30) : BOT_RE.test(ua);
@@ -118,6 +118,7 @@ async function route(request, env, ctx) {
       { const dm = /^\/dl\/([a-z0-9-]+)(?:\/(\d+))?$/.exec(path); if (dm) return dm[2] ? await dlFile(env, url, dm[1], +dm[2]) : await dlPage(env, url, dm[1]); }   // explains itself on the preview   // works on the preview too (its own tally)
       if (isPreview(env) && path.startsWith("/api/")) return json({ error: "This is the preview copy of the shop, so checkout is switched off." }, 403);
       if (isPreview(env) && path === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain" } });
+      if (path === "/googlee0d250689a3c62d0.html") return new Response("google-site-verification: googlee0d250689a3c62d0.html", { headers: { "Content-Type": "text/html; charset=utf-8" } });   // Google Search Console ownership file (Barry, 30 Nov): keep permanently
       if (path === "/robots.txt") return new Response(`User-agent: *\nDisallow: /api/\nDisallow: /dl/\nDisallow: /uk/basket\nDisallow: /uk/thanks\n\nSitemap: ${SITE}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain" } });
       if (path === "/sitemap.xml") return new Response(sitemap(await catalog(env)), { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
       if (path === "/manifest.webmanifest") return new Response(JSON.stringify(MANIFEST), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=86400" } });
