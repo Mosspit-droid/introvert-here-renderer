@@ -9229,6 +9229,7 @@ ${v.daily.length > 1 ? `<div class="cbars">${bars}</div>` : ""}
 <div class="svc"><div><p class="small" style="margin:12px 0 4px"><b>Top pages</b> (7 days)</p>${list(v.pages, svPage)}</div>
 <div><p class="small" style="margin:12px 0 4px"><b>Countries</b> (7 days)</p>${list(v.countries, (c) => SV_COUNTRY[c] || c || "Unknown")}
 <p class="small" style="margin:12px 0 4px"><b>Came from</b> (7 days)</p>${list(v.refs, (h) => h)}</div></div>
+${v.daily.some((x) => x[0] === "2026-11-30") ? `<p class="small" style="margin-top:8px">30 Nov is inflated: Google's crawler visited every page after the sitemap went in. The bot filter was tightened that afternoon, so figures from 1 Dec are real visitors.</p>` : ""}
 <p class="small" style="margin-top:8px">${devT ? `Phones ${Math.round((mob / devT) * 100)}% · computers ${Math.round((desk / devT) * 100)}% · ` : ""}${v.error ? "Last check failed: " + esc(v.error) + " · " : ""}Checked ${esc(when(v.at))}</p></div>`;
 }
 
