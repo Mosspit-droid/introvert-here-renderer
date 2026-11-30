@@ -48,6 +48,7 @@ export default {
     ctx.waitUntil(renderForwardTick(env).catch(() => {}));
     ctx.waitUntil(appBackupTick(env).catch(() => {}));
     ctx.waitUntil(falCheck(env, false).catch(() => {}));
+    ctx.waitUntil(siteViewsCheck(env, false).catch(() => {}));
     ctx.waitUntil(siteAheadTick(env).catch(() => {}));
     ctx.waitUntil(pendingTagSaves(env).catch(() => {}));
     ctx.waitUntil(titleTestTick(env).catch(() => {}));
@@ -4477,7 +4478,7 @@ async function etsySalesCard(env) {
   const last = log[0];
   return `<div class="card" style="margin-bottom:12px"><b>Sales from Etsy</b> <span class="small">· items sold, and what buyers paid (after discounts, before Etsy's fees)${last ? " · last sale " + esc(when(last.at)) : ""}</span>
 <style>.cr{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.cn{flex:1;font-size:14px}.cv{display:flex;gap:8px;align-items:center}.cv b{font:700 14px var(--display);min-width:40px;text-align:right}.cv small{color:var(--muted)}</style>
-${rows || '<p class="small">No sales recorded yet.</p>'}</div>${await siteSalesCard(env)}`;
+${rows || '<p class="small">No sales recorded yet.</p>'}</div>${await siteSalesCard(env)}${await siteViewsCard(env)}`;
 }
 // Sales from the website (live payments only), next to Etsy's (Barry, 22 Nov).
 async function siteSalesCard(env) {
@@ -9163,4 +9164,70 @@ function falCard(f, hasKey, n0) {
 <div class="small">${avg > 0.01 ? `Spending about $${avg.toFixed(2)} a day lately${daysLeft != null ? ` · lasts about <b>${daysLeft < 1 ? "less than a day" : Math.floor(daysLeft) + " day" + (Math.floor(daysLeft) === 1 ? "" : "s")}</b> at that rate` : ""}.` : "No spending seen yet. The app learns your daily spend from here on."}</div>
 ${last.length > 1 ? `<div class="cbars" style="margin-top:10px">${bars}</div>` : ""}
 <div class="small" style="margin-top:6px">${f.error ? "Last check failed: " + esc(f.error) + " · " : ""}Checked ${esc(when(f.at))}. You'll get an alert if it drops under $10. Top up at <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai</a>.</div></div>`;
+}
+
+// ---------- Website visitors (Barry, 30 Nov: "the app needs to start recording site views") ----------
+// The shop worker logs one Analytics Engine data point per HTML page view (no cookies, no Google):
+// blob1 path, blob2 country, blob3 referrer host, blob4 mobile/desktop, blob5 bot "1"/"0", blob6 HTTP status.
+// The app reads it hourly with its Cloudflare token (Account Analytics: Read) and keeps a summary in KV "site-views".
+// Uses the live dataset once it exists; until then the preview site's, labelled as such.
+const SV_SETS = ["ih_site_views", "ih_site_views_preview"];
+async function svQuery(tok, sql) {
+  const r = await fetch("https://api.cloudflare.com/client/v4/accounts/82725ced954062d2cb0d30912fbd923c/analytics_engine/sql", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: sql + " FORMAT JSON" });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+  if (!r.ok || !j) throw new Error((t || String(r.status)).slice(0, 200));
+  return j.data || [];
+}
+async function siteViewsCheck(env, force) {
+  const tok = env.SECRETS && (await env.SECRETS.get("cf_token")); if (!tok) return null;
+  const prev = await env.PENDING.get("site-views", "json");
+  if (!force && prev && prev.at && Date.now() - prev.at < 55 * 60000) return prev;
+  const real = "blob5 = '0' AND blob6 = '200'";
+  let out = null, lastErr = "";
+  for (const ds of SV_SETS) {
+    try {
+      const w = (days) => `FROM ${ds} WHERE timestamp > NOW() - INTERVAL '${days}' DAY AND ${real}`;
+      const daily = await svQuery(tok, `SELECT toDate(timestamp) AS d, SUM(_sample_interval) AS v ${w(30)} GROUP BY d ORDER BY d`);
+      const pages = await svQuery(tok, `SELECT blob1 AS k, SUM(_sample_interval) AS v ${w(7)} GROUP BY k ORDER BY v DESC LIMIT 8`);
+      const countries = await svQuery(tok, `SELECT blob2 AS k, SUM(_sample_interval) AS v ${w(7)} GROUP BY k ORDER BY v DESC LIMIT 6`);
+      const refs = await svQuery(tok, `SELECT blob3 AS k, SUM(_sample_interval) AS v ${w(7)} AND blob3 != '' GROUP BY k ORDER BY v DESC LIMIT 6`);
+      const dev = await svQuery(tok, `SELECT blob4 AS k, SUM(_sample_interval) AS v ${w(7)} GROUP BY k`);
+      const n = (x) => Number(x) || 0;
+      out = { at: Date.now(), ds, preview: ds !== SV_SETS[0],
+        daily: daily.map((x) => [String(x.d).slice(0, 10), n(x.v)]), pages: pages.map((x) => [x.k, n(x.v)]), countries: countries.map((x) => [x.k, n(x.v)]),
+        refs: refs.map((x) => [x.k, n(x.v)]), dev: Object.fromEntries(dev.map((x) => [x.k, n(x.v)])) };
+      break;
+    } catch (e) { lastErr = String(e.message || e); }
+  }
+  if (!out) out = { ...(prev || {}), at: Date.now(), error: lastErr };
+  await env.PENDING.put("site-views", JSON.stringify(out));
+  return out;
+}
+const SV_COUNTRY = { GB: "UK", US: "USA", CA: "Canada", AU: "Australia", IE: "Ireland", DE: "Germany", FR: "France", NL: "Netherlands", NZ: "New Zealand", ES: "Spain", IT: "Italy", SE: "Sweden" };
+function svPage(p) {
+  const s = String(p || "/");
+  if (s === "/" ) return "Home (country picker)";
+  return s.replace(/^\/(uk|us|ca|au|eu)(\/|$)/, (m, c) => c.toUpperCase() + " shop ").replace(/\/+$/, "").replace(/-/g, " ").trim() || s;
+}
+async function siteViewsCard(env) {
+  const v = await env.PENDING.get("site-views", "json");
+  const tok = env.SECRETS && (await env.SECRETS.get("cf_token"));
+  const head = `<b>Website visitors</b> <span class="small">· real people only (bots left out), no cookies</span>`;
+  if (!tok) return `<div class="card small" style="margin-bottom:12px">${head}<p class="small">Needs the Cloudflare token (Credits page, Settings).</p></div>`;
+  if (!v || !v.daily) return `<div class="card small" style="margin-bottom:12px">${head}<p class="small">${v && v.error ? "Couldn't read the visitor log: " + esc(v.error) : "Reading the visitor log… check back in an hour."}</p></div>`;
+  const sum = (a, n) => a.slice(-n).reduce((t, x) => t + x[1], 0);
+  const today = new Date().toISOString().slice(0, 10), todayV = (v.daily.find((x) => x[0] === today) || [0, 0])[1];
+  const max = Math.max(1, ...v.daily.map((x) => x[1]));
+  const bars = v.daily.map((x) => `<div class="cb" title="${esc(x[0])}: ${x[1]}"><i style="height:${Math.max(2, (x[1] / max) * 100)}%"></i></div>`).join("");
+  const list = (rows, lab) => rows.length ? rows.map((r) => `<div class="cr"><span class="cn">${esc(lab(r[0]))}</span><span class="cv"><b>${r[1].toLocaleString("en-GB")}</b></span></div>`).join("") : `<p class="small">None yet.</p>`;
+  const mob = (v.dev && v.dev.mobile) || 0, desk = (v.dev && v.dev.desktop) || 0, devT = mob + desk;
+  return `<div class="card" style="margin-bottom:12px">${head}${v.preview ? ` <span class="pill warn">preview site</span>` : ""}
+<style>.svg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}.svg div{background:var(--field);border-radius:10px;padding:10px}.svg b{display:block;font:800 22px var(--display)}.svg span{font-size:12px;color:var(--muted)}
+.svc{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:760px){.svc{grid-template-columns:1fr}}.cbars{display:flex;align-items:flex-end;gap:2px;height:70px}.cb{flex:1;height:100%;display:flex;align-items:flex-end}.cb i{display:block;width:100%;background:var(--go);border-radius:2px 2px 0 0}</style>
+<div class="svg"><div><b>${todayV.toLocaleString("en-GB")}</b><span>today</span></div><div><b>${sum(v.daily, 7).toLocaleString("en-GB")}</b><span>last 7 days</span></div><div><b>${sum(v.daily, 30).toLocaleString("en-GB")}</b><span>last 30 days</span></div></div>
+${v.daily.length > 1 ? `<div class="cbars">${bars}</div>` : ""}
+<div class="svc"><div><p class="small" style="margin:12px 0 4px"><b>Top pages</b> (7 days)</p>${list(v.pages, svPage)}</div>
+<div><p class="small" style="margin:12px 0 4px"><b>Countries</b> (7 days)</p>${list(v.countries, (c) => SV_COUNTRY[c] || c || "Unknown")}
+<p class="small" style="margin:12px 0 4px"><b>Came from</b> (7 days)</p>${list(v.refs, (h) => h)}</div></div>
+<p class="small" style="margin-top:8px">${devT ? `Phones ${Math.round((mob / devT) * 100)}% · computers ${Math.round((desk / devT) * 100)}% · ` : ""}${v.error ? "Last check failed: " + esc(v.error) + " · " : ""}Checked ${esc(when(v.at))}</p></div>`;
 }
