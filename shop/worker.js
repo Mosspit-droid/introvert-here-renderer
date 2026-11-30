@@ -259,9 +259,9 @@ async function shopRoute(request, env, url, path, R) {
 // delivery wording (regionify).
 const R_SIZES = ["S", "M", "L", "XL", "2XL", "3XL"];
 const REGIONS = {
-  us: { key: "us", pre: "/us", c: "US", cur: "usd", sym: "$", money: "US dollars", ship: "Free US delivery", days: "5–12", min: "5", max: "12", xmas: "2026-12-10", shop: "IH-US", locale: "en", minSpend: "$32",
+  us: { key: "us", pre: "/us", c: "US", cur: "usd", sym: "$", money: "US dollars", ship: "Free US delivery", days: "5–12", min: "5", max: "12", xmas: "2026-12-09", shop: "IH-US", locale: "en", minSpend: "$32",
     product: (d, t) => (US_PRODUCTS[d.id] || {})[t], variants: (d, t) => US_VARIANTS[t], price: (d, t) => US_PRICES[t] },
-  ca: { key: "ca", pre: "/ca", c: "CA", cur: "cad", sym: "$", money: "Canadian dollars", ship: "Free delivery in Canada", days: "6–14", min: "6", max: "14", xmas: "2026-12-08", shop: "IH-CA", locale: "en", minSpend: "$45",
+  ca: { key: "ca", pre: "/ca", c: "CA", cur: "cad", sym: "$", money: "Canadian dollars", ship: "Free delivery in Canada", days: "6–14", min: "6", max: "14", xmas: "2026-12-03", shop: "IH-CA", locale: "en", minSpend: "$45",
     product: (d, t) => (CA_PRODUCTS[d.id] || {})[t], variants: (d, t) => CA_VARIANTS[t + "@" + caProvider(d, t)],
     price: (d, t) => (d.coll === "EX" && t === "T-SHIRT" ? CA_PRICES["EX-T-SHIRT"] : CA_PRICES[t]) },
   // Australia: The Print Bar for everything it makes; any colour and size it doesn't make goes through the existing
@@ -1103,7 +1103,7 @@ function googleFeed(cat, origin) {
 // cut-offs, so they allow a week's printing and Royal Mail's last posting days for UK-printed garments, and longer for
 // long sleeves, which are printed abroad. Change them here. The notice shows across the site from XMAS.from (on the
 // preview always), and after the last date says it's too late. It disappears after Christmas Day.
-const XMAS = { from: "2026-11-27", uk: "2026-12-12", abroad: "2026-12-05", end: "2026-12-25" };
+const XMAS = { from: "2026-11-27", uk: "2026-12-11", abroad: "2026-12-05", end: "2026-12-25" };
 const XMAS_FOR = [   // picked by Barry's gag codes; anything not in the catalogue is skipped. A draft for Barry.
   ["For the colleague who’d rather be on mute", ["PC-00001", "PC-00004", "PC-00003", "PC-00002", "PC-00005"]],
   ["For the friend who always cancels", ["IH-00010", "IH-00012", "IH-00014", "IH-00011", "IH-00003"]],
