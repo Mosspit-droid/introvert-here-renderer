@@ -1,6 +1,6 @@
 from PIL import Image, ImageFilter, ImageDraw
 import numpy as np, os, math
-B=Image.open('B-0.png').convert('RGBA'); D=Image.open('D4.png').convert('RGBA'); heap=Image.open('heap.png')
+B=Image.open('B-0.png').convert('RGBA'); D=Image.open('Db.png').convert('RGBA'); BB=Image.open('Bb.png').convert('RGBA'); heap=Image.open('heap.png')
 W,H=B.size; hb=heap.getbbox(); hs=heap.crop(hb)          # heap sprite
 os.makedirs('av_f',exist_ok=True)
 FPS=30; N=int(3.2*FPS)
@@ -15,7 +15,7 @@ for i in range(N):
         fr=shake(B.copy(),6*t/T_SHAKE,t)
     elif t<T_LAND:
         p=(t-T_SHAKE)/T_FALL; e=p*p
-        fr=B.copy()
+        fr=BB.copy()
         # the slab: heap shape stretched tall, dropping from the eaves to the doorstep
         sx=0.85+0.15*e; sy=0.55+0.45*e
         w=int(hs.width*sx); h=int(hs.height*sy); sp=hs.resize((w,h))
