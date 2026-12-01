@@ -49,6 +49,7 @@ export default {
     ctx.waitUntil(appBackupTick(env).catch(() => {}));
     ctx.waitUntil(falCheck(env, false).catch(() => {}));
     ctx.waitUntil(siteViewsCheck(env, false).catch(() => {}));
+    ctx.waitUntil(socialStatsTick(env, false).catch(() => {}));
     ctx.waitUntil(siteAheadTick(env).catch(() => {}));
     ctx.waitUntil(pendingTagSaves(env).catch(() => {}));
     ctx.waitUntil(titleTestTick(env).catch(() => {}));
@@ -4478,7 +4479,7 @@ async function etsySalesCard(env) {
   const last = log[0];
   return `<div class="card" style="margin-bottom:12px"><b>Sales from Etsy</b> <span class="small">· items sold, and what buyers paid (after discounts, before Etsy's fees)${last ? " · last sale " + esc(when(last.at)) : ""}</span>
 <style>.cr{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.cn{flex:1;font-size:14px}.cv{display:flex;gap:8px;align-items:center}.cv b{font:700 14px var(--display);min-width:40px;text-align:right}.cv small{color:var(--muted)}</style>
-${rows || '<p class="small">No sales recorded yet.</p>'}</div>${await siteSalesCard(env)}${await siteViewsCard(env)}`;
+${rows || '<p class="small">No sales recorded yet.</p>'}</div>${await siteSalesCard(env)}${await siteViewsCard(env)}${await socialStatsCard(env)}`;
 }
 // Sales from the website (live payments only), next to Etsy's (Barry, 22 Nov).
 async function siteSalesCard(env) {
@@ -9280,4 +9281,55 @@ async function renderCloudTick(env) {
     try { await notify(env, "", "A listing video couldn't be made", (job.code || "A listing") + ": the video maker failed 3 times. Ask Claude to look.", "warning"); } catch (e) {}
   } else { j2.status = "waiting"; j2.error = err; j2.nextTry = Date.now() + 5 * 60e3; }
   await env.PENDING.put(RQ, JSON.stringify(q));
+}
+
+// ---------- Social media stats (Barry, 1 Dec: "we should really monitor socials in stats") ----------
+// Once a day the app asks Postiz for each channel's last-7-days analytics (Postiz's "Channel Analytics": the same
+// numbers its dashboard shows; metrics differ per platform). Seven calls a day, well inside Postiz's ~30/hour.
+// Kept in KV "social-stats" with a small daily history so trends can be shown later.
+async function socialStatsTick(env, force) {
+  const key = env.SECRETS && (await env.SECRETS.get("postiz_key")); if (!key) return null;
+  const prev = (await env.PENDING.get("social-stats", "json")) || { hist: {} };
+  if (!force && prev.at && Date.now() - prev.at < 20 * 3600e3) return prev;
+  const out = { at: Date.now(), ch: {}, hist: prev.hist || {}, path: prev.path || "" };
+  const tryPaths = (id) => [prev.path, "/analytics/{id}?date=7", "/integrations/{id}/analytics?days=7", "/analytics/{id}?days=7"].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).map((p) => [p, p.replace("{id}", encodeURIComponent(id))]);
+  for (const c of SOC_CH) {
+    let got = null, err = "";
+    for (const [tpl, path] of tryPaths(c.id)) {
+      const r = await pzFetch(env, path).catch((e) => ({ ok: false, status: 0, t: String(e) }));
+      const list = r && r.ok && r.j && (Array.isArray(r.j) ? r.j : r.j.analytics || (r.j.output && r.j.output.analytics) || r.j.data);
+      if (Array.isArray(list)) { got = list; out.path = tpl; break; }
+      err = "Postiz said " + (r && r.status) + (r && r.status === 404 ? "" : ": " + String((r && r.t) || "").slice(0, 120));
+      if (r && r.status === 429) break;
+    }
+    if (!got) { out.ch[c.k] = { error: err || "no data" }; continue; }
+    const m = got.map((x) => ({ label: String(x.label || ""), total: Number(x.total) || 0, ratio: !!x.ratio, agg: x.aggregation || "" }));
+    const pick = (re, notRe) => { const x = m.find((y) => re.test(y.label) && !y.ratio && !(notRe && notRe.test(y.label))); return x ? x.total : null; };
+    out.ch[c.k] = {
+      views: pick(/^views$/i) ?? pick(/^impressions$/i) ?? pick(/^reach$/i),
+      viewsLabel: (m.find((y) => /^views$/i.test(y.label)) && "views") || (m.find((y) => /^impressions$/i.test(y.label)) && "impressions") || (m.find((y) => /^reach$/i.test(y.label)) && "reach") || "",
+      likes: pick(/likes/i) ?? pick(/^engagement$/i) ?? pick(/^interactions$/i),
+      comments: pick(/comments/i), shares: pick(/shares|reposts/i), clicks: pick(/click/i, /rate/i), followers: pick(/followers|subscribers/i, /non-followers/i),
+    };
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  out.hist[day] = Object.fromEntries(Object.entries(out.ch).filter(([, v]) => !v.error).map(([k, v]) => [k, { views: v.views, likes: v.likes, clicks: v.clicks, followers: v.followers }]));
+  for (const d of Object.keys(out.hist).sort().slice(0, -90)) delete out.hist[d];
+  await env.PENDING.put("social-stats", JSON.stringify(out));
+  return out;
+}
+async function socialStatsCard(env) {
+  const s = await env.PENDING.get("social-stats", "json");
+  const head = `<b>Social media</b> <span class="small">· last 7 days, from Postiz</span>`;
+  if (!s || !s.ch) return `<div class="card small" style="margin-bottom:12px">${head}<p class="small">Reading Postiz… the numbers arrive with the next daily check.</p></div>`;
+  const n = (x) => (x == null ? "–" : Number(x).toLocaleString("en-GB"));
+  const rows = SOC_CH.map((c) => {
+    const v = s.ch[c.k] || {};
+    if (v.error) return `<div class="cr"><span class="cn">${esc(c.name)}</span><span class="cv"><small>${esc(v.error.includes("401") || v.error.includes("403") ? "needs reconnecting in Postiz" : "no numbers yet")}</small></span></div>`;
+    return `<div class="cr"><span class="cn">${esc(c.name)}</span><span class="cv"><b>${n(v.views)}</b><small>${esc(v.viewsLabel || "views")}</small><b>${n(v.likes)}</b><small>likes</small><b>${n(v.clicks)}</b><small>clicks</small></span></div>`;
+  }).join("");
+  return `<div class="card" style="margin-bottom:12px">${head}
+<style>.cr{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.cn{flex:1;font-size:14px}.cv{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.cv b{font:700 14px var(--display);min-width:34px;text-align:right}.cv small{color:var(--muted)}</style>
+${rows}
+<p class="small" style="margin-top:8px">Each platform counts differently: TikTok, YouTube and Instagram count video views, Pinterest counts impressions. "–" means that platform doesn't report it. Checked ${esc(when(s.at))}.</p></div>`;
 }
