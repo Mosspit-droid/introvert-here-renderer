@@ -1,6 +1,6 @@
 # Silent Night, No Exit in Sight (plan)
 
-Draft for Barry, updated 1 Dec 2026 (group play and prices added). Nothing is built. Change anything.
+Draft for Barry, updated 1 Dec 2026 (group play and prices added). No link to the Per Contract range (Barry, 1 Dec): it belongs to .xsu and the Escape Room only. Nothing is built. Change anything.
 
 ## The idea in one line
 
@@ -15,8 +15,6 @@ The title on the logo would sit across two lines:
 ## Why now
 
 - **It sells right up to Christmas Eve.** It's a download, so there's no posting deadline.
-- It goes with the **Per Contract** range (clothing for people obliged to socialise at work), so the game and the
-  clothing sell each other.
 - The online game engine, paywall, gamebook layout, answer index, download links and .xsu shop page all exist from
   Aunt Doris, so the time goes on puzzles, not machinery.
 
