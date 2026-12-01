@@ -159,6 +159,7 @@ async function route(request, env, ctx) {
         }
         return html(dorisPage(await catalog(env), false, await dorisUnlocked(env, cookie(request, "ih_doris"))));
       }
+      if (path === HUB.path + "/silent-night" && isPreview(env)) return html(silentPage(await catalog(env)));   // preview only while it's built (Barry, 1 Dec)
       if (path === HUB.path + "/aunt-doris/unlocked") return await dorisThanks(env, url);
       if (path === HUB.path + "/aunt-doris/print" && isPreview(env)) return html(dorisPage(null, true));   // preview only: it's the paid booklet
       if (path === HUB.path + "/aunt-doris/paper" && isPreview(env)) return html(dorisPage(null, "paper"));   // preview only: the screen-free Etsy edition
@@ -787,6 +788,15 @@ body.gate main{flex:1;min-height:0;width:100%;max-width:1560px;box-sizing:border
 .hug .in{max-width:420px;text-align:center}.hugpic{width:min(60vw,250px);margin:0 auto}.hugpic img{display:block;width:100%;height:auto;max-height:52vh;object-fit:contain;animation:hugsq 1.1s ease-in-out infinite;transform-origin:50% 90%}
 .hug .ttl{font-size:clamp(60px,16vw,110px);margin:4px 0 8px}@keyframes hugsq{0%,100%{transform:scale(1)}50%{transform:scale(1.06,.96)}}
 @media (prefers-reduced-motion:reduce){.hugpic img{animation:none}}
+/* Silent Night: five steps of the horde instead of Doris's four; badges, cracker slips, the karaoke screen, Hoodini's hiding places, the party report. */
+.sn .dm[data-lv="0"] .dmf img{max-height:52%}.sn .dm[data-lv="1"] .dmf img{max-height:60%}.sn .dm[data-lv="2"] .dmf img{max-height:78%}.sn .dm[data-lv="3"] .dmf img{max-height:96%;width:auto;margin:0}.sn .dm[data-lv="4"] .dmf img{max-height:none;width:122%;max-width:none;margin-bottom:-6%}
+.sn .dm[data-lv="2"]{background:#24231f}.sn .dm[data-lv="3"]{background:#33201e}.sn .dm[data-lv="4"]{background:#4a1518}
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.badges div{background:#f2f0ea;color:#141412;border-radius:8px;padding:6px 3px 8px;text-align:center;border-top:12px solid #c3161c}.badges small{display:block;font-size:9px;letter-spacing:.1em;color:#6b665c;font-weight:800}.badges b{display:block;font-size:clamp(10px,2.8vw,16px);letter-spacing:0;margin:3px 0 2px;white-space:nowrap}.badges i{display:block;font-style:normal;font-weight:800;font-size:12px;color:#c3161c}
+.slip{background:#f6efdf;color:#2a2620;border-radius:3px;padding:12px 14px;margin:10px auto;max-width:360px;font:700 15px/1.5 "Courier New",monospace;transform:rotate(-.8deg);box-shadow:0 4px 10px rgba(0,0,0,.3)}
+.kara{background:#0f1430;border:3px solid #3b3a35;border-radius:10px;padding:12px 14px 12px 40px;margin:12px 0;font:700 16px/1.9 "Courier New",monospace;color:#9fe3ff}
+.hid{position:relative;cursor:pointer;margin:6px 0 4px}.hid .dzpic{margin:0}.hid .ring{position:absolute;border:4px solid #fad00c;border-radius:50%;transform:translate(-50%,-50%);aspect-ratio:1;height:auto!important;pointer-events:none;box-shadow:0 0 0 3px rgba(0,0,0,.45)}.hidl{margin:6px 0 14px}
+.report{background:#24231f;border-left:4px solid #fad00c;border-radius:10px;padding:12px 16px;margin:14px auto;max-width:420px;text-align:left}.report h3{margin:0 0 6px;font-size:16px}.report p{margin:0}.report .grade{margin-top:10px;font-family:Creepster,Montserrat,sans-serif;color:#c3161c;font-size:26px}
+.snc img{animation:none}
 /* Escape the Party: a sample paper escape room. One puzzle at a time; each answer opens a padlock. */
 .ep{max-width:640px;margin:0 auto}.ep .box{--fc:#fad00c;--pad:clamp(14px,3vw,22px);margin:16px 0 18px}
 .ep h2{margin:2px 0 8px;font-size:clamp(20px,4.6vw,26px)}.ep p{line-height:1.5}
@@ -2342,6 +2352,124 @@ ${PRESENTS_JS}
 ihPresents('dorisgame',st.at>0||!!go);
 var buy=$('#dzcf');if(buy){var go2=$('#dzgo');if(go2)go2.addEventListener('click',function(){tick();save()});
  $('#dzcf').addEventListener('submit',function(e){e.preventDefault();var c=$('#dzci').value;fetch('/api/doris-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})}).then(function(r){return r.json()}).then(function(o){if(o.ok){tick();save();try{sessionStorage.setItem('ih_doris_go','1')}catch(_){}location.reload()}else $('#dzcm').textContent=o.error}).catch(function(){$('#dzcm').textContent='Couldn’t check that just now. Try again.'})})}})();` });
+}
+
+// ---------------- Silent Night, No Exit in Sight (the second full escape room) ----------------
+// Barry's title and plan (1 Dec, docs/shop/SILENT_NIGHT_PLAN.md): the office Christmas party, and you have to get from
+// the fourth floor to the street without a single conversation. The threat is the horde: your colleagues, all of them,
+// in paper crowns. Every wrong answer brings them a step closer (frames sn-1 to sn-5); a wrong answer at the fifth is
+// "Cornered" (sn-cornered.png, +5 minutes). 25 main puzzles and 7 optional side puzzles over five floors; each floor
+// has a boss puzzle, and Hoodini hides in each floor's picture (tap him for a line on the party report).
+// Built a floor at a time on the preview (/uk/escape-room/silent-night, preview only until Barry says otherwise).
+// Floor one (the party) is built: puzzles 1 to 5 and side puzzle A. The art is Barry's (ChatGPT): R2 site/sn-*.
+// All wording is a draft for Barry.
+const SN_N = 25;
+// Name badges (puzzle 1): HR's new system moves every vowel one along (A>E, E>I, I>O, O>U, U>A). Only badge 6 is
+// HOODINI moved that way; the others are colleagues' (Linda, Priya, Gary, Sue) or near misses.
+const SN_BADGES = ["LONDE", "HUUDINI", "PROYE", "GERY", "HOODONO", "HUUDONO", "SAI", "HUADUNU"];
+// The karaoke screen (side puzzle A): first letters of the missing words read SHUSH.
+const SN_SONGS = ["Silent ▒▒▒▒▒", "Deck the ▒▒▒▒▒", "▒▒ on the Housetop", "Frosty the ▒▒▒▒▒▒▒", "The ▒▒▒▒▒ and the Ivy"];
+// Answers, what each puzzle leaves you with (kit), wrong-answer lines and two hints each. Keys: puzzle numbers, and
+// A to G for the side puzzles.
+const SN_P_JS = String.raw`var P={
+1:{a:/^6$/,got:['Name badge','Badge on. It says HUUDONO. Nobody will know it’s you. Nobody ever knows it’s you.'],no:['That’s someone else’s. They’ll want it back. And a chat.','Not yours. Close, but HR are consistent, if nothing else.','No. Work out what the system did to DAVE.'],h:['Compare DAVE with DEVI. What happened to each vowel? Do the same to HOODINI.','Every vowel moves one along: A to E, E to I, I to O, O to U, U to A. HOODINI comes out as HUUDONO: badge 6.']},
+2:{a:/^NOBODYNOTICES$/,got:['Paper crown','Crown on. In a paper crown, everyone looks the same: slightly ashamed. You blend right in.'],no:['Linda waits. “No, that’s not it. Read it properly!”','Linda laughs anyway. She laughs at everything. It doesn’t help.','No. The wrapper tells you exactly what the printer did.'],h:['The wrapper should say HATS INSIDE. Find H and J on a keyboard. Where is each printed letter, compared with the real one?','Every letter was printed as the key to its right. Move them all one key left: NOBODY NOTICES.']},
+3:{a:/^SUE$/,got:['Unopened present','It’s from Sue. You now know which way not to walk for the rest of the night. You put it in your bag unopened. You’ll say you loved it.'],no:['They’re nowhere near you. Whoever it really is, they’re getting closer.','No. Linda checks her list and shakes her head.','Not quite. Go round the circle one person at a time.'],h:['Write the circle out: You, then Dave, then Priya, then whoever Priya bought for, who bought for Gary.','Linda and Sue are the gaps either side of Gary, and Linda isn’t buying for you. You, Dave, Priya, Linda, Gary, Sue, back to you. Sue.']},
+A:{a:/^SHUSH$/,side:'Took your name off the karaoke list',got:0,no:['ACCESS DENIED. The machine plays a fanfare. Heads turn.','Wrong passcode. The screen flashes your name. Up next!','No. One missing word in each title, top to bottom.'],h:['Each line is a Christmas song with one word missing. Take the first letter of each missing word.','Night, Halls, Up, Snowman, Holly: SHUSH.']},
+4:{a:/^247$/,got:['Ticket swap','Ticket 247 is now in Gary’s jacket pocket. When it’s drawn, every head in the room will turn to Gary. Gary will love it.'],no:['That’s not the winner. You’d be keeping the fixed one.','Gary leans over. “Odd, I said. Odd!”','No. Take Gary’s clues one at a time.'],h:['Cross out the even tickets. Then cross out any that are in the three times table: their digits add up to 3, 6, 9, 12 or 15.','Odd: 243, 245, 247, 249. 243 and 249 are in the three times table. 245 adds up to 11, 247 to 13. Ticket 247.']},
+5:{a:/^(847|0847|2047|847PM)$/,got:['The fire exit','Through the fire exit. The door clicks shut behind you and the music goes muffled. Somewhere behind you, Linda shouts: “Where’s Huudono?”'],no:['The conga’s right there. A hand lands on your shoulder. “Join in!”','Linda turns round. She sees you. She waves. You wave. Nobody leaves.','No. Remember the conga stands still after each draw.'],h:['Work out where the front is every minute from 8:40. After each draw, it doesn’t move on the next minute. The back is always one place behind the front.','8:40 buffet, 8:41 karaoke, 8:42 photocopier, 8:43 tree: draw, but the back is at the photocopier. 8:44 still the tree, 8:45 lifts, 8:46 buffet, 8:47 karaoke: draw, front at the karaoke, back at the buffet. The door’s clear. Go at 8:47.']}};
+var SPOTS={1:[89.2,47,6,'Found him. Behind the photocopier, where nobody has ever wanted to be.']};`;
+function silentPage(cat) {
+  const lock = (ph, num) => `<div class="lock">${PARTY_LOCK}<form><input name="a" autocomplete="off" autocapitalize="characters" ${num ? 'inputmode="numeric"' : ""} placeholder="${ph}" aria-label="Your answer"><button class="btn" type="submit">Try it</button></form></div>`;
+  const meter = `<div class="dm" data-lv="0"><div class="dmf"><img src="/s/sn-1.png?v=1" alt="The horde"></div><p class="dml">Someone at the buffet has spotted you.</p></div>`;
+  const tail = (side) => `<p class="say" role="status" aria-live="polite"></p><div class="got"></div><div class="hints"></div><p style="text-align:center" class="hintp"><button class="btn ghost hint" type="button">Hint, please</button>${side ? ` <button class="btn ghost skip" type="button">Skip this one</button>` : ""}</p><p class="next"><button class="btn go" type="button">Carry on</button></p>`;
+  const pz = (n, floor, title, h, body) => `<section class="box pz" data-n="${n}" hidden><p class="step">${floor} · ${n} of ${SN_N} · ${title}</p>${meter}<h2>${h}</h2>${body}${tail()}</section>`;
+  const side = (k, floor, title, h, body) => `<section class="box pz side" data-n="${k}" hidden><p class="step">${floor} · Side puzzle (optional) · ${title}</p>${meter}<h2>${h}</h2>${body}${tail(1)}</section>`;
+  // a floor's title card: the floor's picture, with Hoodini hiding in it somewhere
+  const floorCard = (f, pt, title, img, alt, body) => `<section class="box pz chap" data-floor="${f}" hidden><p class="pt">${pt}</p><h2>${title}</h2><div class="hid" data-f="${f}"><img class="dzpic" src="/s/${img}?v=1" alt="${alt}" width="1672" height="941"></div><p class="note hidl">Hoodini is hiding in this picture. Tap him, if you like.</p>${body}<p><button class="btn go" type="button">Carry on</button></p></section>`;
+  const F1 = "Fourth floor";
+  const steps = [
+    `<section class="box pz chap" data-intro><h1 class="tlogo"><img src="/s/sn-title.png?v=1" alt="Silent Night, no exit in sight" width="1698" height="815"></h1>
+<img class="dzpic" src="/s/sn-opening.jpg?v=1" alt="Hoodini, hood up and hands in his pockets, edging along the wall of the office Christmas party towards the fire exit." width="1671" height="941">
+<p>It’s 7:30pm. The office Christmas party, fourth floor. You said you’d “pop in”. You’ve popped.</p><p>Now you need to get out. Down four floors, past reception and into the street, without a single conversation.</p>
+<p class="coo">Because your colleagues are everywhere. Paper crowns. Plastic cups. They move as one. And every one of them wants to know what you’re doing for Christmas.</p>
+<p class="note">1 to 6 players. Ideally 1.</p>
+<p><button class="btn go" type="button" id="start">Begin</button></p><p class="note" id="resume" hidden><button class="btn ghost" type="button" id="carry">Carry on where you left off</button></p><p class="note">Your progress is saved on this device.</p></section>`,
+    floorCard(1, "Floor one of five", "The party", "sn-f1.jpg", "The fourth floor party: a conga line, a karaoke machine and a buffet, with Hoodini crouched behind the photocopier.",
+      `<p class="coo">Somebody has turned the lights down and the music up. Linda from HR is organising a conga. Nobody is safe.</p>`),
+    pz(1, F1, "Name badges", "Pick up your badge.", `<p>A table by the lifts, and a sign: <b>EVERYONE MUST WEAR A NAME BADGE!! HR x</b>. Leave yours behind and they’ll come looking for you with it. And a lanyard.</p>
+<div class="note-y">The new system printed these. Sorry if it’s got a few names wrong! Linda, HR</div>
+<p>Dave from Accounts is already wearing his. It says <b>DEVI</b>.</p>
+<div class="badges">${SN_BADGES.map((b, i) => `<div><small>HELLO, I’M</small><b>${b}</b><i>${i + 1}</i></div>`).join("")}</div><p>Which badge is yours?</p>${lock("Badge number", 1)}`),
+    pz(2, F1, "The cracker", "Get the joke.", `<p>Linda has cornered you with a cracker. You pull. It bangs. Out falls a hat, a plastic moustache and a joke, and Linda won’t let you go until you’ve read the punchline out loud.</p>
+<p>It’s a cheap box. The wrapper should say HATS INSIDE. It says:</p><div class="slip">JSYD OMDOFR</div>
+<p>The joke:</p><div class="slip">What’s the best thing about leaving the office party early?<br><br>MPNPFU MPYOVRD.</div><p>What’s the punchline?</p>${lock("The punchline", 0)}`),
+    pz(3, F1, "Secret Santa", "Find your Secret Santa.", `<p>Linda is handing out the Secret Santa presents. Whoever bought yours will hover nearby to watch you open it, and then they’ll want to talk about it. Work out who it is, and you’ll know who to avoid.</p>
+<ul class="clues"><li>Six of you are in it: you, Dave, Linda, Priya, Gary and Sue.</li><li>It’s one big circle: everyone bought for one person, and one person bought for them.</li><li>You drew Dave. He’s getting a candle from the garage.</li><li>Priya’s present came from Dave. It’s socks. It’s always socks.</li><li>Gary’s present came from whoever Priya bought for.</li><li>Linda has never bought you anything in eleven years, and she isn’t starting now.</li></ul><p>Who bought your present?</p>${lock("Their name", 0)}`),
+    side("A", F1, "Karaoke", "Get off the list.", `<p>Somebody has put your name down for karaoke. You’re next. The song list can be changed with a passcode, and Gary has stuck a note on the machine:</p>
+<div class="note-y">Passcode = first letters of the missing words, top to bottom. G</div><p>The screen is cracked, and every title is missing a word:</p>
+<ol class="kara">${SN_SONGS.map((s) => `<li>${s}</li>`).join("")}</ol><p>What’s the passcode?</p>${lock("Passcode", 0)}`),
+    pz(4, F1, "The raffle", "Lose the winning ticket.", `<p>Linda is about to draw the raffle. First prize: a team-building weekend in Wales. With the team. You bought seven tickets to be polite, numbers 243 to 249.</p>
+<p>The raffle is fixed. Linda has told Gary the winning number, and Gary is telling everyone by the buffet, one clue at a time:</p>
+<div class="txt"><small>Gary</small>It’s odd.</div><div class="txt"><small>Gary</small>It’s not in the three times table.</div><div class="txt"><small>Gary</small>And the digits add up to thirteen. Don’t tell anyone.</div>
+<p>Which of your tickets do you need to get rid of?</p>${lock("Ticket number", 1)}`),
+    pz(5, F1, "The conga (floor boss)", "Get past the conga.", `<p>The conga has started. Your way out is the fire exit by the photocopier, and the conga goes right past it. You need it out of the way, and everyone looking somewhere else.</p>
+<ul class="clues"><li>The conga goes round five places, in this order: the buffet, the karaoke, the photocopier, the tree, the lifts, then back to the buffet.</li><li>The front of the conga moves on one place every minute, on the minute. It left the buffet at exactly 8:40.</li><li>It’s a long conga: the back is always one place behind the front.</li><li>Linda draws a raffle ticket at 8:43, at 8:47 and at 8:50. Every time, the music stops and the whole room turns to watch. That’s your only chance to go unseen.</li><li>After each draw, the conga stands still for a minute: it doesn’t move on at the next minute.</li><li>You can only get to the door if neither the front nor the back of the conga is at the photocopier.</li></ul>
+<p>Which draw do you go on? (Type the time, like 8:50.)</p>${lock("Time", 0)}`),
+    `<section class="box pz chap" data-pay hidden><p class="pt">End of floor one</p><h2>The back corridor</h2>
+<p class="coo">The fire exit opens onto the back corridor: the kitchen, the meeting rooms, and the stairs beyond. You can hear someone filling the kettle. You can hear someone practising a speech.</p>
+<div class="report" id="rep1"></div>
+<p>Four more floors and twenty more puzzles stand between you and the street: the kitchen, the meeting rooms, the stairwell and the lift, and reception.</p>
+<p class="note">Preview: floors two to five are being built.</p></section>`,
+  ];
+  const hug = `<div class="hug" id="hug" hidden role="dialog" aria-label="Cornered"><div class="in"><div class="hugpic snc"><img src="/s/sn-cornered.png?v=1" alt="Hoodini pressed against the wall while four grinning colleagues in paper crowns crowd round him with a cracker, mince pies and a question."></div><p class="ttl">Cornered.</p><p>“So! What are you up to for Christmas? Going anywhere nice? Seeing family? How many? What are you having? Turkey? We’re doing a goose this year...”</p><p>Five minutes later, someone’s crown catches fire on a candle and you slip away.</p><p class="note">+5 minutes on your time</p><p><button class="btn" type="button" id="hugok">Edge away</button></p></div></div><div class="hug kitd" id="kitd" hidden role="dialog" aria-label="Your kit"><div class="in"><h2>Your kit</h2><div id="kitl"></div><p style="text-align:center;margin:0"><button class="btn" type="button" id="kitok">Back to it</button></p></div></div>`;
+  return page("Silent Night, No Exit in Sight", `${PRESENTS_HTML()}<div class="dz sn">${steps.join("")}${hug}<p class="note"><a href="${HUB.path}">← Back to the room</a></p></div>`, { nav: "hub", font: "Creepster", noindex: true, desc: "Silent Night, No Exit in Sight: an escape room for introverts, set at the office Christmas party.", script: `
+(function(){var $=function(q,r){return (r||document).querySelector(q)},$$=function(q,r){return [].slice.call((r||document).querySelectorAll(q))};
+var S=$$('.pz'),cur=0,st={at:0,ms:0,hints:0,done:{},wrong:0,corn:0,hid:{}},t0=0,N=${SN_N};
+${SN_P_JS}
+// The horde: each wrong answer brings them a step closer; a wrong answer at the fifth step corners you. Hints are free.
+var DL=['Someone at the buffet has spotted you.','A few heads turn.','They’re shuffling over, plates out.','They’re closing in. Someone’s holding a cracker.','Surrounded. One more wrong move.'];
+function setLv(m,lv){m.dataset.lv=lv;$('img',m).src='/s/sn-'+(lv+1)+'.png?v=1';$('.dml',m).textContent=DL[lv]}
+[1,2,3,4,5,'cornered'].forEach(function(k){new Image().src='/s/sn-'+k+'.png?v=1'});
+function closer(s){st.wrong++;var m=$('.dm',s);if(!m)return;var lv=+m.dataset.lv+1;if(lv>=5){lv=0;tick();st.ms+=300000;st.corn++;save();$('#hug').hidden=false;$('#hugok').focus()}setLv(m,lv);save()}
+$('#hugok').addEventListener('click',function(){$('#hug').hidden=true});
+function kitOpen(){var ks=Object.keys(P).filter(function(k){return st.done[k]&&P[k].got}).sort(function(a,b){return S.indexOf($('.pz[data-n="'+a+'"]'))-S.indexOf($('.pz[data-n="'+b+'"]'))});
+ var l=$('#kitl');l.innerHTML='';if(!ks.length){l.innerHTML='<p class="none">Nothing yet. Your pockets are empty.</p>'}else{var ol=document.createElement('ol');ks.forEach(function(k){var li=document.createElement('li'),b=document.createElement('b');b.textContent=P[k].got[0];li.appendChild(b);li.appendChild(document.createElement('br'));li.appendChild(document.createTextNode(P[k].got[1]));ol.appendChild(li)});l.appendChild(ol)}
+ $('#kitd').hidden=false;$('#kitd .in').scrollTop=0;$('#kitok').focus({preventScroll:true})}
+$('#kitok').addEventListener('click',function(){$('#kitd').hidden=true});
+function save(){try{localStorage.setItem('ih_silent',JSON.stringify(st))}catch(_){}}
+function load(){try{return JSON.parse(localStorage.getItem('ih_silent')||'null')}catch(_){return null}}
+function fmt(ms){var m=Math.floor(ms/60000),s=Math.round(ms/1000)%60;return m+' min '+s+' sec'}
+function tick(){if(t0){st.ms+=Date.now()-t0;t0=Date.now()}}
+// the party report: so far, at the end of each floor
+function report(){var sides=Object.keys(P).filter(function(k){return P[k].side&&st.done[k]}).map(function(k){return P[k].side}),hid=Object.keys(st.hid).length;
+ var g=st.corn?'Seen, and spoken to':st.wrong>3?'Noticed, but not caught':'Ghosted the lot of them';
+ return '<h3>Party report so far</h3><p>Time: <b>'+fmt(st.ms)+'</b><br>Conversations endured: <b>'+st.corn+'</b><br>Near misses: <b>'+st.wrong+'</b><br>Hints used: <b>'+st.hints+'</b><br>Hoodini found: <b>'+hid+' of 5</b>'+(sides.length?'<br>Also: '+sides.join('. ')+'.':'')+'</p><p class="grade">'+g+'</p>'}
+function show(i){i=Math.max(0,Math.min(i,S.length-1));tick();cur=i;st.at=i;st.max=Math.max(st.max||0,i);save();S.forEach(function(s,k){s.hidden=k!==i});var s=S[i];var fw=$('.bnav .fw',s);if(fw)fw.hidden=i>=st.max;if(s.dataset.n&&st.done[s.dataset.n]&&!s.dataset.r)looksSolved(s);var bk=$('.bnav .bk',s);if(bk)bk.hidden=i<=1;if(i>0&&!t0)t0=Date.now();var dm=$('.dm',s);if(dm)setLv(dm,0);
+ if(s.hasAttribute('data-pay')){t0=0;$('#rep1').innerHTML=report()}
+ var hf=$('.hid',s);if(hf&&st.hid[hf.dataset.f])spotFound(hf,true);
+ window.scrollTo(0,Math.max(0,s.getBoundingClientRect().top+scrollY-90));var inp=$('input',s);if(inp)setTimeout(function(){inp.focus({preventScroll:true})},300)}
+function looksSolved(s){var n=s.dataset.n,p=P[n];s.dataset.r=1;$('.say',s).textContent='';var l=$('.lock',s);if(l)l.classList.add('open');$('.hintp',s).hidden=true;
+ var g=$('.got',s);if(p.got){g.innerHTML='<b>Added to your kit: '+p.got[0]+'</b><br>'+p.got[1];g.classList.add('on')}else if(p.side){g.innerHTML='<b>Done: '+p.side+'.</b><br>It’ll go on your party report.';g.classList.add('on')}
+ $('.next',s).classList.add('on')}
+function solved(s){st.done[s.dataset.n]=1;save();looksSolved(s)}
+// Hoodini hiding in each floor's picture
+function spotFound(h,quiet){var f=h.dataset.f,p=SPOTS[f];if(!p)return;st.hid[f]=1;save();var r=$('.ring',h)||document.createElement('i');r.className='ring';r.style.left=p[0]+'%';r.style.top=p[1]+'%';r.style.width=r.style.height=(p[2]*2)+'%';h.appendChild(r);var l=$('.hidl',h.parentNode);if(l)l.textContent=p[3]}
+$$('.hid').forEach(function(h){h.addEventListener('click',function(e){var f=h.dataset.f,p=SPOTS[f];if(!p||st.hid[f])return;var b=h.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*100,y=(e.clientY-b.top)/b.height*100,dx=x-p[0],dy=(y-p[1])*b.height/b.width;
+ if(Math.sqrt(dx*dx+dy*dy)<=p[2])spotFound(h);else{var l=$('.hidl',h.parentNode);l.textContent=['Not there. He’s better at this than that.','No. Keep looking. Or don’t.','Not there either. Carry on whenever you like.'][(h._n=(h._n||0)+1)%3]}})});
+S.forEach(function(s,k){if(!k)return;var nav=document.createElement('p');nav.className='bnav';nav.innerHTML='<button class="btn ghost bk" type="button">← Back</button><button class="btn ghost kb" type="button">Your kit</button><button class="btn ghost fw" type="button" hidden>Forward →</button>';$('.kb',nav).addEventListener('click',kitOpen);s.insertBefore(nav,s.firstChild);
+ $('.bk',nav).addEventListener('click',function(){show(Math.max(1,cur-1))});$('.fw',nav).addEventListener('click',function(){show(st.max)})});
+$$('.go').forEach(function(b){b.addEventListener('click',function(){if(b.id==='start')fresh();show(cur+1)})});
+$$('.skip').forEach(function(b){b.addEventListener('click',function(){show(cur+1)})});
+var prev=load();if(prev&&prev.at>0&&!prev.fin){$('#resume').hidden=false;$('#carry').addEventListener('click',function(){st=prev;st.hid=st.hid||{};show(prev.at)})}
+function fresh(){st={at:0,ms:0,hints:0,done:{},max:0,wrong:0,corn:0,hid:{}};t0=0;S.forEach(function(x){delete x.dataset.r;var l=$('.lock',x);if(l)l.classList.remove('open','no');var g=$('.got',x);if(g){g.classList.remove('on');g.innerHTML=''}var nx=$('.next',x);if(nx)nx.classList.remove('on');var hp=$('.hintp',x);if(hp)hp.hidden=false;var hs=$('.hints',x);if(hs)hs.innerHTML='';var hb=$('.hint',x);if(hb){hb.hidden=false;hb.textContent='Hint, please';hb.classList.remove('give')}var inp=$('input',x);if(inp)inp.value='';var sy=$('.say',x);if(sy)sy.textContent='';var r=$('.ring',x);if(r)r.remove();var hl=$('.hidl',x);if(hl)hl.textContent='Hoodini is hiding in this picture. Tap him, if you like.'});save()}
+S.forEach(function(s){var n=s.dataset.n;if(!n)return;var p=P[n],tries=0;
+ $('form',s).addEventListener('submit',function(e){e.preventDefault();if(st.done[n])return;var v=String($('input',s).value).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;
+  if(p.a.test(v))solved(s);else{var l=$('.lock',s);l.classList.remove('no');void l.offsetWidth;l.classList.add('no');$('.say',s).textContent=p.no[tries++%p.no.length];closer(s)}});
+ $('.hint',s).addEventListener('click',function(){var used=$('.hints',s).children.length;if(used<p.h.length){var q=document.createElement('p'),last=used===p.h.length-1;q.textContent=(last?'The answer: ':'')+p.h[used++];if(last)q.className='ans';$('.hints',s).appendChild(q);st.hints++;save()}if(used>=p.h.length)this.hidden=true;else{this.textContent='Just tell me the answer';this.classList.add('give')}})});
+addEventListener('pagehide',function(){tick();save()});setInterval(function(){tick();save()},5000);show(0);
+${PRESENTS_JS}
+ihPresents('silentgame',false)})();` });
 }
 
 // ---------------- Escape the Party (a sample paper escape room) ----------------
