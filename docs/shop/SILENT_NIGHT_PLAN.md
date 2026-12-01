@@ -1,6 +1,6 @@
 # Silent Night, No Exit in Sight (plan)
 
-Draft for Barry, updated 1 Dec 2026. Nothing is built. Change anything.
+Draft for Barry, updated 1 Dec 2026 (group play and prices added). Nothing is built. Change anything.
 
 ## The idea in one line
 
@@ -35,6 +35,21 @@ standing alone. Nobody is named; they're just people. Each wrong answer brings t
 
 When you're cornered, you lose time and the horde resets, as with the Doris hug.
 
+## Played alone, or as a family (the irony is the point)
+
+> *An escape room for introverts. Best played alone. Also works with up to six people you're related to.*
+
+- **The rule on the box: "1 to 6 players. Ideally 1."**
+- **Groups play the PDF.** Print it, spread the floors across the table, and split up: one person takes Secret Santa,
+  another the lift codes. Each floor's puzzles can be solved side by side, and then everyone comes together for that
+  floor's boss puzzle.
+- **The horde meter is shared.** Anyone's wrong answer brings the horde closer, so the group has to agree before
+  writing anything down.
+- **The party report gets a group line,** e.g. "Most talkative player: penalty applied."
+- **The online version stays solo,** one person on one phone, sold as the quiet way to play.
+- Printable escape rooms are one of the most popular family Christmas activities on Etsy, so the group version opens a
+  much bigger market than solo players alone.
+
 ## Bigger than Aunt Doris, so people get their money's worth
 
 | | Aunt Doris | Silent Night |
@@ -65,9 +80,9 @@ They're all real puzzles in the Doris style: logic, codes, observation and word 
 
 | Edition | Where | Price (suggested) |
 |---|---|---|
-| Online game: the fourth floor free, then unlock the rest | introverthere.com, Escape Room | **£5.99** (Doris is £4.99, but this is over twice the size) |
-| Screen-free PDF gamebook (print and play, no screen) | Etsy and the site (.xsu, ID-00003) | **£12.99** inc VAT (Doris £9.99) |
-| Bundle: Doris and Silent Night together | the site | **£15.99** (optional, your call) |
+| Online game, solo: the fourth floor free, then unlock the rest | introverthere.com, Escape Room | **£6.99** (Barry, 1 Dec) |
+| Screen-free PDF gamebook, 1 to 6 players (print and play, no screen) | Etsy and the site (.xsu, ID-00003) | **£16.99** inc VAT (Barry, 1 Dec) |
+| Bundle: Doris and Silent Night together | the site | **£19.99** (Barry, 1 Dec) |
 
 The PDF will be roughly 60 A4 pages, against Doris's 37. It's tested end to end with the same play-through checker
 that tested Doris.
@@ -90,7 +105,7 @@ could put the online version live first, floor by floor if you like, and the PDF
 
 1. The floors and the puzzle list: keep, swap or cut any.
 2. Size: 32 puzzles over five floors, or trim to fit an earlier launch.
-3. Prices: £5.99 online and £12.99 for the PDF, and whether to offer the bundle.
+3. Prices: decided (£6.99 online, £16.99 PDF, £19.99 bundle).
 4. Your art: the title card and two listing scenes (I'll write the prompts).
 
 ## Rules that still apply
