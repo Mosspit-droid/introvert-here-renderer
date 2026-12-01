@@ -1,6 +1,6 @@
 from PIL import Image, ImageFilter, ImageDraw
 import numpy as np, os, math
-B=Image.open('B-0.png').convert('RGBA'); D=Image.open('D2-1.png').convert('RGBA'); heap=Image.open('heap.png')
+B=Image.open('B-0.png').convert('RGBA'); D=Image.open('D4.png').convert('RGBA'); heap=Image.open('heap.png')
 W,H=B.size; hb=heap.getbbox(); hs=heap.crop(hb)          # heap sprite
 os.makedirs('av_f',exist_ok=True)
 FPS=30; N=int(3.2*FPS)
