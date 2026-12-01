@@ -9182,7 +9182,7 @@ async function siteViewsCheck(env, force) {
   const tok = env.SECRETS && (await env.SECRETS.get("cf_token")); if (!tok) return null;
   const prev = await env.PENDING.get("site-views", "json");
   if (!force && prev && prev.at && Date.now() - prev.at < 55 * 60000) return prev;
-  const real = "blob5 = '0' AND blob6 = '200'";
+  const real = "blob5 = '0' AND blob6 = '200' AND timestamp >= toDateTime('2026-12-01 00:00:00')";   // Barry, 1 Dec: leave out the 30 Nov crawler spike
   let out = null, lastErr = "";
   for (const ds of SV_SETS) {
     try {
@@ -9203,11 +9203,20 @@ async function siteViewsCheck(env, force) {
   await env.PENDING.put("site-views", JSON.stringify(out));
   return out;
 }
-const SV_COUNTRY = { GB: "UK", US: "USA", CA: "Canada", AU: "Australia", IE: "Ireland", DE: "Germany", FR: "France", NL: "Netherlands", NZ: "New Zealand", ES: "Spain", IT: "Italy", SE: "Sweden" };
+const SV_COUNTRY = { GB: "UK", US: "USA", CA: "Canada", AU: "Australia", IE: "Ireland", DE: "Germany", FR: "France", NL: "Netherlands", NZ: "New Zealand", ES: "Spain", IT: "Italy", SE: "Sweden", PL: "Poland", BE: "Belgium", CN: "China", IN: "India", JP: "Japan", BR: "Brazil", MX: "Mexico", NO: "Norway", DK: "Denmark", FI: "Finland", PT: "Portugal", AT: "Austria", CH: "Switzerland", SG: "Singapore", ZA: "South Africa", RU: "Russia", UA: "Ukraine", KR: "South Korea", HK: "Hong Kong", TW: "Taiwan", CZ: "Czechia", RO: "Romania", GR: "Greece", HU: "Hungary", IL: "Israel", TR: "Turkey", AE: "UAE", PH: "Philippines", VN: "Vietnam", ID: "Indonesia", MY: "Malaysia", TH: "Thailand", AR: "Argentina", CL: "Chile", CO: "Colombia", NG: "Nigeria", EG: "Egypt", PK: "Pakistan", BD: "Bangladesh", LT: "Lithuania", LV: "Latvia", EE: "Estonia", SK: "Slovakia", SI: "Slovenia", HR: "Croatia", BG: "Bulgaria", RS: "Serbia", IS: "Iceland", LU: "Luxembourg", MT: "Malta", CY: "Cyprus" };
+const SV_SHOP = { uk: "UK", us: "US", ca: "Canada", au: "Australia", nz: "New Zealand", eu: "EU" };
 function svPage(p) {
-  const s = String(p || "/");
-  if (s === "/" ) return "Home (country picker)";
-  return s.replace(/^\/(uk|us|ca|au|eu)(\/|$)/, (m, c) => c.toUpperCase() + " shop ").replace(/\/+$/, "").replace(/-/g, " ").trim() || s;
+  const s = String(p || "/").replace(/\/+$/, "") || "/";
+  if (s === "/") return "Home (country picker)";
+  const tidy = (t) => { t = String(t || "").replace(/[-_]+/g, " ").trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ""; };
+  const m = s.match(/^\/(uk|us|ca|au|nz|eu)(?:\/(.*))?$/);
+  if (!m) return tidy(s.replace(/^\//, "").split("/").join(" › ")) || s;
+  const shop = SV_SHOP[m[1]], rest = String(m[2] || "");
+  if (!rest) return shop + " home";
+  if (rest === "shop") return shop + " shop";
+  if (rest === "gifts") return shop + " gift guide";
+  if (/^(p|product)\//.test(rest)) return shop + ": " + tidy(rest.split("/").slice(1).join(" "));
+  return shop + ": " + tidy(rest.split("/").join(" › "));
 }
 async function siteViewsCard(env) {
   const v = await env.PENDING.get("site-views", "json");
@@ -9229,7 +9238,6 @@ ${v.daily.length > 1 ? `<div class="cbars">${bars}</div>` : ""}
 <div class="svc"><div><p class="small" style="margin:12px 0 4px"><b>Top pages</b> (7 days)</p>${list(v.pages, svPage)}</div>
 <div><p class="small" style="margin:12px 0 4px"><b>Countries</b> (7 days)</p>${list(v.countries, (c) => SV_COUNTRY[c] || c || "Unknown")}
 <p class="small" style="margin:12px 0 4px"><b>Came from</b> (7 days)</p>${list(v.refs, (h) => h)}</div></div>
-${v.daily.some((x) => x[0] === "2026-11-30") ? `<p class="small" style="margin-top:8px">30 Nov is inflated: Google's crawler visited every page after the sitemap went in. The bot filter was tightened that afternoon, so figures from 1 Dec are real visitors.</p>` : ""}
 <p class="small" style="margin-top:8px">${devT ? `Phones ${Math.round((mob / devT) * 100)}% · computers ${Math.round((desk / devT) * 100)}% · ` : ""}${v.error ? "Last check failed: " + esc(v.error) + " · " : ""}Checked ${esc(when(v.at))}</p></div>`;
 }
 
