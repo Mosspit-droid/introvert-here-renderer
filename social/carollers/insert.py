@@ -29,10 +29,22 @@ for v in range(12):
     t=str(v); w,h=d.textbbox((0,0),t,font=f)[2:]
     d.text((x-w/2,y-h/2-2),t,font=f,fill=(255,40,40) if v==11 else (25,25,25))
 base.save('ampplate11.png')
-def knob_frame(deg):
+FING=Image.open('finger.png'); FS=0.42
+FING=FING.resize((int(FING.width*FS),int(FING.height*FS)),Image.LANCZOS)
+from PIL import ImageOps
+FINGM=ImageOps.mirror(FING)
+def knob_frame(deg,hand=None):
     im=base.copy(); dr=ImageDraw.Draw(im); a=math.radians(deg)
     x1,y1=KC[0]+16*math.sin(a),KC[1]-16*math.cos(a); x2,y2=KC[0]+46*math.sin(a),KC[1]-46*math.cos(a)
-    dr.line([(x1,y1),(x2,y2)],fill=(245,245,245),width=7); return im
+    dr.line([(x1,y1),(x2,y2)],fill=(245,245,245),width=7)
+    if hand is not None:
+        hd,off=hand                       # hand angle (deg, clockwise from up) and how far out it has withdrawn (px)
+        b=math.radians(hd); R=58+off
+        px,py=KC[0]+R*math.sin(b),KC[1]-R*math.cos(b)
+        dx,dy=-math.sin(b),math.cos(b); phi=math.degrees(math.atan2(dy,dx))
+        f=FING.rotate(-phi,resample=Image.BICUBIC) if math.sin(b)<=0 else FINGM.rotate(-(phi-180),resample=Image.BICUBIC)
+        im=im.convert('RGBA'); im.alpha_composite(f,(int(px-f.width/2),int(py-f.height/2)))
+    return im
 def zoom(im,cx,cy,cw):
     ch=int(cw*16/9); box=(int(cx-cw/2),int(cy-ch/2),int(cx+cw/2),int(cy+ch/2))
     return im.crop(box).resize((1080,1920),Image.LANCZOS).filter(ImageFilter.UnsharpMask(2,80,2))
@@ -57,11 +69,13 @@ dr.line([(SOCK[0],SOCK[1]+20),(SOCK[0]+6,SOCK[1]+140),(SOCK[0]+30,H)],fill=(20,2
 for i in range(16):                      # click + small jolt, hold
     j=int(6*math.exp(-i/3)*math.sin(i*2.5))
     save(zoom(ins,230+j,690,420))
-# --- shot B: knob to 11 ---
-for i in range(10): save(zoom(knob_frame(ANG(0)),KC[0],KC[1]+20,360))
-for i in range(30):
-    t=e(i/29); save(zoom(knob_frame(ANG(0)+(ANG(10)-ANG(0))*t),KC[0],KC[1]+20,360))
-for i in range(8): save(zoom(knob_frame(ANG(10)),KC[0],KC[1]+20,360))
-for i in range(4): save(zoom(knob_frame(ANG(10)+(ANG(11)-ANG(10))*(i+1)/4),KC[0],KC[1]+20,360))
-for i in range(18): save(zoom(knob_frame(ANG(11)),KC[0],KC[1]+20,360))
+# --- shot B: knob to 11, turned by a finger on the knob's rim ---
+Z=lambda im: save(zoom(im,KC[0],KC[1]+20,360))
+A0,A10,A11=ANG(0),ANG(10),ANG(11)
+for i in range(10): Z(knob_frame(A0,(A0,90*(1-e((i+1)/10)))))
+for i in range(30): t=e(i/29); a=A0+(A10-A0)*t; Z(knob_frame(a,(a,0)))
+for i in range(8): Z(knob_frame(A10,(A10,0)))
+for i in range(4): a=A10+(A11-A10)*(i+1)/4; Z(knob_frame(a,(a,0)))
+for i in range(8): Z(knob_frame(A11,(A11,0)))
+for i in range(10): Z(knob_frame(A11,(A11,120*e((i+1)/10))))
 print(n)
