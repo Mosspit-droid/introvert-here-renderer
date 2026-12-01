@@ -797,6 +797,7 @@ body.gate main{flex:1;min-height:0;width:100%;max-width:1560px;box-sizing:border
 .hid{position:relative;cursor:pointer;margin:6px 0 4px}.hid .dzpic{margin:0}.hid .ring{position:absolute;border:4px solid #fad00c;border-radius:50%;transform:translate(-50%,-50%);aspect-ratio:1;height:auto!important;pointer-events:none;box-shadow:0 0 0 3px rgba(0,0,0,.45)}.hidl{margin:6px 0 14px}
 .report{background:#24231f;border-left:4px solid #fad00c;border-radius:10px;padding:12px 16px;margin:14px auto;max-width:420px;text-align:left}.report h3{margin:0 0 6px;font-size:16px}.report p{margin:0}.report .grade{margin-top:10px;font-family:Creepster,Montserrat,sans-serif;color:#c3161c;font-size:26px}
 .snc img{animation:none}
+.sn .bnav{align-items:center}.sn .clk{font:800 17px/1 Montserrat,sans-serif;font-variant-numeric:tabular-nums;color:#fad00c;letter-spacing:.04em}
 /* Escape the Party: a sample paper escape room. One puzzle at a time; each answer opens a padlock. */
 .ep{max-width:640px;margin:0 auto}.ep .box{--fc:#fad00c;--pad:clamp(14px,3vw,22px);margin:16px 0 18px}
 .ep h2{margin:2px 0 8px;font-size:clamp(20px,4.6vw,26px)}.ep p{line-height:1.5}
@@ -2432,7 +2433,7 @@ var DL=['Someone at the buffet has spotted you.','A few heads turn.','They’re 
 function setLv(m,lv){m.dataset.lv=lv;$('img',m).src='/s/sn-'+(lv+1)+'.png?v=1';$('.dml',m).textContent=DL[lv]}
 [1,2,3,4,5,'cornered'].forEach(function(k){new Image().src='/s/sn-'+k+'.png?v=1'});
 function closer(s){st.wrong++;var m=$('.dm',s);if(!m)return;var lv=+m.dataset.lv+1;if(lv>=5){lv=0;tick();st.ms+=300000;st.corn++;save();$('#hug').hidden=false;$('#hugok').focus()}setLv(m,lv);save()}
-$('#hugok').addEventListener('click',function(){$('#hug').hidden=true});
+$('#hugok').addEventListener('click',function(){$('#hug').hidden=true;clock()});
 function kitOpen(){var ks=Object.keys(P).filter(function(k){return st.done[k]&&P[k].got}).sort(function(a,b){return S.indexOf($('.pz[data-n="'+a+'"]'))-S.indexOf($('.pz[data-n="'+b+'"]'))});
  var l=$('#kitl');l.innerHTML='';if(!ks.length){l.innerHTML='<p class="none">Nothing yet. Your pockets are empty.</p>'}else{var ol=document.createElement('ol');ks.forEach(function(k){var li=document.createElement('li'),b=document.createElement('b');b.textContent=P[k].got[0];li.appendChild(b);li.appendChild(document.createElement('br'));li.appendChild(document.createTextNode(P[k].got[1]));ol.appendChild(li)});l.appendChild(ol)}
  $('#kitd').hidden=false;$('#kitd .in').scrollTop=0;$('#kitok').focus({preventScroll:true})}
@@ -2457,9 +2458,11 @@ function solved(s){st.done[s.dataset.n]=1;save();looksSolved(s)}
 function spotFound(h,quiet){var f=h.dataset.f,p=SPOTS[f];if(!p)return;st.hid[f]=1;save();var r=$('.ring',h)||document.createElement('i');r.className='ring';r.style.left=p[0]+'%';r.style.top=p[1]+'%';r.style.width=r.style.height=(p[2]*2)+'%';h.appendChild(r);var l=$('.hidl',h.parentNode);if(l)l.textContent=p[3]}
 $$('.hid').forEach(function(h){h.addEventListener('click',function(e){var f=h.dataset.f,p=SPOTS[f];if(!p||st.hid[f])return;var b=h.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*100,y=(e.clientY-b.top)/b.height*100,dx=x-p[0],dy=(y-p[1])*b.height/b.width;
  if(Math.sqrt(dx*dx+dy*dy)<=p[2])spotFound(h);else{var l=$('.hidl',h.parentNode);l.textContent=['Not there. He’s better at this than that.','No. Keep looking. Or don’t.','Not there either. Carry on whenever you like.'][(h._n=(h._n||0)+1)%3]}})});
-S.forEach(function(s,k){if(!k)return;var nav=document.createElement('p');nav.className='bnav';nav.innerHTML='<button class="btn ghost bk" type="button">← Back</button><button class="btn ghost kb" type="button">Your kit</button><button class="btn ghost fw" type="button" hidden>Forward →</button>';$('.kb',nav).addEventListener('click',kitOpen);s.insertBefore(nav,s.firstChild);
+S.forEach(function(s,k){if(!k)return;var nav=document.createElement('p');nav.className='bnav';nav.innerHTML='<button class="btn ghost bk" type="button">← Back</button><span class="clk" title="Your time, including any minutes for being cornered">0:00</span><button class="btn ghost kb" type="button">Your kit</button><button class="btn ghost fw" type="button" hidden>Forward →</button>';$('.kb',nav).addEventListener('click',kitOpen);s.insertBefore(nav,s.firstChild);
  $('.bk',nav).addEventListener('click',function(){show(Math.max(1,cur-1))});$('.fw',nav).addEventListener('click',function(){show(st.max)})});
 $$('.go').forEach(function(b){b.addEventListener('click',function(){if(b.id==='start')fresh();show(cur+1)})});
+// the running clock (Barry, 1 Dec): your time so far, cornered minutes included; it stops on the end-of-floor screen
+function clock(){var ms=st.ms+(t0?Date.now()-t0:0),m=Math.floor(ms/60000),sc=Math.floor(ms/1000)%60,c=$('.clk',S[cur]);if(c)c.textContent=m+':'+(sc<10?'0':'')+sc}setInterval(clock,1000);
 $$('.skip').forEach(function(b){b.addEventListener('click',function(){show(cur+1)})});
 var prev=load();if(prev&&prev.at>0&&!prev.fin){$('#resume').hidden=false;$('#carry').addEventListener('click',function(){st=prev;st.hid=st.hid||{};show(prev.at)})}
 function fresh(){st={at:0,ms:0,hints:0,done:{},max:0,wrong:0,corn:0,hid:{}};t0=0;S.forEach(function(x){delete x.dataset.r;var l=$('.lock',x);if(l)l.classList.remove('open','no');var g=$('.got',x);if(g){g.classList.remove('on');g.innerHTML=''}var nx=$('.next',x);if(nx)nx.classList.remove('on');var hp=$('.hintp',x);if(hp)hp.hidden=false;var hs=$('.hints',x);if(hs)hs.innerHTML='';var hb=$('.hint',x);if(hb){hb.hidden=false;hb.textContent='Hint, please';hb.classList.remove('give')}var inp=$('input',x);if(inp)inp.value='';var sy=$('.say',x);if(sy)sy.textContent='';var r=$('.ring',x);if(r)r.remove();var hl=$('.hidl',x);if(hl)hl.textContent='Hoodini is hiding in this picture. Tap him, if you like.'});save()}
