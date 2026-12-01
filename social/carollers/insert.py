@@ -69,13 +69,26 @@ dr.line([(SOCK[0],SOCK[1]+20),(SOCK[0]+6,SOCK[1]+140),(SOCK[0]+30,H)],fill=(20,2
 for i in range(16):                      # click + small jolt, hold
     j=int(6*math.exp(-i/3)*math.sin(i*2.5))
     save(zoom(ins,230+j,690,420))
-# --- shot B: knob to 11, turned by a finger on the knob's rim ---
+# --- shot B: knob to 11, turned by his hand in three twists ---
+GH=Image.open('griphand.png')
+def kf(knob,twist,off=0,lift=0):
+    im=knob_frame(knob).convert('RGBA')
+    h=GH.rotate(-twist,center=KC,resample=Image.BICUBIC)
+    if off or lift: t=Image.new('RGBA',h.size,(0,0,0,0)); t.paste(h,(int(off*0.6),int(-off-lift)),h); h=t
+    im.alpha_composite(h); return im
 Z=lambda im: save(zoom(im,KC[0],KC[1]+20,360))
 A0,A10,A11=ANG(0),ANG(10),ANG(11)
-for i in range(10): Z(knob_frame(A0,(A0,90*(1-e((i+1)/10)))))
-for i in range(30): t=e(i/29); a=A0+(A10-A0)*t; Z(knob_frame(a,(a,0)))
-for i in range(8): Z(knob_frame(A10,(A10,0)))
-for i in range(4): a=A10+(A11-A10)*(i+1)/4; Z(knob_frame(a,(a,0)))
-for i in range(8): Z(knob_frame(A11,(A11,0)))
-for i in range(10): Z(knob_frame(A11,(A11,120*e((i+1)/10))))
+for i in range(8): Z(kf(A0,-50,220*(1-e((i+1)/8))))
+k=A0
+for seg in range(2):
+    for i in range(12): t=e((i+1)/12); Z(kf(k+100*t,-50+100*t))
+    k+=100
+    for i in range(6): t=e((i+1)/6); Z(kf(k,50-100*t,0,10*math.sin(math.pi*t)))
+for i in range(9): t=e((i+1)/9); Z(kf(k+(A10-k)*t,-50+(A10-k)*t))
+tw=-50+(A10-k)
+for i in range(6): Z(kf(A10,tw))
+for i in range(3): t=(i+1)/3; Z(kf(A10+(A11-A10)*t,tw+(A11-A10)*t))
+tw+=A11-A10
+for i in range(8): Z(kf(A11,tw))
+for i in range(8): Z(kf(A11,tw,240*e((i+1)/8)))
 print(n)
