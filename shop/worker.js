@@ -584,7 +584,7 @@ nav.top .basket-link{opacity:1;letter-spacing:.02em;text-transform:none}
 .door .say{font-size:clamp(15px,1.5vw,19px);line-height:1.45;max-width:30ch;opacity:.94}
 .door .go{align-self:flex-start;margin-top:10px;display:inline-flex;align-items:center;gap:10px;background:#f2f0ea;color:#141412;font-weight:700;font-size:15px;padding:12px 20px;border-radius:999px;transition:gap .3s,background .3s}
 .door .go i,.sh a i{font-style:normal;transition:transform .3s}
-.door:hover .fi>img.pic{transform:scale(1.045)}.door:hover .go{gap:16px;background:#fff}
+@media (hover:hover){.door:hover .go{gap:16px;background:#fff}}   /* no picture zoom: on a tablet it stuck after a tap and looked like the door shrinking (Barry, 2 Dec) */
 .door.wide{aspect-ratio:21/9;max-height:46vh;margin-top:clamp(14px,2.4vw,26px)}.door.wide .fi>img.pic{object-position:50% var(--fy,30%)}
 .strip{margin:clamp(40px,6vw,80px) 0 0}
 .pret{border-left:3px solid #4a8fe7;padding-left:10px}.nbadge{position:absolute;z-index:2;top:calc(var(--ft) + 8px);left:calc(var(--ft) + 8px);display:flex;flex-direction:column;align-items:center;width:clamp(58px,34%,84px);overflow:hidden;border-radius:7px;background:#4a8fe7;box-shadow:0 3px 10px rgba(0,0,0,.45);transform:rotate(-6deg);font-family:Montserrat,sans-serif;line-height:1;text-align:center;pointer-events:none}
@@ -711,7 +711,7 @@ body.r-SH .muted,body.r-SH .tabs a:not(.on){color:#f1efe2}body.r-SH{--line:#a9aa
 /* pictures: the frame goes round a clipped inner */
 .door{--ft:clamp(5px,.62vw,8px);--fb:clamp(20px,2.7vw,34px);--fR:clamp(14px,1.8vw,22px);--fr:clamp(8px,1vw,13px);background:var(--fc)}
 .door .fi{position:relative;display:block;height:100%;border-radius:var(--fr);overflow:hidden;background:#000;isolation:isolate}
-.door{color:#fff;cursor:pointer}.door .hit{position:absolute;inset:0;z-index:3}
+.door{color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent}.door .hit{position:absolute;inset:0;z-index:3;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 .door .drow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin-top:10px}.door .drow .go{margin-top:0}
 .doors .door{contain:size}   /* both doors exactly the same size, whatever their text (Barry, 2 Dec) */
 .door .xp{position:relative;z-index:4;color:#e8e4da;font-size:13px;text-decoration:underline;text-underline-offset:4px;opacity:.9}.door .xp:hover{color:#fff;opacity:1}.door .xp i{font-style:normal}
@@ -1188,7 +1188,7 @@ ${fors}
 // queue, paper escape rooms, a vote on the next gag...). The hub's name and wording are placeholders for Barry.
 const HUB = { path: "/uk/escape-room", name: "The Escape Room", short: "Escape Room",   // Barry's name for it (21 Nov)
   logo: "/logo-ER.png?v=6",   // the stacked logo with its DO NOT ENTER door hanger (brand-logos/escape-room/)
-  line: "Salvation lies within.", cta: "Enter",   // Barry's wording (21 Nov); "interaction distractions" is his phrase for what's inside
+  line: "Salvation lies within.", cta: "Go undercover",   // was "Enter" (Barry, 2 Dec: pairs with "Go shopping")   // Barry's wording (21 Nov); "interaction distractions" is his phrase for what's inside
   things: [
     { name: "Look Busy", line: "A very important screen for your phone. Nobody interrupts a person with 3 unread messages from Work.", href: "/uk/escape-room/look-busy" },
     { name: "The Excuse Generator", line: "One tap. One watertight reason you can't make it.", href: "/uk/escape-room/excuses" },
