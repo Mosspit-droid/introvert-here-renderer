@@ -16,7 +16,7 @@ img{position:absolute}
 <div class="s" id="sC3"><div class="bg"></div><img id="c3" src="art/c3.png"></div>
 <div class="s" id="sC4"><div class="bg"></div><img id="c4" src="art/c4.png"></div>
 <div class="s" id="sC5"><div class="bg"></div><img id="c5" src="art/c5.png"></div>
-<div class="s" id="sT"><img id="tt" src="art/title.png" style="left:80px;width:920px"><div class="cap" id="tc" style="bottom:200px;letter-spacing:.12em;font-size:38px">Printable · Instant download</div></div>
+<div class="s" id="sT"><img id="tt" src="art/title.png" style="left:80px;width:920px"><svg id="tw" width="1080" height="1080" style="position:absolute;left:0;top:0"></svg><div class="cap" id="tc" style="bottom:200px;letter-spacing:.12em;font-size:38px">Printable · Instant download</div></div>
 <div class="s" id="sL"><img src="art/logo-wide-trim.png" style="left:150px;top:470px;width:780px"></div>
 <script>
 const $=id=>document.getElementById(id), c=x=>Math.max(0,Math.min(1,x)), e=x=>{x=c(x);return x*x*(3-2*x)};
@@ -29,10 +29,13 @@ window.frame=t=>{ if(t<0)t=13.4;
   for(const k in CS){const [w,h,H,bot]=CS[k]; const z=1+0.06*c((t-2)/10); const HH=H*z, W=w*HH/h;
     const el=$(k); el.style.width=W+'px'; el.style.left=(540-W/2)+'px'; el.style.top=(bot-HH)+'px';}
   $('m1').style.transform=`scale(${1.02+0.05*c((t-3.9)/1.4)})`; $('m2').style.transform=`scale(${1.02+0.05*c((t-7.3)/1.4)})`;
-  // title drops in like falling snow, then settles
-  $('sT').style.opacity=Math.min(e((t-11.4)/0.15), e((14.0-t)/0.35));
-  const d=c((t-11.4)/0.55); const bounce=d<1? (1-Math.pow(1-d,3)) : 1; const wob=Math.exp(-(t-11.95)*8)*Math.sin((t-11.95)*30)*8*(t>11.95);
-  $('tt').style.top=(-500+(770)*bounce+wob)+'px';
+  // title fades up, then a few twinkles glint on the snow and ice
+  $('sT').style.opacity=Math.min(e((t-11.4)/0.5), e((14.0-t)/0.35));
+  $('tt').style.top='270px'; $('tt').style.transform=`scale(${0.97+0.03*e((t-11.4)/1.2)})`;
+  const TW=[[205,300,12.0,46],[560,292,12.35,38],[878,318,12.7,44],[350,560,13.0,34],[740,585,13.3,40]];
+  let g=''; TW.forEach(([x,y,t0,r])=>{const u=c((t-t0)/0.55); if(u<=0||u>=1)return; const k=Math.sin(Math.PI*u); const R=r*k, w=R*0.16, rot=u*40;
+    g+=`<g transform="translate(${x},${y}) rotate(${rot})" opacity="${k}"><path d="M0,-${R} L${w},-${w} L${R},0 L${w},${w} L0,${R} L-${w},${w} L-${R},0 L-${w},-${w} Z" fill="#fff"/><circle r="${R*0.22}" fill="#fff" opacity=".9"/><circle r="${R*0.6}" fill="#bfe8ff" opacity=".25"/></g>`;});
+  $('tw').innerHTML=g;
   $('tc').style.opacity=e((t-12.6)/0.4);
   $('sL').style.opacity=e((t-14.1)/0.35);
 };
