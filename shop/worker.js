@@ -2182,7 +2182,7 @@ const DIGITAL = {
     online: { gbp: 499, usd: 599, cad: 799, aud: 899, nzd: 999 }, game: { path: "/aunt-doris", api: "/api/doris-checkout", free: "play Part One free" } },
   // Silent Night (Barry, 2 Dec): preview only until he puts it live. Prices agreed 2 Dec. The PDF goes into R2 under
   // digital/silent-night/ once Barry approves the final gamebook.
-  "silent-night": { code: "ID-00003", slug: "silent-night-no-exit-in-sight-id-00003", name: "Silent Night, No Exit in Sight", sub: "Printable escape room · screen-free", etsy: ETSY_SHOP,
+  "silent-night": { code: "ID-00003", slug: "silent-night-no-exit-in-sight-id-00003", name: "Silent Night, No Exit in Sight", sub: "Printable escape room · screen-free", etsy: "https://www.etsy.com/listing/4630974438",   // live on Etsy 2 Dec
     price: { gbp: 1699, usd: 2199, cad: 2999, aud: 3299, nzd: 3699 },
     pics: ["sn-l1", "sn-l2", "sn-l3", "sn-l4", "doris-l5", "doris-l6"],
     lede: "The office Christmas party. Five floors. One fire exit. Everyone wants a word.",
