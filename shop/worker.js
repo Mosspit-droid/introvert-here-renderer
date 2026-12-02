@@ -63,6 +63,7 @@ const cookie = (req, name) => ((req.headers.get("Cookie") || "").match(new RegEx
 // changes before they reach the real shop: it reads its own catalogue (KV shop:catalog-preview), tries shop:preview:<file>
 // before the real picture files, is hidden from search engines and can't take orders.
 const isPreview = (env) => env.PREVIEW === "yes";
+let PV = false;   // set per request: true on the preview copy
 let STAMP = "";   // set per request on the preview copy (wrangler --var BUILD:"...")
 let CUR = { path: "/", search: "" };   // the page being served, for canonical links and structured data (set per request)
 const SITE = "https://introverthere.com";
@@ -83,7 +84,7 @@ function countView(request, env, res, path) {
 }
 export default {
   async fetch(request, env, ctx) {
-    STAMP = isPreview(env) ? env.BUILD || "" : ""; GSC_TOKEN = env.GSC_TOKEN || "";
+    PV = isPreview(env); STAMP = isPreview(env) ? env.BUILD || "" : ""; GSC_TOKEN = env.GSC_TOKEN || "";
     { const u = new URL(request.url); CUR = { path: u.pathname.replace(/\/+$/, "") || "/", search: u.search }; }
     const res = await route(request, env, ctx);
     countView(request, env, res, CUR.path);
@@ -987,7 +988,7 @@ function sitemap(cat) {
     for (const k of [...new Set(c.designs.map((d) => d.coll))]) add(pre + "/shop?c=" + k);
     add(pre + "/shop?c=ID");
     for (const d of c.designs) for (const t of Object.keys(d.garments)) add(pre + "/p/" + productSlug(d, t));
-    for (const id of Object.keys(DIGITAL)) add(pre + "/d/" + DIGITAL[id].slug);
+    for (const id of Object.keys(DIGITAL)) if (dShown(id)) add(pre + "/d/" + DIGITAL[id].slug);
   }
   for (const p of ["", "/look-busy", "/excuses", "/newsletter", "/spot", "/paper", "/aunt-doris", "/vote"]) add(HUB.path + p);
   for (const p of ["/terms", "/returns", "/privacy", "/contact"]) add(p);
@@ -2128,9 +2129,10 @@ async function snCodeApi(request, env) {
 async function snCheckout(env, url) {
   if (isPreview(env)) return json({ error: "This is the preview copy, so payments are switched off. Use the code PREVIEW-SILENT to test." }, 403);
   if (!(await getSecret(env, "stripe_secret_key"))) return json({ error: "Payments aren’t switched on yet. Please try again soon." }, 503);
+  const sR = REGIONS[url.searchParams.get("r")] || null, scur = sR ? sR.cur : "gbp";   // sold in local money from the .xsu page
   const form = {
-    mode: "payment", locale: "en-GB", allow_promotion_codes: "true",
-    "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "gbp", "line_items[0][price_data][unit_amount]": String(SN_PRICE),
+    mode: "payment", locale: sR ? sR.locale : "en-GB", allow_promotion_codes: "true",
+    "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": scur, "line_items[0][price_data][unit_amount]": String(DIGITAL["silent-night"].online[scur] || SN_PRICE),
     "line_items[0][price_data][product_data][name]": "Silent Night, No Exit in Sight: the full game",
     "line_items[0][price_data][product_data][description]": "Floors two to five, on this device and any other with your unlock code.",
     "metadata[product]": "silent", "payment_intent_data[metadata][product]": "silent",
@@ -2177,14 +2179,27 @@ const DIGITAL = {
 <h3>Two ways to play</h3><ul><li><b>The screen-free booklet:</b> a 37-page A4 PDF that works like a gamebook. Print it, grab a pen, and look your answers up in the index at the back. No website, no app, no phone.</li><li><b>Online:</b> play in your browser. Part One is free; unlock the rest for one payment, on any device.</li></ul>
 <p class="note">One player. About an hour. No gore: the stakes are a hug.</p>`,
     files: [["Escape From Aunt Doris.pdf", "The screen-free booklet (37 A4 pages)"]],
-    online: { gbp: 499, usd: 599, cad: 799, aud: 899, nzd: 999 } },
+    online: { gbp: 499, usd: 599, cad: 799, aud: 899, nzd: 999 }, game: { path: "/aunt-doris", api: "/api/doris-checkout", free: "play Part One free" } },
+  // Silent Night (Barry, 2 Dec): preview only until he puts it live. Prices agreed 2 Dec. The PDF goes into R2 under
+  // digital/silent-night/ once Barry approves the final gamebook.
+  "silent-night": { code: "ID-00003", slug: "silent-night-no-exit-in-sight-id-00003", name: "Silent Night, No Exit in Sight", sub: "Printable escape room · screen-free", etsy: ETSY_SHOP, previewOnly: true,
+    price: { gbp: 1699, usd: 2199, cad: 2999, aud: 3299, nzd: 3699 },
+    pics: ["sn-l1", "sn-l2", "sn-l3", "sn-l4", "doris-l5", "doris-l6"],
+    lede: "The office Christmas party. Five floors. One fire exit. Everyone wants a word.",
+    body: `<p>You said you’d “pop in” to the office Christmas party. You’ve popped. Now you need to get from the fourth floor to the street without a single conversation. Because your colleagues are everywhere: paper crowns, plastic cups, and every one of them wants to know what you’re doing for Christmas.</p>
+<h3>Two ways to play</h3><ul><li><b>The screen-free gamebook:</b> a 60-page A4 PDF. Print it, grab a pen, and look your answers up in the index at the back. No website, no app, no phone.</li><li><b>Online:</b> play in your browser. Floor one is free; unlock the other four for one payment, on any device.</li></ul>
+<h3>Inside</h3><ul><li>25 puzzles over five floors, plus 5 optional side puzzles: name badges, a cracker joke, Secret Santa, the fridge thief, buzzword bingo, a riddle from security and a very chatty taxi driver</li><li>The horde meter: every wrong answer brings your colleagues a step closer. Five, and you’re Cornered</li><li>A party report and a grade at the end</li></ul>
+<p class="note">1 to 6 players. Ideally 1. About 75 minutes. No gore: the stakes are small talk.</p>`,
+    files: [["Silent Night, No Exit in Sight.pdf", "The screen-free gamebook (60 A4 pages)"]],
+    online: { gbp: 699, usd: 899, cad: 1199, aud: 1299, nzd: 1499 }, game: { path: "/silent-night", api: "/api/silent-checkout", free: "play floor one free" } },
 };
 const DL_DAYS = 7, DL_MAX = 60;
 // The .xsu range (code ID, as in Core's DIGITAL_PRODUCTS; Barry, 29 Nov): its own tab in the shop's row of ranges.
 const XSU = { name: ".XSU", line: "Interaction distractions: things to do instead of talking to people. Instant downloads; nothing is posted." };
 const XSU_HREF = "/uk/shop?c=ID";
 const dSlug = (id) => DIGITAL[id].slug;
-const dById = (slug) => Object.keys(DIGITAL).find((k) => DIGITAL[k].slug === slug);
+const dShown = (id) => !!DIGITAL[id] && (!DIGITAL[id].previewOnly || PV);   // previewOnly: not on the live site until Barry says
+const dById = (slug) => Object.keys(DIGITAL).find((k) => DIGITAL[k].slug === slug && dShown(k));
 const dlMoney = (p, cur) => (cur === "gbp" ? "£" : "$") + (p / 100).toFixed(2);
 function distractionsPage(R, cat) {
   const cur = R ? R.cur : "gbp";
@@ -2195,7 +2210,7 @@ function distractionsPage(R, cat) {
 }
 function digitalTiles(R) {
   const cur = R ? R.cur : "gbp";
-  return Object.entries(DIGITAL).map(([id, d]) => `<a class="tile" style="--fc:${FRAME.ID}" href="/uk/d/${d.slug}"><img loading="lazy" src="/s/${d.pics[0]}.jpg" alt="${esc(d.name)}"><div class="cap"><div><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><span>${dlMoney(d.price[cur], cur)}</span></div><img class="rl" loading="lazy" src="/logo-ID.png?v=1" alt=".xsu"></div></a>`).join("");
+  return Object.entries(DIGITAL).filter(([id]) => dShown(id)).map(([id, d]) => `<a class="tile" style="--fc:${FRAME.ID}" href="/uk/d/${d.slug}"><img loading="lazy" src="/s/${d.pics[0]}.jpg" alt="${esc(d.name)}"><div class="cap"><div><b>${esc(d.name)}</b><span>${esc(d.sub)}</span><span>${dlMoney(d.price[cur], cur)}</span></div><img class="rl" loading="lazy" src="/logo-ID.png?v=1" alt=".xsu"></div></a>`).join("");
 }
 function digitalPage(id, R) {
   const d = DIGITAL[id], cur = R ? R.cur : "gbp", rk = R ? R.key : "";
@@ -2207,15 +2222,15 @@ document.addEventListener('click',function(e){if(e.target.dataset.i)show(+e.targ
 (function(){var el=document.querySelector('.stage'),x0=null;el.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});el.addEventListener('touchend',function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40)show(i+(dx<0?1:-1))},{passive:true})})();
 show(0);
 function buy(btn,url){btn.disabled=true;var t=btn.textContent;btn.textContent='Opening secure checkout…';fetch(url,{method:'POST'}).then(function(r){return r.json()}).then(function(o){if(o.url){location.href=o.url;return}$('bm').textContent=o.error||'Sorry, payment is unavailable right now.';btn.disabled=false;btn.textContent=t}).catch(function(){$('bm').textContent='Sorry, payment is unavailable right now.';btn.disabled=false;btn.textContent=t})}
-$('buy').onclick=function(){buy(this,'/api/digital-checkout?p=${id}&r=${rk}')};if($('buyon'))$('buyon').onclick=function(){buy(this,'/api/doris-checkout?r=${rk}')};`;
-  const online = d.online ? `<div class="dbuy"><div><b>Play online</b><span>The rest of the game in your browser</span></div><b class="pr">${dlMoney(d.online[cur], cur)}</b><button class="btn ghost" id="buyon" type="button">Unlock online</button></div><p class="note" style="margin-top:4px">Or <a href="${HUB.path}/aunt-doris" data-gate>play Part One free</a> first.</p>` : "";
+$('buy').onclick=function(){buy(this,'/api/digital-checkout?p=${id}&r=${rk}')};if($('buyon'))$('buyon').onclick=function(){buy(this,'${d.game ? d.game.api : ""}?r=${rk}')};`;
+  const online = d.online ? `<div class="dbuy"><div><b>Play online</b><span>The rest of the game in your browser</span></div><b class="pr">${dlMoney(d.online[cur], cur)}</b><button class="btn ghost" id="buyon" type="button">Unlock online</button></div><p class="note" style="margin-top:4px">Or <a href="${HUB.path}${d.game.path}" data-gate>${d.game.free}</a> first.</p>` : "";
   return page(d.name, `<div class="design"><div><div class="stagefr"><div class="stage"><img id="main" class="main-img" alt="${esc(d.name)}"><button id="prev" class="nav prev" type="button" aria-label="Previous picture">‹</button><button id="next" class="nav next" type="button" aria-label="Next picture">›</button><div id="count" class="count"></div></div></div><div id="thumbs" class="thumbs"></div></div>
 <div><p class="label crumbs"><a href="${XSU_HREF}">← .xsu</a></p><h1 style="margin-top:4px">${esc(d.name)}</h1><p class="gag">${esc(d.lede)}</p>
 <div class="dbuy"><div><b>${d.online ? "The booklet (PDF)" : "Instant download"}</b><span>${d.online ? "Print it, play it, no screen" : "All seven files, links for 7 days"}</span></div><b class="pr">${dlMoney(d.price[cur], cur)}</b><button class="btn" id="buy" type="button">Buy now</button></div>${online}<p class="say" id="bm"></p>
 <div class="dtext">${d.body}</div></div></div>`, { nav: "shop", desc: d.lede, script, image: `/s/${d.pics[0]}.jpg`, product: { name: d.name, sku: d.code, price: d.price[R ? R.cur : "gbp"] } });
 }
 async function digitalCheckout(env, url) {
-  const id = url.searchParams.get("p"), d = DIGITAL[id], R = REGIONS[url.searchParams.get("r")] || null, cur = R ? R.cur : "gbp", pre = R ? R.pre : "/uk";
+  const id = url.searchParams.get("p"), d = dShown(id) ? DIGITAL[id] : null, R = REGIONS[url.searchParams.get("r")] || null, cur = R ? R.cur : "gbp", pre = R ? R.pre : "/uk";
   if (!d) return json({ error: "That isn’t for sale here." }, 404);
   if (!(await getSecret(env, "stripe_secret_key"))) return json({ error: "Payments aren’t switched on yet. Please try again soon." }, 503);
   const token = [...crypto.getRandomValues(new Uint8Array(18))].map((b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
@@ -2255,7 +2270,7 @@ async function dlOrder(env, s) {   // the order list in the approvals app: a dow
 }
 async function dlPage(env, url, token) {
   let rec = null;
-  if (isPreview(env) && token === "preview-test") rec = { p: url.searchParams.get("p") === "aunt-doris" ? "aunt-doris" : "escape-plan", exp: Date.now() + DL_DAYS * 864e5, n: 0, test: true };
+  if (isPreview(env) && token === "preview-test") rec = { p: DIGITAL[url.searchParams.get("p")] ? url.searchParams.get("p") : "escape-plan", exp: Date.now() + DL_DAYS * 864e5, n: 0, test: true };
   else if (/^[a-z2-9]{18}$/.test(token)) {
     rec = await env.PENDING.get("dl:" + token, "json");
     const sid = url.searchParams.get("s") || "";
@@ -2648,8 +2663,8 @@ ${gameTee(cat || { designs: [], garmentOrder: [] }, ["IH-00012", "IH-00010", "IH
 <p class="coo">You’re through the fire exit. Behind you, the conga. Ahead of you: the kitchen, the meeting rooms, the stairs and reception. Every one of them full of people who want “a quick word”.</p>
 <div class="report"></div>
 <p>Twenty more puzzles stand between you and your sofa: the biscuit tin, the fridge thief, Martin’s quick word, Brian’s secret messages, the boss’s speech, Kevin on the stairs, Derek’s riddle, the “quiet” taxi and your own front door.</p>
-<p style="font-size:20px;font-weight:800;margin:14px 0 4px">Carry on escaping: £6.99</p><p class="note" style="margin-top:0">One payment. The whole game, on this device and any other with your unlock code. Your progress is saved.</p>
-<p><button class="btn" type="button" id="sngo">Unlock the rest</button></p><p class="say" id="snpm"></p>
+<p style="font-size:20px;font-weight:800;margin:14px 0 4px">Two ways to carry on</p><p class="note" style="margin-top:0">Unlock the rest online, or get the screen-free gamebook to print. Both are in the .xsu range. Your progress is saved.</p>
+<p><a class="btn" href="/uk/d/silent-night-no-exit-in-sight-id-00003" id="sngo">Carry on escaping</a></p>
 <details class="dzhave"><summary>Already bought it? Enter your code</summary><form id="sncf"><input id="snci" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" aria-label="Your unlock code"><button class="btn ghost" type="submit">Unlock</button></form><p class="say" id="sncm"></p></details></section>`;
     steps.splice(k, steps.length - k - 1, pay);
   }
@@ -2710,7 +2725,7 @@ function talkNode(s){var n=s.dataset.n,T=TALKS[n],who=s.dataset.who,box=$('.tk',
 addEventListener('pagehide',function(){tick();save()});setInterval(function(){tick();save()},5000);
 if(go&&prev&&prev.at>0&&!prev.fin){st=prev;st.hid=st.hid||{};show(Math.min(prev.at,S.length-1))}else show(0);
 // the paywall: Stripe Checkout, or a code bought before
-var sg=$('#sngo');if(sg){sg.addEventListener('click',function(){tick();save();sg.disabled=true;fetch('/api/silent-checkout',{method:'POST'}).then(function(r){return r.json()}).then(function(o){if(o.url)location.href=o.url;else{$('#snpm').textContent=o.error||'Sorry, payment is unavailable right now.';sg.disabled=false}}).catch(function(){$('#snpm').textContent='Couldn’t reach the payment page. Try again.';sg.disabled=false})});
+var sg=$('#sngo');if(sg){sg.addEventListener('click',function(){tick();save()});
  $('#sncf').addEventListener('submit',function(e){e.preventDefault();fetch('/api/silent-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:$('#snci').value})}).then(function(r){return r.json()}).then(function(o){if(o.ok){tick();save();try{sessionStorage.setItem('ih_silent_go','1')}catch(_){}location.reload()}else $('#sncm').textContent=o.error}).catch(function(){$('#sncm').textContent='Couldn’t check that just now. Try again.'})})}
 ${PRESENTS_JS}
 ihPresents('silentgame',st.at>0||!!go)})();` });
