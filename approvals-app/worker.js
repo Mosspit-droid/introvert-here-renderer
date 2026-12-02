@@ -9353,6 +9353,16 @@ async function quizData(env) {
   return { rounds, questions, verdicts: v || {} };
 }
 async function quizVerdict(env, d) {
+  if (d && d.undo) {   // Undo (Barry, 2 Dec): put back the verdict as it was before the last save, or clear it if there was none
+    const uid = String(d.id || "").slice(0, 80); if (!uid) throw new Error("bad undo");
+    const all = (await env.PENDING.get("quiz:verdicts", "json")) || {};
+    const p = d.prev;
+    if (p && ["keep", "fix", "bin"].includes(p.verdict)) all[uid] = { round: String(p.round || ""), verdict: p.verdict, got: p.got === true ? true : p.got === false ? false : null,
+      typed: String(p.typed || "").slice(0, 500), note: String(p.note || "").slice(0, 2000), ms: Math.max(0, Math.min(Number(p.ms) || 0, 600000)), at: String(p.at || new Date().toISOString()) };
+    else delete all[uid];
+    await env.PENDING.put("quiz:verdicts", JSON.stringify(all));
+    return { ok: true, verdict: all[uid] || null };
+  }
   const id = String(d.id || "").slice(0, 80), verdict = String(d.verdict || "");
   if (!id || !["keep", "fix", "bin"].includes(verdict)) throw new Error("bad verdict");
   const qs = (await env.PENDING.get("quiz:questions", "json")) || {};
@@ -9386,7 +9396,13 @@ function quizPage() {
 #qz .answerline .n{font-weight:600;color:var(--ink-soft);padding-bottom:5px}#qz .answerline .a{font-size:1.5rem;line-height:1.15;color:var(--biro);min-width:0;overflow-wrap:anywhere;font-weight:600}
 #qz input.a{flex:1;width:100%;border:0;background:transparent;padding:0;color:var(--biro);font:inherit;font-size:1.5rem}#qz input.a::placeholder{color:var(--ink-soft);opacity:.6}
 #qz .answerline .a.right{color:var(--keep)}
-#qz .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}#qz .three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#qz .pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}#qz .three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+#qz .pair button,#qz .three button{min-height:64px;font-size:1.05rem}
+#qz .gotblk{padding-bottom:22px;border-bottom:1.5px dashed var(--rule)}#qz .vblk{margin-top:14px}
+#qz .qsync{min-height:0;font-size:.85rem;color:var(--ink-soft)}#qz .qsync:empty{display:none}#qz .qsync.bad{color:var(--bin);font-weight:700}
+#qz .undobar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:8px 8px 8px 16px}
+#qz .undobar button{min-height:44px;padding:8px 18px;border-color:var(--biro);color:var(--biro)}
+#qz details.qfold{border-top:1.5px solid var(--rule);padding-top:8px}#qz details.qfold>summary{cursor:pointer;padding:12px 0;font-weight:700;color:var(--ink-soft)}#qz details.qfold .round{margin-top:12px}
 #qz .on{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 #qz .v-keep{color:var(--keep)}#qz .v-fix{color:var(--fix)}#qz .v-bin{color:var(--bin)}
 #qz .v-keep.on{background:var(--keep-bg);border-color:var(--keep)}#qz .v-fix.on{background:var(--fix-bg);border-color:var(--fix)}#qz .v-bin.on{background:var(--bin-bg);border-color:var(--bin)}
@@ -9437,32 +9453,66 @@ function quizPage() {
     e.preventDefault(); e.stopImmediatePropagation(); goHome(); }, true);
   function advance() { var list = roundQs(S.round), i = list.map(function (q) { return q.id; }).indexOf(C.qid), n, k;
     for (k = 1; k <= list.length; k++) { n = list[(i + k) % list.length]; if (!S.v[n.id]) { showCard(n.id); return; } } S.view = 'done'; }
+  // Saves go in a queue, one at a time (the store is read-modify-write), and the page moves on straight away (Barry, 2 Dec:
+  // lag and mis-taps). A failed save keeps retrying and shows a warning; nothing is dropped silently.
+  var Q = [], busy = false, failN = 0, U = null, uTimer = null;
+  function pump() {
+    if (busy || !Q.length) { status(); return; } busy = true; status();
+    var job = Q[0];
+    fetch('/api/quiz-verdict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(job) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) { var e = new Error(j.error || ('status ' + r.status)); e.hard = r.status === 400; throw e; } return j; }); })
+      .then(function () { Q.shift(); failN = 0; busy = false; pump(); },
+        function (e) { busy = false; if (e && e.hard) { Q.shift(); S.warn = 'One verdict was refused: ' + e.message; failN = 0; pump(); return; }
+          failN++; status(); setTimeout(pump, Math.min(30000, 1500 * failN)); });
+  }
+  function status() { var el = document.getElementById('qzSync'); if (!el) return;
+    el.textContent = S.warn ? S.warn : failN ? 'Not saved yet, retrying… (' + Q.length + ' waiting)' : Q.length ? 'Saving…' : '';
+    el.className = 'qsync' + (failN || S.warn ? ' bad' : ''); }
+  window.addEventListener('beforeunload', function (e) { if (Q.length) { e.preventDefault(); e.returnValue = ''; } });
   function save(verdict) {
-    if (C.saving) return;
     if (verdict === 'fix' && !C.note.trim()) { C.msg = 'Add a note saying what to change, then tap Fix again.'; render(); var t = document.getElementById('qzNote'); if (t) t.focus(); return; }
     var prev = S.v[C.qid], qid = C.qid;
-    var body = { id: qid, verdict: verdict, got: C.got, note: C.note.trim(), typed: C.typed.trim(), ms: prev ? (prev.ms || 0) : Math.min(Date.now() - C.shownAt, 600000) };
-    C.saving = true; C.msg = ''; render();
-    fetch('/api/quiz-verdict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || 'That did not save.'); return j; }); })
-      .then(function (j) { S.v[qid] = j.verdict; C.saving = false; advance(); render(); window.scrollTo(0, 0); },
-        function (e) { C.saving = false; C.msg = (e && e.message) || 'That did not save. Check your connection and tap again.'; render(); });
+    var doc = { round: S.round, verdict: verdict, got: C.got, note: C.note.trim(), typed: C.typed.trim(), ms: prev ? (prev.ms || 0) : Math.min(Date.now() - C.shownAt, 600000), at: new Date().toISOString() };
+    Q.push({ id: qid, verdict: verdict, got: doc.got, note: doc.note, typed: doc.typed, ms: doc.ms });
+    U = { qid: qid, round: S.round, prev: prev ? JSON.parse(JSON.stringify(prev)) : null, verdict: verdict, typed: C.typed, note: C.note, got: C.got };
+    clearTimeout(uTimer); uTimer = setTimeout(function () { U = null; render(); }, 8000);
+    S.v[qid] = doc; C.msg = ''; advance(); render(); window.scrollTo(0, 0); pump();
   }
+  function undo() {
+    if (!U) return; var u = U; U = null; clearTimeout(uTimer);
+    if (u.prev) S.v[u.qid] = u.prev; else delete S.v[u.qid];
+    Q.push({ id: u.qid, undo: true, prev: u.prev });
+    S.round = u.round; S.view = 'card'; showCard(u.qid);
+    C.revealed = true; C.typed = u.typed; C.note = u.note; C.got = u.got;
+    render(); window.scrollTo(0, 0); pump();
+  }
+  // Got it ticks itself when the typed answer matches (capitals, punctuation and a leading the/a/an ignored).
+  function norm(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\\s+/g, ' ').trim().replace(/^(the|a|an) /, ''); }
+  function matches(typed, ans) { var t = norm(typed); if (!t) return false;
+    var opts = [ans].concat(String(ans || '').replace(/\\(([^)]*)\\)/g, '|$1|').split(/\\||\\/| or |;|,/i)); opts.push(String(ans || '').replace(/\\([^)]*\\)/g, ''));
+    return opts.some(function (o) { var n = norm(o.replace(/^accept\\s+/i, '')); return n && n === t; }); }
+  function reveal() { C.revealed = true; var q = qOf(C.qid); if (q && C.got === null && C.typed.trim() && matches(C.typed, q.a)) C.got = true; render(); }
   function viewHome() {
     titleEl.textContent = 'Test night'; var out = [];
     if (!S.qs.length) { out.push(h('div', { class: 'notice stack' }, h('h2', { text: 'No questions loaded yet' }), h('p', { class: 'soft', text: 'Rounds appear here once the quiz thread adds them.' }))); return out; }
     var all = tally(S.qs);
     out.push(h('p', { class: 'soft', text: 'Have a go at each question, reveal the answer, then give a verdict. Verdicts save as you go, so stop whenever you like.' }));
     out.push(h('p', { class: 'tally' }, h('strong', { text: all.done + ' of ' + S.qs.length }), ' proofed', all.done ? ' · ' + all.keep + ' keep, ' + all.fix + ' fix, ' + all.bin + ' bin' : ''));
-    var ids = S.rounds.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).map(function (r) { return r.id; });
-    S.qs.forEach(function (q) { if (ids.indexOf(q.round) < 0) ids.push(q.round); });
-    ids.forEach(function (rid) {
-      var list = roundQs(rid); if (!list.length) return; var r = roundOf(rid), t = tally(list);
+    var ids = S.rounds.slice().sort(function (a, b) { return (b.order || 0) - (a.order || 0); }).map(function (r) { return r.id; });
+    S.qs.forEach(function (q) { if (ids.indexOf(q.round) < 0) ids.unshift(q.round); });
+    var open = ids.filter(function (rid) { var l = roundQs(rid); return l.length && tally(l).done < l.length; });
+    var doneIds = ids.filter(function (rid) { var l = roundQs(rid); return l.length && tally(l).done >= l.length; });
+    if (!open.length) out.push(h('div', { class: 'notice' }, h('p', { text: 'All caught up. New rounds from the quiz thread appear here at the top.' })));
+    function card(rid) {
+      var list = roundQs(rid); var r = roundOf(rid), t = tally(list);
       var pips = h('div', { class: 'pips', 'aria-hidden': 'true' }); list.forEach(function (q) { var v = S.v[q.id]; pips.appendChild(h('span', { class: 'pip' + (v ? ' ' + v.verdict : '') })); });
-      out.push(h('button', { class: 'round', onclick: function () { openRound(rid); } },
+      return h('button', { class: 'round', onclick: function () { openRound(rid); } },
         h('span', { class: 'row spread' }, h('span', { class: 'name', text: r.name || rid }), h('span', { class: 'small soft tally', text: t.done === list.length ? 'Done' : t.done + ' / ' + list.length })),
-        pips, r.hint ? h('span', { class: 'small soft', text: r.hint }) : null));
-    });
+        pips, r.hint ? h('span', { class: 'small soft', text: r.hint }) : null);
+    }
+    open.forEach(function (rid) { out.push(card(rid)); });
+    if (doneIds.length) { var det = h('details', { class: 'qfold' }, h('summary', { text: 'Finished rounds (' + doneIds.length + ')' }));
+      doneIds.forEach(function (rid) { det.appendChild(card(rid)); }); out.push(det); }
     return out;
   }
   function viewCard() {
@@ -9475,9 +9525,9 @@ function quizPage() {
     if (!C.revealed) {
       sheet.appendChild(h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), (function () {
         var inp = h('input', { id: 'qzAns', class: 'a', type: 'text', autocomplete: 'off', autocapitalize: 'sentences', placeholder: 'Your answer', 'aria-label': 'Your answer',
-          oninput: function (e) { C.typed = e.target.value; }, onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); C.revealed = true; render(); } } });
+          oninput: function (e) { C.typed = e.target.value; }, onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); reveal(); } } });
         inp.value = C.typed; return inp; })()));
-      sheet.appendChild(h('button', { class: 'reveal', onclick: function () { C.revealed = true; render(); }, text: 'Show the answer' }));
+      sheet.appendChild(h('button', { class: 'reveal', onclick: reveal, text: 'Show the answer' }));
     } else {
       if (C.typed.trim()) sheet.appendChild(h('div', { class: 'stack', style: 'gap:2px' }, h('p', { class: 'label', text: 'You wrote' }),
         h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), h('span', { class: 'a', text: C.typed.trim() }))));
@@ -9491,13 +9541,13 @@ function quizPage() {
         src.forEach(function (s) { ul.appendChild(h('li', null, h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.title || s.url }))); });
         meta.appendChild(h('p', { class: 'label', text: 'Checked against' })); meta.appendChild(ul); }
       sheet.appendChild(meta);
-      sheet.appendChild(h('div', { class: 'stack', style: 'gap:8px' }, h('p', { class: 'label', text: 'Did you get it?' }), h('div', { class: 'pair' },
+      sheet.appendChild(h('div', { class: 'stack gotblk', style: 'gap:10px' }, h('p', { class: 'label', text: C.got === true && C.typed.trim() && matches(C.typed, q.a) ? 'Did you get it? (ticked for you: your answer matches)' : 'Did you get it?' }), h('div', { class: 'pair' },
         h('button', { class: C.got === true ? 'on' : '', 'aria-pressed': String(C.got === true), onclick: function () { C.got = C.got === true ? null : true; render(); }, text: 'Got it' }),
         h('button', { class: C.got === false ? 'on' : '', 'aria-pressed': String(C.got === false), onclick: function () { C.got = C.got === false ? null : false; render(); }, text: 'Missed it' }))));
       var ta = h('textarea', { id: 'qzNote', placeholder: 'Note (needed for Fix: say what to change)', 'aria-label': 'Note', oninput: function (e) { C.note = e.target.value; } }); ta.value = C.note;
       var three = h('div', { class: 'three' });
-      VERDICTS.forEach(function (v) { three.appendChild(h('button', { class: 'v-' + v[0] + (saved && saved.verdict === v[0] ? ' on' : ''), disabled: C.saving, onclick: function () { save(v[0]); }, text: v[1] })); });
-      sheet.appendChild(h('div', { class: 'stack', style: 'gap:8px' }, h('p', { class: 'label', text: saved ? 'Verdict (tap to change)' : 'Verdict' }), ta, three,
+      VERDICTS.forEach(function (v) { three.appendChild(h('button', { class: 'v-' + v[0] + (saved && saved.verdict === v[0] ? ' on' : ''), onclick: function () { save(v[0]); }, text: v[1] })); });
+      sheet.appendChild(h('div', { class: 'stack vblk', style: 'gap:12px' }, h('p', { class: 'label', text: saved ? 'Verdict (tap to change)' : 'Verdict' }), ta, three,
         C.msg ? h('p', { class: 'msg small', role: 'alert', text: C.msg }) : null));
     }
     out.push(sheet);
@@ -9520,8 +9570,13 @@ function quizPage() {
     if (S.dead) nodes = [h('div', { class: 'notice stack' }, h('h2', { text: 'The questions could not be loaded' }), h('p', { class: 'soft', text: S.dead }))];
     else if (!S.loaded) nodes = [h('p', { class: 'soft', text: 'Fetching the questions…' })];
     else nodes = S.view === 'card' ? viewCard() : S.view === 'done' ? viewDone() : viewHome();
+    var top = [h('p', { id: 'qzSync', class: 'qsync', 'aria-live': 'polite' })];
+    if (U) { var uq = qOf(U.qid), ui = uq ? roundQs(U.round).map(function (x) { return x.id; }).indexOf(U.qid) + 1 : 0;
+      top.push(h('div', { class: 'undobar' }, h('span', { text: 'Saved ' + U.verdict.charAt(0).toUpperCase() + U.verdict.slice(1) + (ui ? ' on question ' + ui : '') }), h('button', { onclick: undo, text: 'Undo' }))); }
+    nodes = top.concat(nodes);
     app.textContent = ''; nodes.forEach(function (n) { if (n) app.appendChild(n); });
     if (keep) { var t = document.getElementById(keepId); if (t) { t.focus(); try { t.setSelectionRange(keep[0], keep[1]); } catch (e) {} } }
+    status();
   }
   fetch('/api/quiz').then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); }).then(function (d) {
     S.rounds = d.rounds || []; S.qs = d.questions || []; S.v = d.verdicts || {}; S.loaded = true; render();
