@@ -9410,7 +9410,8 @@ function quizPage() {
 #qz .v-keep.on{background:var(--keep-bg);border-color:var(--keep)}#qz .v-fix.on{background:var(--fix-bg);border-color:var(--fix)}#qz .v-bin.on{background:var(--bin-bg);border-color:var(--bin)}
 #qz textarea{font:inherit;color:inherit;width:100%;min-height:76px;resize:vertical;border:1.5px solid var(--rule);border-radius:10px;background:var(--paper);padding:10px 12px}
 #qz .msg{color:var(--bin);font-weight:600}#qz .sources{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}#qz .sources a{overflow-wrap:anywhere}
-#qz .jump{display:flex;gap:6px;flex-wrap:wrap}#qz .jump button{min-height:36px;width:36px;padding:0;font-size:.875rem;border-radius:8px}
+#qz .jumpblk{margin-top:36px;padding-top:20px;border-top:1.5px solid var(--rule)}#qz .jump{display:flex;gap:12px;flex-wrap:wrap}#qz .jump button{min-height:50px;width:50px;padding:0;font-size:1rem;border-radius:10px}
+body.qz-typing .tabbar,body.qz-typing #qzDock{display:none!important}body.qz-typing .topbar,body.qz-typing .pagehead{position:static!important}
 #qz .jump .keep{background:var(--keep-bg);border-color:var(--keep)}#qz .jump .fix{background:var(--fix-bg);border-color:var(--fix)}#qz .jump .bin{background:var(--bin-bg);border-color:var(--bin)}#qz .jump .here{box-shadow:0 0 0 2px var(--ink)}
 #qz .notice{border:1.5px dashed var(--rule);border-radius:12px;padding:16px}
 #qz dl.sum{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}#qz dl.sum dt{color:var(--ink-soft)}#qz dl.sum dd{margin:0;font-weight:700}
@@ -9557,7 +9558,7 @@ function quizPage() {
     list.forEach(function (x, n) { var v = S.v[x.id];
       jump.appendChild(h('button', { class: (v ? v.verdict : '') + (x.id === q.id ? ' here' : ''), 'aria-label': 'Question ' + (n + 1) + (v ? ', ' + v.verdict : ''),
         onclick: function () { showCard(x.id); render(); toCard(); }, text: String(n + 1) })); });
-    out.push(jump); return out;
+    out.push(h('div', { class: 'stack jumpblk', style: 'gap:12px' }, h('p', { class: 'label', text: 'Jump to question' }), jump)); return out;
   }
   function viewDone() {
     var list = roundQs(S.round), r = roundOf(S.round), t = tally(list); titleEl.textContent = r.name || S.round;
@@ -9576,6 +9577,9 @@ function quizPage() {
     if (keep) { var t = document.getElementById(keepId); if (t) { t.focus({ preventScroll: true }); try { t.setSelectionRange(keep[0], keep[1]); } catch (e) {} } }
     status(); undoBar();
   }
+  document.addEventListener('focusin', function (e) { var t = e.target; if (!t || (t.id !== 'qzAns' && t.id !== 'qzNote')) return; document.body.classList.add('qz-typing');
+    setTimeout(function () { var r = t.getBoundingClientRect(), vh = window.visualViewport ? window.visualViewport.height : window.innerHeight; if (r.top < 8 || r.bottom > vh - 8) window.scrollTo(0, window.scrollY + r.top - Math.max(16, vh * 0.25)); }, 350); });
+  document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || (a.id !== 'qzAns' && a.id !== 'qzNote')) document.body.classList.remove('qz-typing'); }, 60); });
   function undoBar() { var el = document.getElementById('qzUndo'); if (!el) return; el.textContent = '';
     if (!U) return; var ui = roundQs(U.round).map(function (x) { return x.id; }).indexOf(U.qid) + 1;
     el.appendChild(h('div', { class: 'undobar' }, h('span', { text: 'Saved ' + U.verdict.charAt(0).toUpperCase() + U.verdict.slice(1) + (ui ? ' on question ' + ui : '') }), h('button', { onclick: undo, text: 'Undo' }))); }
