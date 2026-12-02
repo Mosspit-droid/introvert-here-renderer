@@ -712,7 +712,9 @@ body.r-SH .muted,body.r-SH .tabs a:not(.on){color:#f1efe2}body.r-SH{--line:#a9aa
 .door{--ft:clamp(5px,.62vw,8px);--fb:clamp(20px,2.7vw,34px);--fR:clamp(14px,1.8vw,22px);--fr:clamp(8px,1vw,13px);background:var(--fc)}
 .door .fi{position:relative;display:block;height:100%;border-radius:var(--fr);overflow:hidden;background:#000;isolation:isolate}
 .door{color:#fff;cursor:pointer}.door .hit{position:absolute;inset:0;z-index:3}
-.door .xp{position:relative;z-index:4;align-self:flex-start;margin-top:2px;color:#e8e4da;font-size:13px;text-decoration:underline;text-underline-offset:4px;opacity:.9}.door .xp:hover{color:#fff;opacity:1}.door .xp i{font-style:normal}
+.door .drow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin-top:10px}.door .drow .go{margin-top:0}
+.doors .door{contain:size}   /* both doors exactly the same size, whatever their text (Barry, 2 Dec) */
+.door .xp{position:relative;z-index:4;color:#e8e4da;font-size:13px;text-decoration:underline;text-underline-offset:4px;opacity:.9}.door .xp:hover{color:#fff;opacity:1}.door .xp i{font-style:normal}
 .hero{--ft:clamp(4px,.55vw,7px);--fb:clamp(15px,2.1vw,27px);--fR:clamp(11px,1.5vw,18px);--fr:clamp(6px,.85vw,11px);display:block;width:100%;height:auto;margin:18px 0 6px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .hero img{display:block;width:100%;height:auto;border-radius:var(--fr)}
 /* no dots window on the banners: each already shows the stacked logo, dots and all (Barry, 21 Nov) */
@@ -1215,7 +1217,7 @@ function frontPage(cat) {
   const newest = mixedItems(cat, cat.designs, types).slice(0, 4).map(tileHtml).join("");
   const present = new Set(cat.designs.map((d) => d.coll));
   const ranges = Object.entries(COLLECTIONS).filter(([k]) => present.has(k)).map(([k, c]) => `<a style="--fc:${FRAME[k] || FRAME.IH}" href="/uk/shop?c=${k}"><span class="lg"><img loading="lazy" src="/logo-${k}.png?v=${ASSET_V}" alt="${esc(c.name)}"></span><b>${esc(c.name)}</b><span>${esc(RANGE_SHORT[k] || "")}</span></a>`).join("");
-  const door = (href, pics, label, title, line, cta, badge, gate) => `<div class="door${badge ? " er" : ""}"><span class="fi">${doorPics(pics)}<span class="shade"></span>${badge ? `<img class="badge" src="${badge}" alt="">` : ""}<a class="hit" href="${href}"${gate ? " data-gate" : ""} aria-label="${title}"></a><span class="in"><span class="kicker">${label}</span><b>${title}</b><span class="say">${line}</span><span class="go">${cta} <i>→</i></span>${gate ? `<a class="xp" href="${href}" data-express>Express route (no flashing) <i>→</i></a>` : ""}</span></span></div>`;
+  const door = (href, pics, label, title, line, cta, badge, gate) => `<div class="door${badge ? " er" : ""}"><span class="fi">${doorPics(pics)}<span class="shade"></span>${badge ? `<img class="badge" src="${badge}" alt="">` : ""}<a class="hit" href="${href}"${gate ? " data-gate" : ""} aria-label="${title}"></a><span class="in"><span class="kicker">${label}</span><b>${title}</b><span class="say">${line}</span><span class="drow"><span class="go">${cta} <i>→</i></span>${gate ? `<a class="xp" href="${href}" data-express>Express route (no flashing) <i>→</i></a>` : ""}</span></span></span></div>`;
   // No banner here (Barry, 21 Nov): one line of type, so the two doors are the first thing on the page.
   // The site's one-line mission statement (Barry, 21 Nov).
   return page("Everything you need to be left the hell alone", `<p class="strap">Everything you need to be left the hell alone.</p>
