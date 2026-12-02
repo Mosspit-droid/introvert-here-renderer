@@ -988,7 +988,7 @@ function sitemap(cat) {
     for (const d of c.designs) for (const t of Object.keys(d.garments)) add(pre + "/p/" + productSlug(d, t));
     for (const id of Object.keys(DIGITAL)) add(pre + "/d/" + DIGITAL[id].slug);
   }
-  for (const p of ["", "/look-busy", "/excuses", "/newsletter", "/spot", "/paper", "/escape-the-party", "/aunt-doris", "/vote"]) add(HUB.path + p);
+  for (const p of ["", "/look-busy", "/excuses", "/newsletter", "/spot", "/paper", "/aunt-doris", "/vote"]) add(HUB.path + p);
   for (const p of ["/terms", "/returns", "/privacy", "/contact"]) add(p);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...urls].map((u) => `<url><loc>${esc(u)}</loc><lastmod>${today}</lastmod></url>`).join("\n")}\n</urlset>\n`;
 }
@@ -2718,8 +2718,6 @@ function paperPage(env) {
       line: "The office Christmas party. Five floors, twenty-five puzzles, one fire exit, and everyone wants to know what you’re doing for Christmas.", meta: "Floor one free · about 75 minutes · £6.99 for the rest" },
     { href: HUB.path + "/aunt-doris", img: ["/s/doris-title.png?v=1", 1200, 662], name: "Escape From Aunt Doris",
       line: "Your cousin Gareth’s housewarming. Somewhere in the house is Gareth’s mum, and she wants a hug.", meta: "Part one free · about an hour · £4.99 for the rest" },
-    { href: HUB.path + "/escape-the-party", name: "Escape the Party",
-      line: "The short one. Three puzzles between you and your sofa.", meta: "Free · about five minutes" },
   ].filter(Boolean);
   return page("Paper escape rooms", `<p class="label" style="margin-top:26px">${esc(HUB.name)} · The bookcase</p><h1 style="margin-top:4px">Paper escape rooms</h1>
 <p class="muted lead" style="margin-top:8px">Puzzles, codes and padlocks, and somebody who wants a word. Pick one. Nobody’s watching.</p>
