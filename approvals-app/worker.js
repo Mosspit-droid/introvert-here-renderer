@@ -223,6 +223,7 @@ export default {
       }
       if (pathname === "/newsletter" && method === "GET") return authed ? await newsletterPage(env) : redirect("/");
       if (pathname === "/social" && method === "GET") return authed ? await socialPage(env) : redirect("/");
+      if (pathname === "/quiz" && method === "GET") return authed ? quizPage() : redirect("/");
       if (pathname === "/gags" && method === "GET") {
         return authed ? await gagsPage(env) : redirect("/");
       }
@@ -272,6 +273,8 @@ export default {
       if (pathname === "/api/spell" && method === "POST") return await spell(request, env);
       if (pathname === "/api/pricing-save" && method === "POST") return await pricingSave(request, env);
       if (pathname === "/api/shop-keys" && method === "POST") return await shopKeys(request, env);
+      if (pathname === "/api/quiz" && method === "GET") return json(await quizData(env));
+      if (pathname === "/api/quiz-verdict" && method === "POST") { try { return json(await quizVerdict(env, await request.json().catch(() => ({})))); } catch (e) { return json({ error: String(e.message || e).slice(0, 300) }, 400); } }
       if (pathname === "/api/social-approve" && method === "POST") { try { const d = await request.json().catch(() => ({})); return json(await socApprove(env, String(d.id || ""), d)); } catch (e) { return json({ error: String(e.message || e).slice(0, 400) }, 400); } }
       if (pathname === "/api/social-action" && method === "POST") { try { return json(await socAction(env, await request.json().catch(() => ({})))); } catch (e) { return json({ error: String(e.message || e).slice(0, 400) }, 400); } }
       if (pathname === "/api/nl-save" && method === "POST") { try { return json(await nlSave(env, await request.json().catch(() => ({})))); } catch (e) { return json({ error: String(e.message || e).slice(0, 300) }, 400); } }
@@ -986,12 +989,12 @@ input[type=password]{width:100%;min-height:52px;padding:0 14px;font:17px var(--b
 .quickbar .nm{display:block;font:800 16px var(--display);letter-spacing:.08em;text-transform:uppercase}
 .quickbar .st{display:block;font-size:13px;margin-top:3px;color:#2b2a27}
 .quickbar .qgo{margin-left:auto;font:800 13px var(--display);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;padding:10px 16px;border-radius:99px;background:#141413;color:var(--accent)}
-@media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"cal gags" "stats soc" "appr list" "ord news" "cred tags" "set links"}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"cal gags" "stats soc" "appr list" "ord news" "cred tags" "set links" "quiz ."}
   /* Phone (Barry, 14 Nov): the tiles he uses most sit in the right-hand column, under his right thumb. */
   .tiles [data-tile="/gags"]{grid-area:gags}.tiles [data-tile="/listings"]{grid-area:list}.tiles [data-tile="/tags"]{grid-area:tags}
   .tiles [data-tile="/calendar"]{grid-area:cal}.tiles [data-tile="/stats"]{grid-area:stats}.tiles [data-tile="/approvals"]{grid-area:appr}
   .tiles [data-tile="/orders"]{grid-area:ord}.tiles [data-tile="/credits"]{grid-area:cred}.tiles [data-tile="/settings"]{grid-area:set}.tiles [data-tile="/links"]{grid-area:links}
-  .tiles [data-tile="/social"]{grid-area:soc}.tiles [data-tile="/newsletter"]{grid-area:news}
+  .tiles [data-tile="/social"]{grid-area:soc}.tiles [data-tile="/newsletter"]{grid-area:news}.tiles [data-tile="/quiz"]{grid-area:quiz}
   .tiles [data-tile="/settings"].primary:not(.hot){background:var(--card);border-color:rgba(242,240,235,.5)}.tiles [data-tile="/settings"] .dots{display:none}
   .tiles [data-tile="/links"]:not(.hot){background:#3a3a36;border-color:rgba(242,240,235,.7)}}
 .tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px;min-height:150px;border-radius:var(--r);border:2px solid rgba(242,240,235,.5);background:var(--card);color:var(--text);text-decoration:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .15s,transform .15s}
@@ -1138,7 +1141,7 @@ const ICONS = `<svg width="0" height="0" style="position:absolute" aria-hidden="
 const icon = (id, cls = "") => `<svg${cls ? ` class="${cls}"` : ""}><use href="#i-${id}"/></svg>`;
 
 const NAV_TABS = [["/", "home", "Home"], ["/approvals", "approve", "Approve"], ["/gags", "gags", "Gags"], ["/listings", "update", "Listings"]];
-const NAV_MORE = [["/today", "home", "Today"], ["/calendar", "cal", "Calendar"], ["/health", "check", "Weekly check"], ["/settings", "tools", "Settings"], ["/reviews", "stats", "Reviews"], ["/quiet", "search", "Quiet listings"], ["/copywatch", "search", "Copy watch"], ["/todo", "todo", "To-do"], ["/tags", "tags", "Tags"], ["/orders", "orders", "Orders"], ["/newsletter", "mail", "Newsletter"], ["/social", "megaphone", "Social"], ["/stats", "stats", "Stats"], ["/credits", "credits", "Credits"], ["/check", "check", "Check for problems"], ["/links", "links", "Links"], ["/alerts", "bell", "Alerts"]];
+const NAV_MORE = [["/today", "home", "Today"], ["/calendar", "cal", "Calendar"], ["/health", "check", "Weekly check"], ["/settings", "tools", "Settings"], ["/reviews", "stats", "Reviews"], ["/quiet", "search", "Quiet listings"], ["/copywatch", "search", "Copy watch"], ["/todo", "todo", "To-do"], ["/tags", "tags", "Tags"], ["/orders", "orders", "Orders"], ["/newsletter", "mail", "Newsletter"], ["/social", "megaphone", "Social"], ["/quiz", "todo", "Quiz"], ["/stats", "stats", "Stats"], ["/credits", "credits", "Credits"], ["/check", "check", "Check for problems"], ["/links", "links", "Links"], ["/alerts", "bell", "Alerts"]];
 
 function shell(body, manifestUrl = "/manifest.webmanifest") {
   const tabs = NAV_TABS.map(([href, ic, label]) => `<a href="${href}" data-tab="${href}">${icon(ic)}${label}</a>`).join("");
@@ -2075,6 +2078,7 @@ ${todayStrip}
   ${tile("/credits", "credits", "Credits", credits && credits.used ? `<b>${Math.round(credits.used).toLocaleString("en-GB")}</b>${credits.limit ? " of " + Math.round(credits.limit).toLocaleString("en-GB") : ""} Make credits` : "Make credits used")}
   ${tile("/links", "links", "Links", "Key addresses")}
   ${tile("/settings", "tools", "Settings", "Tag system and product text", true)}
+  ${tile("/quiz", "todo", "Quiz", "No Conferring · proof questions")}
 </div>
 <h2 class="rngh">Ranges<button class="btn dsync" id="dashSync" type="button">${icon("sync")}Sync to Core</button></h2>
 <div class="ranges">${ranges}</div>
@@ -9332,4 +9336,190 @@ async function socialStatsCard(env) {
 <style>.cr{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.cn{flex:1;font-size:14px}.cv{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.cv b{font:700 14px var(--display);min-width:34px;text-align:right}.cv small{color:var(--muted)}</style>
 ${rows}
 <p class="small" style="margin-top:8px">Each platform counts differently: TikTok, YouTube and Instagram count video views, Pinterest counts impressions. "–" means that platform doesn't report it. Checked ${esc(when(s.at))}.</p></div>`;
+}
+
+// ---------- Quiz proofing: "No Conferring" (Barry, 2 Dec) ----------
+// The quiz thread drafts and fact-checks questions; Barry proofs them here one card at a time.
+// Data lives in KV (PENDING) so the quiz thread can add questions and read verdicts via the Cloudflare API:
+//   "quiz:rounds"    {id: {name, order, hint, night}}          (quiz thread writes)
+//   "quiz:questions" {id: {round, order, q, a, difficulty, note, sources:[{title,url}], night}}   (quiz thread writes)
+//   "quiz:verdicts"  {questionId: {round, verdict, got, typed, note, ms, at}}   (this page writes; quiz thread reads)
+// Private: behind the app's normal sign-in. Never shows an answer before Barry taps reveal (the page only
+// draws it after the tap; the data comes in one load, as in the prototype).
+async function quizData(env) {
+  const [r, q, v] = await Promise.all([env.PENDING.get("quiz:rounds", "json"), env.PENDING.get("quiz:questions", "json"), env.PENDING.get("quiz:verdicts", "json")]);
+  const rounds = Object.entries(r || {}).map(([id, x]) => ({ ...x, id }));
+  const questions = Object.entries(q || {}).map(([id, x]) => ({ ...x, id }));
+  return { rounds, questions, verdicts: v || {} };
+}
+async function quizVerdict(env, d) {
+  const id = String(d.id || "").slice(0, 80), verdict = String(d.verdict || "");
+  if (!id || !["keep", "fix", "bin"].includes(verdict)) throw new Error("bad verdict");
+  const qs = (await env.PENDING.get("quiz:questions", "json")) || {};
+  if (!qs[id]) throw new Error("That question isn't in the list any more.");
+  const note = String(d.note || "").trim().slice(0, 2000);
+  if (verdict === "fix" && !note) throw new Error("Add a note saying what to change.");
+  const all = (await env.PENDING.get("quiz:verdicts", "json")) || {};
+  const prev = all[id];
+  all[id] = { round: qs[id].round, verdict, got: d.got === true ? true : d.got === false ? false : null, typed: String(d.typed || "").trim().slice(0, 500), note,
+    ms: prev && prev.ms ? prev.ms : Math.max(0, Math.min(Number(d.ms) || 0, 600000)), at: new Date().toISOString() };
+  await env.PENDING.put("quiz:verdicts", JSON.stringify(all));
+  return { ok: true, verdict: all[id] };
+}
+function quizPage() {
+  return shell(`${brandHeader("Quiz")}
+<style>
+#qz{--paper:#131614;--sheet:#1c211e;--ink:#e9ede9;--ink-soft:#9aa69f;--rule:#343c37;--biro:#93a6ff;--keep:#6fd39a;--fix:#f0b354;--bin:#f08a80;--keep-bg:#17301f;--fix-bg:#33270f;--bin-bg:#391a17;
+  max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:20px;color:var(--ink);font-size:16px;line-height:1.5}
+#qz *{box-sizing:border-box}#qz,#qz .stack,#qz .sheet{align-items:stretch;text-align:left}#qz .stack>*,#qz .sheet>*{align-self:stretch;margin-left:0;margin-right:0}#qz h1,#qz h2{font-family:var(--display);font-weight:800;margin:0;line-height:1.15}#qz h1{font-size:1.6rem}#qz h2{font-size:1.25rem}#qz p{margin:0}
+#qz .soft{color:var(--ink-soft)}#qz .small{font-size:.875rem}#qz .label{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+#qz .stack{display:flex;flex-direction:column;gap:12px}#qz .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#qz .spread{justify-content:space-between}
+#qz button{font:inherit;color:inherit;cursor:pointer;border-radius:10px;border:1.5px solid var(--rule);background:var(--sheet);padding:12px 14px;min-height:48px;font-weight:600;width:auto;margin:0;text-transform:none;letter-spacing:normal}
+#qz button[disabled]{opacity:.5;cursor:default}#qz .link{border:0;background:none;padding:6px 0;min-height:0;color:var(--biro);font-weight:600}#qz a{color:var(--biro)}
+#qz .round{width:100%;text-align:left;display:flex;flex-direction:column;gap:8px;padding:14px 16px}#qz .round .name{font-family:var(--display);font-size:1.15rem;font-weight:800}
+#qz .pips{display:flex;gap:4px;flex-wrap:wrap}#qz .pip{width:16px;height:8px;border-radius:2px;background:var(--rule)}#qz .pip.keep{background:var(--keep)}#qz .pip.fix{background:var(--fix)}#qz .pip.bin{background:var(--bin)}
+#qz .tally{font-variant-numeric:tabular-nums}
+#qz .sheet{background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:20px 18px;display:flex;flex-direction:column;gap:18px}
+#qz .q{font-family:var(--display);font-weight:600;font-size:1.4rem;line-height:1.25}
+#qz .reveal{width:100%;background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#qz .answerline{border-bottom:2px solid var(--rule);padding:2px 4px 4px;min-height:2.6rem;display:flex;align-items:flex-end;gap:10px}
+#qz .answerline .n{font-weight:600;color:var(--ink-soft);padding-bottom:5px}#qz .answerline .a{font-size:1.5rem;line-height:1.15;color:var(--biro);min-width:0;overflow-wrap:anywhere;font-weight:600}
+#qz input.a{flex:1;width:100%;border:0;background:transparent;padding:0;color:var(--biro);font:inherit;font-size:1.5rem}#qz input.a::placeholder{color:var(--ink-soft);opacity:.6}
+#qz .answerline .a.right{color:var(--keep)}
+#qz .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}#qz .three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#qz .on{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+#qz .v-keep{color:var(--keep)}#qz .v-fix{color:var(--fix)}#qz .v-bin{color:var(--bin)}
+#qz .v-keep.on{background:var(--keep-bg);border-color:var(--keep)}#qz .v-fix.on{background:var(--fix-bg);border-color:var(--fix)}#qz .v-bin.on{background:var(--bin-bg);border-color:var(--bin)}
+#qz textarea{font:inherit;color:inherit;width:100%;min-height:76px;resize:vertical;border:1.5px solid var(--rule);border-radius:10px;background:var(--paper);padding:10px 12px}
+#qz .msg{color:var(--bin);font-weight:600}#qz .sources{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}#qz .sources a{overflow-wrap:anywhere}
+#qz .jump{display:flex;gap:6px;flex-wrap:wrap}#qz .jump button{min-height:36px;width:36px;padding:0;font-size:.875rem;border-radius:8px}
+#qz .jump .keep{background:var(--keep-bg);border-color:var(--keep)}#qz .jump .fix{background:var(--fix-bg);border-color:var(--fix)}#qz .jump .bin{background:var(--bin-bg);border-color:var(--bin)}#qz .jump .here{box-shadow:0 0 0 2px var(--ink)}
+#qz .notice{border:1.5px dashed var(--rule);border-radius:12px;padding:16px}
+#qz dl.sum{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}#qz dl.sum dt{color:var(--ink-soft)}#qz dl.sum dd{margin:0;font-weight:700}
+</style>
+<div id="qz"><header class="stack" style="gap:4px"><p class="label">No Conferring · proofing</p><h1 id="qzTitle">Test night</h1></header>
+<main id="qzApp" class="stack" style="gap:20px"><p class="soft">Fetching the questions…</p></main></div>
+<script>
+(function () {
+  var app = document.getElementById('qzApp'), titleEl = document.getElementById('qzTitle');
+  var S = { rounds: [], qs: [], v: {}, loaded: false, view: 'home', round: null, dead: null };
+  var C = { qid: null, revealed: false, got: null, note: '', typed: '', shownAt: 0, msg: '', saving: false };
+  var VERDICTS = [['keep', 'Keep'], ['fix', 'Fix'], ['bin', 'Bin']], DIFF = { 1: 'easy', 2: 'medium', 3: 'hard' };
+  function h(tag, attrs) {
+    var el = document.createElement(tag), i, k;
+    if (attrs) for (k in attrs) {
+      if (attrs[k] == null || attrs[k] === false) continue;
+      if (k === 'class') el.className = attrs[k]; else if (k === 'text') el.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), attrs[k]); else el.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    }
+    for (i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c == null || c === false) continue; el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
+    return el;
+  }
+  function roundQs(rid) { return S.qs.filter(function (q) { return q.round === rid; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); }
+  function roundOf(rid) { for (var i = 0; i < S.rounds.length; i++) if (S.rounds[i].id === rid) return S.rounds[i]; return { id: rid, name: rid }; }
+  function qOf(id) { for (var i = 0; i < S.qs.length; i++) if (S.qs[i].id === id) return S.qs[i]; return null; }
+  function mins(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; }
+  function tally(list) {
+    var t = { keep: 0, fix: 0, bin: 0, done: 0, got: 0, asked: 0, ms: 0 };
+    list.forEach(function (q) { var v = S.v[q.id]; if (!v) return; t.done++; if (t[v.verdict] != null) t[v.verdict]++;
+      if (v.got === true) { t.got++; t.asked++; } else if (v.got === false) t.asked++; t.ms += v.ms || 0; });
+    return t;
+  }
+  function showCard(qid) { var v = S.v[qid]; C = { qid: qid, revealed: !!v, got: v ? v.got : null, note: v ? (v.note || '') : '', typed: v ? (v.typed || '') : '', shownAt: Date.now(), msg: '', saving: false }; }
+  function openRound(rid) { var list = roundQs(rid); if (!list.length) return; S.round = rid; S.view = 'card';
+    var first = list.filter(function (q) { return !S.v[q.id]; })[0] || list[0]; showCard(first.id); render(); window.scrollTo(0, 0); }
+  function goHome() { S.view = 'home'; S.round = null; render(); window.scrollTo(0, 0); }
+  function advance() { var list = roundQs(S.round), i = list.map(function (q) { return q.id; }).indexOf(C.qid), n, k;
+    for (k = 1; k <= list.length; k++) { n = list[(i + k) % list.length]; if (!S.v[n.id]) { showCard(n.id); return; } } S.view = 'done'; }
+  function save(verdict) {
+    if (C.saving) return;
+    if (verdict === 'fix' && !C.note.trim()) { C.msg = 'Add a note saying what to change, then tap Fix again.'; render(); var t = document.getElementById('qzNote'); if (t) t.focus(); return; }
+    var prev = S.v[C.qid], qid = C.qid;
+    var body = { id: qid, verdict: verdict, got: C.got, note: C.note.trim(), typed: C.typed.trim(), ms: prev ? (prev.ms || 0) : Math.min(Date.now() - C.shownAt, 600000) };
+    C.saving = true; C.msg = ''; render();
+    fetch('/api/quiz-verdict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || 'That did not save.'); return j; }); })
+      .then(function (j) { S.v[qid] = j.verdict; C.saving = false; advance(); render(); window.scrollTo(0, 0); },
+        function (e) { C.saving = false; C.msg = (e && e.message) || 'That did not save. Check your connection and tap again.'; render(); });
+  }
+  function viewHome() {
+    titleEl.textContent = 'Test night'; var out = [];
+    if (!S.qs.length) { out.push(h('div', { class: 'notice stack' }, h('h2', { text: 'No questions loaded yet' }), h('p', { class: 'soft', text: 'Rounds appear here once the quiz thread adds them.' }))); return out; }
+    var all = tally(S.qs);
+    out.push(h('p', { class: 'soft', text: 'Have a go at each question, reveal the answer, then give a verdict. Verdicts save as you go, so stop whenever you like.' }));
+    out.push(h('p', { class: 'tally' }, h('strong', { text: all.done + ' of ' + S.qs.length }), ' proofed', all.done ? ' · ' + all.keep + ' keep, ' + all.fix + ' fix, ' + all.bin + ' bin' : ''));
+    var ids = S.rounds.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); }).map(function (r) { return r.id; });
+    S.qs.forEach(function (q) { if (ids.indexOf(q.round) < 0) ids.push(q.round); });
+    ids.forEach(function (rid) {
+      var list = roundQs(rid); if (!list.length) return; var r = roundOf(rid), t = tally(list);
+      var pips = h('div', { class: 'pips', 'aria-hidden': 'true' }); list.forEach(function (q) { var v = S.v[q.id]; pips.appendChild(h('span', { class: 'pip' + (v ? ' ' + v.verdict : '') })); });
+      out.push(h('button', { class: 'round', onclick: function () { openRound(rid); } },
+        h('span', { class: 'row spread' }, h('span', { class: 'name', text: r.name || rid }), h('span', { class: 'small soft tally', text: t.done === list.length ? 'Done' : t.done + ' / ' + list.length })),
+        pips, r.hint ? h('span', { class: 'small soft', text: r.hint }) : null));
+    });
+    return out;
+  }
+  function viewCard() {
+    var list = roundQs(S.round), q = qOf(C.qid), r = roundOf(S.round);
+    if (!q) { S.view = 'home'; return viewHome(); }
+    var i = list.map(function (x) { return x.id; }).indexOf(q.id), saved = S.v[q.id];
+    titleEl.textContent = r.name || S.round;
+    var out = [h('div', { class: 'row spread' }, h('button', { class: 'link', onclick: goHome, text: '← All rounds' }), h('span', { class: 'small soft tally', text: 'Question ' + (i + 1) + ' of ' + list.length }))];
+    var sheet = h('div', { class: 'sheet' }, h('p', { class: 'q', text: q.q }));
+    if (!C.revealed) {
+      sheet.appendChild(h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), (function () {
+        var inp = h('input', { id: 'qzAns', class: 'a', type: 'text', autocomplete: 'off', autocapitalize: 'sentences', placeholder: 'Your answer', 'aria-label': 'Your answer',
+          oninput: function (e) { C.typed = e.target.value; }, onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); C.revealed = true; render(); } } });
+        inp.value = C.typed; return inp; })()));
+      sheet.appendChild(h('button', { class: 'reveal', onclick: function () { C.revealed = true; render(); }, text: 'Show the answer' }));
+    } else {
+      if (C.typed.trim()) sheet.appendChild(h('div', { class: 'stack', style: 'gap:2px' }, h('p', { class: 'label', text: 'You wrote' }),
+        h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), h('span', { class: 'a', text: C.typed.trim() }))));
+      sheet.appendChild(h('div', { class: 'stack', style: 'gap:2px' }, h('p', { class: 'label', text: 'Answer' }),
+        h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), h('span', { class: 'a right', text: q.a }))));
+      var meta = h('div', { class: 'stack', style: 'gap:6px' });
+      if (q.note) meta.appendChild(h('p', { class: 'small', text: q.note }));
+      if (q.difficulty) meta.appendChild(h('p', { class: 'small soft', text: 'Drafted as ' + (DIFF[q.difficulty] || q.difficulty) + '.' }));
+      var src = (q.sources || []).filter(function (s) { return s && typeof s.url === 'string' && s.url.indexOf('https://') === 0; });
+      if (src.length) { var ul = h('ul', { class: 'sources small' });
+        src.forEach(function (s) { ul.appendChild(h('li', null, h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.title || s.url }))); });
+        meta.appendChild(h('p', { class: 'label', text: 'Checked against' })); meta.appendChild(ul); }
+      sheet.appendChild(meta);
+      sheet.appendChild(h('div', { class: 'stack', style: 'gap:8px' }, h('p', { class: 'label', text: 'Did you get it?' }), h('div', { class: 'pair' },
+        h('button', { class: C.got === true ? 'on' : '', 'aria-pressed': String(C.got === true), onclick: function () { C.got = C.got === true ? null : true; render(); }, text: 'Got it' }),
+        h('button', { class: C.got === false ? 'on' : '', 'aria-pressed': String(C.got === false), onclick: function () { C.got = C.got === false ? null : false; render(); }, text: 'Missed it' }))));
+      var ta = h('textarea', { id: 'qzNote', placeholder: 'Note (needed for Fix: say what to change)', 'aria-label': 'Note', oninput: function (e) { C.note = e.target.value; } }); ta.value = C.note;
+      var three = h('div', { class: 'three' });
+      VERDICTS.forEach(function (v) { three.appendChild(h('button', { class: 'v-' + v[0] + (saved && saved.verdict === v[0] ? ' on' : ''), disabled: C.saving, onclick: function () { save(v[0]); }, text: v[1] })); });
+      sheet.appendChild(h('div', { class: 'stack', style: 'gap:8px' }, h('p', { class: 'label', text: saved ? 'Verdict (tap to change)' : 'Verdict' }), ta, three,
+        C.msg ? h('p', { class: 'msg small', role: 'alert', text: C.msg }) : null));
+    }
+    out.push(sheet);
+    var jump = h('div', { class: 'jump', role: 'group', 'aria-label': 'Jump to question' });
+    list.forEach(function (x, n) { var v = S.v[x.id];
+      jump.appendChild(h('button', { class: (v ? v.verdict : '') + (x.id === q.id ? ' here' : ''), 'aria-label': 'Question ' + (n + 1) + (v ? ', ' + v.verdict : ''),
+        onclick: function () { showCard(x.id); render(); window.scrollTo(0, 0); }, text: String(n + 1) })); });
+    out.push(jump); return out;
+  }
+  function viewDone() {
+    var list = roundQs(S.round), r = roundOf(S.round), t = tally(list); titleEl.textContent = r.name || S.round;
+    var dl = h('dl', { class: 'sum' }, h('dt', { text: 'Keep' }), h('dd', { class: 'v-keep', text: String(t.keep) }), h('dt', { text: 'Fix' }), h('dd', { class: 'v-fix', text: String(t.fix) }),
+      h('dt', { text: 'Bin' }), h('dd', { class: 'v-bin', text: String(t.bin) }), h('dt', { text: 'You got' }), h('dd', { text: t.asked ? t.got + ' of ' + t.asked : 'not recorded' }),
+      h('dt', { text: 'Time proofing' }), h('dd', { text: mins(t.ms) }));
+    return [h('div', { class: 'sheet' }, h('h2', { text: 'Pens down. Round proofed.' }), dl, h('p', { class: 'small soft', text: 'Everything is saved. You can reopen the round to change a verdict.' })),
+      h('div', { class: 'pair' }, h('button', { onclick: function () { S.view = 'card'; showCard(list[0].id); render(); }, text: 'Review round' }), h('button', { class: 'reveal', onclick: goHome, text: 'All rounds' }))];
+  }
+  function render() {
+    var a = document.activeElement, keepId = a && (a.id === 'qzNote' || a.id === 'qzAns') ? a.id : null, keep = keepId ? [a.selectionStart, a.selectionEnd] : null, nodes;
+    if (S.dead) nodes = [h('div', { class: 'notice stack' }, h('h2', { text: 'The questions could not be loaded' }), h('p', { class: 'soft', text: S.dead }))];
+    else if (!S.loaded) nodes = [h('p', { class: 'soft', text: 'Fetching the questions…' })];
+    else nodes = S.view === 'card' ? viewCard() : S.view === 'done' ? viewDone() : viewHome();
+    app.textContent = ''; nodes.forEach(function (n) { if (n) app.appendChild(n); });
+    if (keep) { var t = document.getElementById(keepId); if (t) { t.focus(); try { t.setSelectionRange(keep[0], keep[1]); } catch (e) {} } }
+  }
+  fetch('/api/quiz').then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); }).then(function (d) {
+    S.rounds = d.rounds || []; S.qs = d.questions || []; S.v = d.verdicts || {}; S.loaded = true; render();
+  }, function (e) { S.dead = 'Reopen the page to try again (' + ((e && e.message) || 'error') + ').'; render(); });
+})();
+</script>`);
 }
