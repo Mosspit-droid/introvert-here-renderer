@@ -163,7 +163,7 @@ async function route(request, env, ctx) {
         }
         return html(dorisPage(await catalog(env), false, await dorisUnlocked(env, cookie(request, "ih_doris"))));
       }
-      if (path === HUB.path + "/silent-night" && isPreview(env)) {   // preview only until Barry says it goes live (1 Dec)
+      if (path === HUB.path + "/silent-night") {   // live since 2 Dec (Barry)
         const u = url.searchParams.get("unlock");   // preview: ?unlock=PREVIEW-SILENT opens the whole game, for testers
         if (u && (await snUnlocked(env, u))) {
           const r = html(silentPage(await catalog(env), true));
@@ -990,7 +990,7 @@ function sitemap(cat) {
     for (const d of c.designs) for (const t of Object.keys(d.garments)) add(pre + "/p/" + productSlug(d, t));
     for (const id of Object.keys(DIGITAL)) if (dShown(id)) add(pre + "/d/" + DIGITAL[id].slug);
   }
-  for (const p of ["", "/look-busy", "/excuses", "/newsletter", "/spot", "/paper", "/aunt-doris", "/vote"]) add(HUB.path + p);
+  for (const p of ["", "/look-busy", "/excuses", "/newsletter", "/spot", "/paper", "/silent-night", "/aunt-doris", "/vote"]) add(HUB.path + p);
   for (const p of ["/terms", "/returns", "/privacy", "/contact"]) add(p);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...urls].map((u) => `<url><loc>${esc(u)}</loc><lastmod>${today}</lastmod></url>`).join("\n")}\n</urlset>\n`;
 }
@@ -999,8 +999,8 @@ function sitemap(cat) {
 // games are saved on install so they work offline. Checkout, basket, downloads and APIs are never cached.
 const MANIFEST = { name: "Introvert Here", short_name: "Introvert Here", description: "Clothing and distractions for introverts.", start_url: "/?source=app", scope: "/", display: "standalone", background_color: "#121211", theme_color: "#121211",
   icons: [{ src: "/s/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" }, { src: "/s/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] };
-const SW_JS = `const V='ih-v1',GAMES=['/uk/escape-room','/uk/escape-room/excuses','/uk/escape-room/look-busy','/uk/escape-room/spot','/uk/escape-room/escape-the-party','/uk/escape-room/aunt-doris'];
-const NEVER=/^\\/(api|dl)\\/|\\/(basket|thanks)$|^\\/uk\\/escape-room\\/aunt-doris\\/unlocked/;
+const SW_JS = `const V='ih-v2',GAMES=['/uk/escape-room','/uk/escape-room/excuses','/uk/escape-room/look-busy','/uk/escape-room/spot','/uk/escape-room/paper','/uk/escape-room/silent-night','/uk/escape-room/aunt-doris'];
+const NEVER=/^\\/(api|dl)\\/|\\/(basket|thanks)$|^\\/uk\\/escape-room\\/(aunt-doris|silent-night)\\/unlocked/;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(GAMES.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin||NEVER.test(u.pathname))return;
@@ -2182,7 +2182,7 @@ const DIGITAL = {
     online: { gbp: 499, usd: 599, cad: 799, aud: 899, nzd: 999 }, game: { path: "/aunt-doris", api: "/api/doris-checkout", free: "play Part One free" } },
   // Silent Night (Barry, 2 Dec): preview only until he puts it live. Prices agreed 2 Dec. The PDF goes into R2 under
   // digital/silent-night/ once Barry approves the final gamebook.
-  "silent-night": { code: "ID-00003", slug: "silent-night-no-exit-in-sight-id-00003", name: "Silent Night, No Exit in Sight", sub: "Printable escape room · screen-free", etsy: ETSY_SHOP, previewOnly: true,
+  "silent-night": { code: "ID-00003", slug: "silent-night-no-exit-in-sight-id-00003", name: "Silent Night, No Exit in Sight", sub: "Printable escape room · screen-free", etsy: ETSY_SHOP,
     price: { gbp: 1699, usd: 2199, cad: 2999, aud: 3299, nzd: 3699 },
     pics: ["sn-l1", "sn-l2", "sn-l3", "sn-l4", "doris-l5", "doris-l6"],
     lede: "The office Christmas party. Five floors. One fire exit. Everyone wants a word.",
@@ -2455,7 +2455,7 @@ var buy=$('#dzcf');if(buy){var go2=$('#dzgo');if(go2)go2.addEventListener('click
 // in paper crowns. Every wrong answer brings them a step closer (frames sn-1 to sn-5); a wrong answer at the fifth is
 // "Cornered" (sn-cornered.png, +5 minutes). 25 main puzzles and 7 optional side puzzles over five floors; each floor
 // has a boss puzzle. (Finding Hoodini in each floor's picture was tried and dropped: Barry, 2 Dec.)
-// Built a floor at a time on the preview (/uk/escape-room/silent-night, preview only until Barry says otherwise).
+// Built a floor at a time on the preview; live at /uk/escape-room/silent-night since 2 Dec (Barry).
 // Floors one (the party: puzzles 1 to 5, side puzzle A), two (the kitchen: 6 to 10, B) and three (the meeting rooms: 11 to 15, C) four (the stairs: 16 to 20, D) and five (reception: 21 to 25, E) are built: the whole game. The floor bosses' kit items spell the front door code, HOME. The art is Barry's (ChatGPT): R2 site/sn-*.
 // All wording is a draft for Barry.
 const SN_N = 25;
@@ -2851,11 +2851,10 @@ div.abc{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;margin:8px 0;f
 }
 
 // ---------------- The bookcase: paper escape rooms (Barry, 2 Dec) ----------------
-// Tapping the bookcase in the room opens this shelf, newest first. Silent Night shows only on the preview until Barry
-// puts it live.
+// Tapping the bookcase in the room opens this shelf, newest first. Silent Night went live on 2 Dec.
 function paperPage(env) {
   const rooms = [
-    isPreview(env) && { href: HUB.path + "/silent-night", img: ["/s/sn-title-ih.png?v=1", 1200, 662], name: "Silent Night, No Exit in Sight", tag: "New",
+    { href: HUB.path + "/silent-night", img: ["/s/sn-title-ih.png?v=1", 1200, 662], name: "Silent Night, No Exit in Sight", tag: "New",
       line: "The office Christmas party. Five floors, twenty-five puzzles, one fire exit, and everyone wants to know what you’re doing for Christmas.", meta: "Floor one free · about 75 minutes · £6.99 for the rest" },
     { href: HUB.path + "/aunt-doris", img: ["/s/doris-title.png?v=1", 1200, 662], name: "Escape From Aunt Doris",
       line: "Your cousin Gareth’s housewarming. Somewhere in the house is Gareth’s mum, and she wants a hug.", meta: "Part one free · about an hour · £4.99 for the rest" },
