@@ -172,6 +172,7 @@ async function route(request, env, ctx) {
         return html(silentPage(await catalog(env), await snUnlocked(env, cookie(request, "ih_silent"))));
       }
       if (path === HUB.path + "/silent-night/unlocked") return await snThanks(env, url);
+      if (path === HUB.path + "/silent-night/paper" && isPreview(env)) return html(silentPage(null, "paper"));   // preview only: the screen-free gamebook (saved as a PDF)
       if (path === HUB.path + "/aunt-doris/unlocked") return await dorisThanks(env, url);
       if (path === HUB.path + "/aunt-doris/print" && isPreview(env)) return html(dorisPage(null, true));   // preview only: it's the paid booklet
       if (path === HUB.path + "/aunt-doris/paper" && isPreview(env)) return html(dorisPage(null, "paper"));   // preview only: the screen-free Etsy edition
@@ -1842,7 +1843,7 @@ function dzPrintDoc(steps, opt = {}) {
 <p>Get one wrong and Aunt Doris takes a step closer. Get the same puzzle wrong four times and she hugs you. You’ve been warned.</p><p>Stuck? The checker has hints. The second one gives you the answer, so only press it if you mean it.</p>
 <p class="small">You’ll need: a pen, this booklet, a phone, and somewhere nobody will talk to you.</p></section>`;
   if (opt.how) how = opt.how;
-  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Escape From Aunt Doris | Introvert Here</title><meta name="robots" content="noindex">
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>${opt.title || "Escape From Aunt Doris"} | Introvert Here</title><meta name="robots" content="noindex">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Creepster&display=swap" rel="stylesheet"><style>
 @page{size:A4;margin:16mm 15mm}*{box-sizing:border-box}body{margin:0;font:400 11.5pt/1.5 Montserrat,sans-serif;color:#1d1a17;background:#fff}
 .pz{break-before:page;padding:0}.pz:first-child{break-before:auto}h1,h2{text-transform:uppercase;letter-spacing:.02em}h2{font-size:17pt;margin:4px 0 10px}
@@ -1863,7 +1864,7 @@ function dzPrintDoc(steps, opt = {}) {
 .how .big{font-size:20pt;font-weight:800;text-align:center;margin:8mm 0}.how{padding-top:10mm}.small{font-size:9.5pt;color:#6b6258}
 .foot{position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:8pt;color:#9a9184}
 ${opt.css || ""}
-</style></head><body>${body.replace(/(<section class="box pz chap" data-intro>[^]*?<\/section>)/, (m) => m.replace('src="/s/doris-title.png?v=1"', 'src="/s/doris-title-light.png?v=1"') + how)}<div class="foot">Escape From Aunt Doris · © Introvert Here (Mosspit Studios) · For your own use</div></body></html>`;
+</style></head><body>${body.replace(/(<section class="box pz chap" data-intro>[^]*?<\/section>)/, (m) => m.replace('src="/s/doris-title.png?v=1"', 'src="/s/doris-title-light.png?v=1"') + how)}<div class="foot">${opt.title || "Escape From Aunt Doris"} · © Introvert Here (Mosspit Studios) · For your own use</div></body></html>`;
 }
 // ---- The screen-free edition for Etsy (Barry, 28 Nov): no website, no phone. It works like a gamebook: the booklet is
 // numbered in entries, shuffled, starting at entry 1. Each puzzle's answer is looked up in the Answer index at the back,
@@ -2464,7 +2465,8 @@ const SN_RIDES = [["Shared", "£6", "Riding with 2 others going your way: Linda,
 const SN_SONGS = ["▒▒▒▒▒▒ Night", "Deck the ▒▒▒▒▒", "▒▒ on the Housetop", "Frosty the ▒▒▒▒▒▒▒", "The ▒▒▒▒▒ and the Ivy"];
 // Answers, what each puzzle leaves you with (kit), wrong-answer lines and two hints each. Keys: puzzle numbers, and
 // A to G for the side puzzles.
-const SN_P_JS = String.raw`var P={
+// The game data as real objects (the worker can't evaluate code from a string), and as the script text the page uses.
+const SN_PT = (function () { var P={
 1:{a:/^6$/,got:['Name badge','Badge 6 on. It says HUUDONO. Nobody will know it’s you. Nobody ever knows it’s you.'],no:['That’s someone else’s. They’ll want it back. And a chat.','Not yours. Close, but HR are consistent, if nothing else.','No. Work out what the system did to DAVE.'],h:['Compare DAVE with DEVI. What happened to each vowel? Do the same to HOODINI.','Every vowel moves one along: A to E, E to I, I to O, O to U, U to A. HOODINI comes out as HUUDONO: badge 6.']},
 2:{a:/^NOBODYNOTICES$/,got:['Paper crown','Crown on. In a paper crown, everyone looks the same: slightly ashamed. You blend right in.'],no:['Linda waits. “No, that’s not it. Read it properly!”','Linda laughs anyway. She laughs at everything. It doesn’t help.','No. The wrapper tells you exactly what the printer did.'],h:['The wrapper should say HATS INSIDE. Find H and J on a keyboard. Where is each printed letter, compared with the real one?','Every letter was printed as the key to its right. Move them all one key left: NOBODY NOTICES.']},
 3:{a:/^SUE$/,got:['Unopened present','It’s from Sue. You now know which way not to walk for the rest of the night. You put it in your bag unopened. You’ll say you loved it.'],no:['They’re nowhere near you. Whoever it really is, they’re getting closer.','No. Linda checks her list and shakes her head.','Not quite. Go round the circle one person at a time.'],h:['Write the circle out: You, then Dave, then Priya, then whoever Priya bought for, who bought for Gary.','Linda and Sue are the gaps either side of Gary, and Linda isn’t buying for you. You, Dave, Priya, Linda, Gary, Sue, back to you. Sue.']},
@@ -2507,11 +2509,15 @@ var TALKS={10:[["Have you got a sec? Just a quick word.",[["Sure!",0,"“Great!�
  24:[["Evening! Been anywhere nice?",[["Oh, it was brilliant, actually, there was this conga—",0,"“A conga! Go on!” Pat turns the radio down."],["Work do.",1,"“Ah. Say no more.” Pat turns the radio up a notch."],["Where have you been?",0,"Pat tells you. All of it. Since 1986."]]],
  ["Doing much for Christmas?",[["Seeing family. Loads of them!",0,"“Ooh, how many? I’ve got eleven grandkids, me...”"],["Not sure yet.",0,"“Not sure? Everyone’s down the Fox and Hounds tonight. I could turn round?”"],["Sleeping.",1,"“Fair enough,” says Pat, nodding slowly. Approving."]]],
  ["Mind if I put the football on?",[["Go ahead.",1,"Pat does. Pat is happy. You are invisible."],["Who’s playing?",0,"Big mistake. Pat explains the whole league."],["I don’t really follow football.",0,"“Don’t FOLLOW it?” Pat turns round in the seat. Eyes on the road, please."]]],
- ["Here we are! Want me to wait while you find your keys?",[["Yes, please!",0,"Pat waits, engine running, and starts telling you about a hip operation."],["Could you walk me to the door?",0,"Pat could. Pat does. Pat tells you about the hip."],["Thanks, I’m fine.",1,"“Merry Christmas, then!” And Pat is gone, into the snow."]]]]},tk={};`;
+ ["Here we are! Want me to wait while you find your keys?",[["Yes, please!",0,"Pat waits, engine running, and starts telling you about a hip operation."],["Could you walk me to the door?",0,"Pat could. Pat does. Pat tells you about the hip."],["Thanks, I’m fine.",1,"“Merry Christmas, then!” And Pat is gone, into the snow."]]]]},tk={};
+return [P, TALKS]; })();
+function jsLit(v) { if (v instanceof RegExp) return v.toString(); if (Array.isArray(v)) return "[" + v.map(jsLit).join(",") + "]"; if (v && typeof v === "object") return "{" + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ":" + jsLit(x)).join(",") + "}"; return JSON.stringify(v); }
+const SN_P_JS = "var P=" + jsLit(SN_PT[0]) + ";var TALKS=" + jsLit(SN_PT[1]) + ",tk={};";
 function silentPage(cat, full) {
-  const lock = (ph, num) => `<div class="lock">${PARTY_LOCK}<form><input name="a" autocomplete="off" autocapitalize="characters" ${num ? 'inputmode="numeric"' : ""} placeholder="${ph}" aria-label="Your answer"><button class="btn" type="submit">Try it</button></form></div>`;
-  const meter = `<div class="dm" data-lv="0"><div class="dmf"><img src="/s/sn-1.png?v=1" alt="The horde"></div><p class="dml">Someone has spotted you.</p></div>`;
-  const tail = (side) => `<p class="say" role="status" aria-live="polite"></p><div class="got"></div><div class="hints"></div><p style="text-align:center" class="hintp"><button class="btn ghost hint" type="button">Hint, please</button>${side ? ` <button class="btn ghost skip" type="button">Skip this one</button>` : ""}</p><p class="next"><button class="btn go" type="button">Carry on</button></p>`;
+  const paper = full === "paper";
+  const lock = paper ? () => `<p class="ans"><b>Your answer</b><span></span></p>` : (ph, num) => `<div class="lock">${PARTY_LOCK}<form><input name="a" autocomplete="off" autocapitalize="characters" ${num ? 'inputmode="numeric"' : ""} placeholder="${ph}" aria-label="Your answer"><button class="btn" type="submit">Try it</button></form></div>`;
+  const meter = paper ? "" : `<div class="dm" data-lv="0"><div class="dmf"><img src="/s/sn-1.png?v=1" alt="The horde"></div><p class="dml">Someone has spotted you.</p></div>`;
+  const tail = paper ? () => `<p class="chk"></p>` : (side) => `<p class="say" role="status" aria-live="polite"></p><div class="got"></div><div class="hints"></div><p style="text-align:center" class="hintp"><button class="btn ghost hint" type="button">Hint, please</button>${side ? ` <button class="btn ghost skip" type="button">Skip this one</button>` : ""}</p><p class="next"><button class="btn go" type="button">Carry on</button></p>`;
   const pz = (n, floor, title, h, body) => `<section class="box pz" data-n="${n}" hidden><p class="step">${floor} · ${n} of ${SN_N} · ${title}</p>${meter}<h2>${h}</h2>${body}${tail()}</section>`;
   const side = (k, floor, title, h, body) => `<section class="box pz side" data-n="${k}" hidden><p class="step">${floor} · Side puzzle (optional) · ${title}</p>${meter}<h2>${h}</h2>${body}${tail(1)}</section>`;
   // a floor's title card: the floor's picture, with Hoodini hiding in it somewhere
@@ -2647,6 +2653,7 @@ ${gameTee(cat || { designs: [], garmentOrder: [] }, ["IH-00012", "IH-00010", "IH
 <details class="dzhave"><summary>Already bought it? Enter your code</summary><form id="sncf"><input id="snci" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" aria-label="Your unlock code"><button class="btn ghost" type="submit">Unlock</button></form><p class="say" id="sncm"></p></details></section>`;
     steps.splice(k, steps.length - k - 1, pay);
   }
+  if (paper) return snPaperDoc(steps);
   const hug = `<div class="hug" id="hug" hidden role="dialog" aria-label="Cornered"><div class="in"><div class="hugpic snc"><img src="/s/sn-cornered.png?v=1" alt="Hoodini pressed against the wall while four grinning colleagues in paper crowns crowd round him with a cracker, mince pies and a question."></div><p class="ttl">Cornered.</p><p>“So! What are you up to for Christmas? Going anywhere nice? Seeing family? How many? What are you having? Turkey? We’re doing a goose this year...”</p><p>Five minutes later, someone’s crown catches fire on a candle and you slip away.</p><p class="note">+5 minutes on your time</p><p><button class="btn" type="button" id="hugok">Edge away</button></p></div></div><div class="hug kitd" id="kitd" hidden role="dialog" aria-label="Your kit"><div class="in"><h2>Your kit</h2><div id="kitl"></div><p style="text-align:center;margin:0"><button class="btn" type="button" id="kitok">Back to it</button></p></div></div>`;
   return page("Silent Night, No Exit in Sight", `${PRESENTS_HTML()}<div class="dz sn">${steps.join("")}${hug}<p class="note"><a href="${HUB.path}">← Back to the room</a></p></div>`, { nav: "hub", font: "Creepster", noindex: true, desc: "Silent Night, No Exit in Sight: an escape room for introverts, set at the office Christmas party.", script: `
 (function(){var $=function(q,r){return (r||document).querySelector(q)},$$=function(q,r){return [].slice.call((r||document).querySelectorAll(q))};
@@ -2707,6 +2714,125 @@ var sg=$('#sngo');if(sg){sg.addEventListener('click',function(){tick();save();sg
  $('#sncf').addEventListener('submit',function(e){e.preventDefault();fetch('/api/silent-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:$('#snci').value})}).then(function(r){return r.json()}).then(function(o){if(o.ok){tick();save();try{sessionStorage.setItem('ih_silent_go','1')}catch(_){}location.reload()}else $('#sncm').textContent=o.error}).catch(function(){$('#sncm').textContent='Couldn’t check that just now. Try again.'})})}
 ${PRESENTS_JS}
 ihPresents('silentgame',st.at>0||!!go)})();` });
+}
+
+// ---------------- Silent Night: the screen-free gamebook (Barry, 2 Dec) ----------------
+// Like the Aunt Doris paper edition: numbered entries, shuffled, starting at entry 1; every answer is looked up in the
+// Answer index at the back, which sends you to the right entry or to the horde (tick a box on the horde meter; the fifth
+// tick on one puzzle and you're Cornered: five minutes on your time). Conversations become A, B or C. Side puzzles can be
+// skipped. Hints at the back, upside down. 1 to 6 players. Saved as a PDF from /silent-night/paper (preview only).
+const SN_PAPER_ANSWERS = {
+  1: ["6", ["1", "2", "3", "4", "5", "7", "8"]], 2: ["NOBODY NOTICES", ["HATS INSIDE", "MOBODY MOTICES", "NOBODY CARES", "BOBODY BOTICES", "LEAVE EARLY"]],
+  3: ["SUE", ["DAVE", "LINDA", "PRIYA", "GARY"]], A: ["SHUSH", ["NHUSH", "SHHHH", "QUIET", "SNUSH", "SHUSS"]], 4: ["247", ["243", "244", "245", "246", "248", "249"]],
+  5: ["2476", ["2467", "6247", "247", "2436", "2456"]], 6: ["615", ["625", "614", "616", "515", "715", "624"]], 7: ["GARY", ["DAVE", "LINDA", "PRIYA", "SUE", "BRIAN"]],
+  B: ["8", ["1", "2", "3", "4", "5", "6", "7"]], 8: ["EXIT", ["ETXI", "IXET", "TEXI", "EXTI", "OXIT"]],
+  9: ["GO NOW NOBODY WILL NOTICE", ["GO NOW", "JUST RIGHT HONESTLY WHO YOU’LL", "ENJOY JEALOUS KNOWS FIX HOW", "LINDA GARY SUE DAVE PRIYA"]],
+  11: ["4", ["1", "2", "3", "5"]], 12: ["417", ["471", "714", "147", "741", "174"]], C: ["6", ["1", "2", "3", "4", "5", "7", "8"]],
+  13: ["STAIRS", ["STAIRWAY", "SYNERGY", "STRAIR", "LIFT", "SSBRIP"]], 14: [["I NEED TO GO", "I NEED 2 GO"], ["EYE KNEE TWO GO", "I KNEED TO GO", "I NEED TO STOP", "EYE NEEDY TWO GO"]],
+  15: ["FAMILY", ["PASSION", "LEVERAGE", "JOURNEY", "GOING FORWARD", "BANDWIDTH", "SYNERGY", "DEEP DIVE", "TEAM"]], 16: ["417", ["471", "714", "147", "741"]],
+  17: ["FOX AND HOUNDS", ["RED LION", "THE RED LION", "FOX AND HOUND", "FOX AND DOGS", "DOG AND FOX"]], D: ["HOODIE", ["HIDDEN", "HOODED", "HOODIES", "HOODLE"]],
+  18: ["TINSEL", ["LISTEN", "ENLIST", "INLETS", "SILENT", "TINSLE"]], 19: ["BEHIND THE BINS", ["BEHIND THE BIN", "BEHIND THE DOOR", "BEGIND THE BINS", "BEHIND THE BAND"]],
+  21: ["HUUDONO", ["HOODINI", "HUUDINI", "HOODONO", "HUADUNU", "HUDDONO"]], 22: [["FOOTSTEPS", "STEPS"], ["BREATHS", "STAIRS", "PHOTOS", "FINGERPRINTS", "TRACKS", "MEMORIES"]],
+  E: ["KEVIN", ["RUDOLPH", "DASHER", "DANCER", "PRANCER", "VIXEN", "COMET", "CUPID", "DONNER", "BLITZEN"]], 23: ["4", ["1", "2", "3", "5"]],
+  25: ["HOME", ["HOOD", "EXIT", "OMEH", "HMOE", "SOFA"]],
+};
+// What to write in your kit, where the item's name alone won't remind you later
+const SN_KIT_NOTE = { 1: "badge 6, says HUUDONO", 4: "ticket 247", 12: "417" };
+const SN_PAPER_HORDE = ["Someone at the buffet raises a plastic cup at you. You’ve been spotted.", "A few paper crowns turn your way.", "Linda’s voice, somewhere close: “Has anyone seen Huudono?”",
+  "They’re shuffling over, paper plates out, smiling.", "Someone’s holding a cracker in your direction. They want you to pull it.", "Gary waves. Gary is coming over. Gary has a story.",
+  "A conga line changes course. Towards you.", "Somebody says your name. Well, HUUDONO. Close enough."];
+function snPaperDoc(steps) {
+  const [P, TALKS] = SN_PT;
+  const intro = steps[0].replace('src="/s/sn-title-ih.png?v=1"', 'src="/s/sn-title-ih-light.png?v=1"'), seq = [];
+  for (const h of steps.slice(1)) {
+    if (/data-end/.test(h)) continue;
+    const m = /data-n="(\w+)"/.exec(h);
+    if (m) seq.push({ k: "p" + m[1], n: m[1], html: h, side: /class="box pz side"/.test(h), talk: /class="box pz talk"/.test(h) });
+    else seq.push({ k: "c" + seq.filter((x) => x.k[0] === "c").length, html: h, floor: /data-floor/.test(h) });
+  }
+  // talks become multiple choice: the answer is the letters of the right replies
+  const talkAns = {}; Object.entries(TALKS).forEach(([n, T]) => { talkAns[n] = T.map((q) => "ABC"[q[1].findIndex((o) => o[1])]).join(""); });
+  const answers = { ...SN_PAPER_ANSWERS };
+  Object.entries(talkAns).forEach(([n, a]) => { const w = new Set(); for (let i = 0; i < a.length; i++) for (const L of "ABC") if (L !== a[i] && w.size < 6) w.add(a.slice(0, i) + L + a.slice(i + 1)); answers[n] = [a, [...w]]; });
+  const keys = seq.slice(1).map((x) => x.k); seq.filter((x) => x.n).forEach((x) => { if (x.n !== String(SN_N)) keys.push("r" + x.n); });
+  SN_PAPER_HORDE.forEach((_, i) => keys.push("h" + i)); keys.push("corner");
+  let seed = 1201; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const order = keys.map((k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const isFull = (k) => /^p|^corner$/.test(k) || (/^c/.test(k) && seq.find((x) => x.k === k).floor);
+  { const full = order.filter(isFull), short = order.filter((k) => !isFull(k)); order.length = 0;
+    while (full.length || short.length) { order.push(...full.splice(0, 3), ...short.splice(0, 4)); } }
+  order.push("end");
+  const no = { c0: 1 }; order.forEach((k, i) => { no[k] = i + 2; });
+  const nextOf = (k) => { const i = seq.findIndex((x) => x.k === k); return i + 1 < seq.length ? seq[i + 1].k : "end"; };
+  const turn = (k) => `<p class="turn">Turn to <b>${no[k]}</b>.</p>`;
+  const entry = (k, cls, inner) => `<section class="ent ${cls}"><div class="eno">${no[k]}</div>${inner}</section>`;
+  const E = {};
+  seq.forEach((x) => {
+    if (!x.n) { E[x.k] = entry(x.k, x.floor ? "full" : "short chapent", x.html.replace(/<div class="report"><\/div>/, `<p class="small">Floor done. Note the time on your party report, if you like.</p>`).replace(/<\/section>\s*$/, turn(nextOf(x.k)) + "</section>")); return; }
+    let h = x.html;
+    if (x.talk) h = h.replace('<div class="tk"></div>', `<p>For each thing ${x.n === "24" ? "Pat says" : "he says"}, pick a reply. Your answer is the four letters of your replies, in order.</p>` +
+      TALKS[x.n].map(([line, opts]) => `<div class="txt"><small>${esc(h.match(/data-who="(\w+)"/)[1])}</small>${esc(line)}</div><ol class="abc" type="A">${opts.map((o) => `<li>${esc(o[0])}</li>`).join("")}</ol>`).join(""));
+    h = h.replace('<p class="chk"></p>', `<p class="chk">Find your answer under <b>${x.side ? "Side puzzle " + x.n : "Puzzle " + x.n}</b> in the Answer index at the back. It tells you where to turn. If your answer isn’t there, it’s wrong.${x.side ? ` <b>Rather skip it? Turn to ${no[nextOf(x.k)]}.</b>` : ""}</p>`);
+    E[x.k] = entry(x.k, "full", h);
+    if (x.n === String(SN_N)) return;
+    const g = P[x.n];
+    E["r" + x.n] = entry("r" + x.n, "short", x.side ? `<p class="pt">Side puzzle ${x.n}: correct</p><h3>${esc(g.side)}.</h3><p class="small">Tick side puzzle ${x.n} on your party report.</p>${turn(nextOf(x.k))}`
+      : `<p class="pt">Puzzle ${x.n}: correct</p><h3>Added to your kit: ${esc(g.got[0])}</h3><p>${esc(g.got[1])}</p><p class="small">Write <b>${esc(g.got[0])}</b>${SN_KIT_NOTE[x.n] ? ` (${SN_KIT_NOTE[x.n]})` : ""} next to puzzle ${x.n} in your kit.</p>${turn(nextOf(x.k))}`);
+  });
+  SN_PAPER_HORDE.forEach((line, i) => { E["h" + i] = entry("h" + i, "short horde", `<p class="pt">Wrong</p><p class="dz-line">${line}</p><p>Tick one box for this puzzle on your horde meter. If that was the fifth tick, turn to <b>${no.corner}</b>. If not, go back and try again.</p>`); });
+  E.corner = entry("corner", "full", `<section class="box pz chap"><h2>Cornered.</h2><img class="hugimg" src="/s/sn-cornered.png?v=1" alt=""><p>“So! What are you up to for Christmas? Going anywhere nice? Seeing family? How many? What are you having? Turkey? We’re doing a goose this year...”</p><p>Five minutes later, someone’s crown catches fire on a candle and you slip away.</p><p><b>Add five minutes to your time, and tick “Cornered” on your party report.</b> Rub out the ticks for this puzzle, then go back and try again.</p></section>`);
+  E.end = entry("end", "full", `<section class="box pz chap"><h2>You’re home.</h2><img class="dzpic" src="/s/sn-home.jpg?v=2" alt=""><p>Door locked. Kettle on. Hood up. The sign goes on the handle: DO NOT DISTURB. Across the road, the curtain falls back. Nobody knows you’ve gone.</p>
+<p>Write down the time, then fill in your party report.</p><p>And then your phone buzzes.</p><div class="txt"><small>Team chat · 47 new messages</small>Same again next year?! 🎉🎉</div><p style="font-family:Creepster,Montserrat;font-size:34pt;color:#c3161c;margin-top:8mm">They’ll be back.</p></section>`);
+  const ents = [E.c0, ...order.map((k) => E[k])];
+  // the Answer index
+  let hi = 0;
+  const idx = seq.filter((x) => x.n).map((x) => { const [right, wrong] = answers[x.n], R = [].concat(right);
+    const rows = [...R.map((a) => [a, x.n === String(SN_N) ? "end" : "r" + x.n]), ...wrong.map((w) => [w, "h" + (hi++ % SN_PAPER_HORDE.length)])].sort((a, b) => a[0].localeCompare(b[0], "en", { numeric: true }));
+    return `<div class="ix"><b>${x.side ? "Side puzzle " + x.n : "Puzzle " + x.n}</b>${rows.map(([a, k]) => `<span>${esc(a)} <i>→ ${no[k]}</i></span>`).join("")}</div>`; }).join("");
+  const index = `<section class="box pz backsec"><h2>Answer index</h2><p class="small">Find the puzzle, find your answer, turn to that entry. If your answer isn’t listed, it’s wrong: tick a box on your horde meter and try again.</p><div class="ixs">${idx}</div></section>`;
+  const talkHint = (n) => P[n].h[0];
+  const hintRows = seq.filter((x) => x.n).map((x) => { const h = P[x.n].h; return `<div class="hn"><b>${x.side ? "Side puzzle " + x.n : "Puzzle " + x.n}</b><p>1. ${esc(h[0])}</p><p>2. The answer: ${esc(x.talk ? talkAns[x.n] + " (" + h[1] + ")" : h[1])}</p></div>`; });
+  const hints = [0, 10, 20].map((a) => `<section class="box pz backsec"><div class="upside"><h2>Hints</h2><p class="small">Only read the second hint if you mean it.</p>${hintRows.slice(a, a + 10).join("")}</div></section>`).join("");
+  const rowsOf = seq.filter((x) => x.n);
+  const meter = `<section class="box pz meter"><h2>Your horde meter</h2><p class="small">A wrong answer: tick a box for that puzzle. The fifth tick on one puzzle means you’re Cornered: turn to <b>${no.corner}</b>.</p>
+<table class="dzm"><tr><th>Puzzle</th><th colspan="5">The horde</th><th class="kh">Your kit</th></tr>${rowsOf.map((x) => `<tr><td>${x.side ? "Side " + x.n : x.n}</td><td>☐</td><td>☐</td><td>☐</td><td>☐</td><td>☐ <small>cornered</small></td><td class="kl">${x.side || x.n === String(SN_N) ? "" : "&nbsp;"}</td></tr>`).join("")}</table></section>
+<section class="box pz meter"><h2>Your party report</h2><table class="rep"><tr><td>Start time</td><td></td></tr><tr><td>Finish time</td><td></td></tr><tr><td>Times cornered (5 minutes each)</td><td></td></tr><tr><td>Your time</td><td></td></tr><tr><td>Hints used</td><td></td></tr></table>
+<p><b>Side puzzles done</b> &nbsp; ☐ A &nbsp; ☐ B &nbsp; ☐ C &nbsp; ☐ D &nbsp; ☐ E</p><p class="small">Playing as a group? <b>Most talkative player:</b> ______________________ (penalty applied)</p>
+<h3>Your grade</h3><ul class="clues"><li><b>Ghosted the lot of them:</b> never cornered, and fewer than four ticks in total.</li><li><b>Noticed, but not caught:</b> never cornered.</li><li><b>Seen, and spoken to:</b> cornered at least once.</li></ul></section>`;
+  const how = `<section class="box pz how"><h2>How to play</h2><p>Twenty-five puzzles, five floors, one fire exit. No website, no app, no phone. Just this booklet, a pen and a clock.</p>
+<p><b>The booklet is numbered in entries, not pages, and they’re shuffled.</b> Each entry tells you where to go next. Start at <b>entry 1</b>.</p>
+<p><b>Solved a puzzle?</b> Find your answer under that puzzle in the Answer index at the back. It tells you which entry to turn to. If your answer isn’t listed, it’s wrong.</p>
+<p><b>Right answers</b> carry on the story and add something to your kit. Write it down on the horde meter page: you’ll need it.</p>
+<p><b>Wrong answers</b> bring the horde a step closer. Tick a box for that puzzle on the horde meter. Five ticks on one puzzle and you’re Cornered.</p>
+<p><b>Side puzzles</b> are optional. Skip them if you like, but they go on your party report.</p>
+<p><b>Stuck?</b> The hints at the back are printed upside down, so you don’t read one by accident. The second hint for each puzzle gives you the answer.</p>
+<p class="small">You’ll need: this booklet, a pen, a clock, and somewhere nobody will talk to you. Write down the time, then turn to entry 1.</p></section>
+<section class="box pz how"><h2>Playing as a group</h2><p class="big" style="font-size:16pt">1 to 6 players. Ideally 1.</p>
+<p>An escape room for introverts is best played alone. It also works with up to six people you’re related to.</p>
+<ul class="clues"><li><b>Print it and spread it out.</b> One person reads the entry out loud. Everyone works on the puzzle.</li><li><b>The horde meter is shared.</b> Anyone’s wrong answer brings the horde closer, so agree before you look anything up.</li><li><b>Side puzzles are a good job for someone else</b> while the rest of you carry on.</li><li><b>One person keeps the kit.</b> Things you pick up on the fourth floor matter on the ground floor.</li><li><b>At the end,</b> vote for the Most talkative player. It goes on the party report.</li></ul></section>${meter}`;
+  const css = `.ent{break-inside:avoid}.ent.full{break-before:page;break-after:page}.ent .pz{break-before:auto!important}
+.ent.short{margin:0 0 7mm;padding:5mm 6mm 3mm;border:1px solid #d8d1c4;border-radius:6px}.ent.short h3{font-size:12pt;margin:2px 0 6px}
+.eno{float:right;margin:0 0 3mm 5mm;font:800 20pt Montserrat;color:#a7322d;border:2px solid #a7322d;border-radius:8px;padding:1px 9px;background:#fff}
+.ent.short .eno{font-size:15pt}.chapent .chap{padding-top:2mm;text-align:left}.chapent .chap h2{font-size:24pt}.turn{font-size:13pt;margin:6px 0 2px}.turn b{color:#a7322d}
+.horde{background:#fbf1f1}.dz-line{font-style:italic;color:#6b4a1f}.hugimg{display:block;margin:6mm auto;max-width:110mm;height:auto}
+.chap[data-intro] .dzpic{max-height:95mm;object-fit:contain}.ent.full .chap{padding-top:12mm}.ent.full .chap .dzpic{max-height:110mm;object-fit:contain}.backsec{break-before:page}.ixs{columns:2;column-gap:10mm}.ix{break-inside:avoid;margin:0 0 5mm}.ix b{display:block;color:#a7322d;font-size:10pt}
+.ix span{display:block;font-size:9.5pt;line-height:1.5}.ix i{font-style:normal;font-weight:800}.upside{transform:rotate(180deg)}.hn{margin:0 0 3.5mm;font-size:9pt}.hn p{margin:1px 0}
+.meter{break-before:page}.dzm{border-collapse:collapse;font-size:9pt;width:100%}.dzm td,.dzm th{border:1px solid #bdb4a5;padding:1.5px 5px;text-align:center}.dzm .kl{width:45%;text-align:left}.dzm .kh{width:45%}
+.rep{border-collapse:collapse;width:100%;margin:6mm 0}.rep td{border:1px solid #bdb4a5;padding:4mm 4mm}.rep td:first-child{width:55%;font-weight:700}
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}.badges div{border:1px solid #bdb4a5;border-top:8px solid #c3161c;border-radius:6px;padding:5px;text-align:center}.badges small{display:block;font-size:7pt;letter-spacing:.1em;color:#7a6f63}.badges b{display:block;font-size:12pt}.badges i{font-style:normal;font-weight:800;color:#a7322d;font-size:9pt}
+.slip{border:1px dashed #9a9184;border-radius:4px;padding:10px 14px;margin:10px auto;max-width:130mm;font:700 12pt/1.5 "Courier New",monospace}
+.kara{border:2px solid #1d1a17;border-radius:8px;padding:10px 12px 10px 34px;margin:10px 0;font:700 12pt/1.8 "Courier New",monospace}
+.mugs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}.mug{border:1px solid #9a9184;border-radius:6px 6px 12px 12px;padding:6px;text-align:center;font-size:8.5pt;display:flex;flex-direction:column;gap:3px}.mug.blue{background:#cfdcf3}.mug span{font-weight:800}
+.fnotes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.fnotes div{background:#f6e27a;padding:8px 10px;font-weight:600;font-size:10pt}.fnotes div:nth-child(even){background:#f7d3dd}.fnotes small{display:block;font-weight:800;opacity:.6}
+.lcard{border:1px solid #bdb4a5;padding:10px 14px;margin:10px 0}.lcard p{margin:0 0 7px}.lcard i{color:#7a6f63}
+.steam{margin:10px auto;max-width:120mm;padding:16px;text-align:center;border-radius:6px;background:#dbe4ea;color:#36475a;font:800 16pt/1.4 Montserrat;letter-spacing:.06em}
+.doors{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0}.doors div{border:2px solid #8fb4cc;border-radius:4px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;gap:6px;font-size:9pt}.doors b{color:#a7322d;font-size:14pt}.doors span{font-weight:800}.doors small{color:#6b6258}
+.slides{padding-left:20px}.slides li{margin:3px 0}.wb{border:5px solid #b8b8b0;border-radius:6px;padding:10px 14px;margin:10px auto;max-width:110mm;color:#1d3a8a;font:700 13pt/1.6 Montserrat}.wb ol{margin:4px 0 6px;padding-left:24px}.wb small{display:block;text-align:right;color:#a3241d;font-size:10pt}
+.bingo{border-collapse:collapse;margin:10px auto;width:120mm;table-layout:fixed}.bingo td{border:2px solid #1d1a17;padding:9px 4px;text-align:center;font-weight:800;font-size:10pt}
+div.abc{display:grid;grid-template-columns:repeat(13,1fr);gap:2px;margin:8px 0;font-size:8pt;text-align:center;color:#6b6258}div.abc span{border:1px solid #d8d1c4;border-radius:3px}div.abc b{display:block;color:#1d1a17;font-size:10pt}
+.deer{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}.deer span{border:1.5px solid #6b3e1f;border-radius:999px;padding:4px 10px;font-weight:800;font-size:10pt}
+.rides{display:grid;gap:5px;margin:10px 0}.rides div{display:grid;grid-template-columns:22px 1fr;gap:1px 8px;border:1px solid #d8d1c4;border-radius:6px;padding:6px 8px}.rides b{grid-row:span 2;color:#a7322d;font-size:14pt}.rides span{font-weight:800}.rides i{font-style:normal;color:#a7322d;margin-left:5px}.rides small{color:#6b6258}`;
+  return dzPrintDoc([intro, ...ents], { how, css, title: "Silent Night, No Exit in Sight" }).replace("</body>", index + hints + "</body>");
 }
 
 // ---------------- The bookcase: paper escape rooms (Barry, 2 Dec) ----------------
