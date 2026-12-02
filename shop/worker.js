@@ -2391,7 +2391,7 @@ function silentPage(cat) {
   const F1 = "Fourth floor";
   const steps = [
     `<section class="box pz chap" data-intro><h1 class="tlogo"><img src="/s/sn-title.png?v=1" alt="Silent Night, no exit in sight" width="1698" height="815"></h1>
-<img class="dzpic" src="/s/sn-opening.jpg?v=1" alt="Hoodini, hood up and hands in his pockets, edging along the wall of the office Christmas party towards the fire exit." width="1671" height="941">
+<img class="dzpic" src="/s/sn-opening.jpg?v=2" alt="Hoodini, hood up and hands in his pockets, edging along the wall of the office Christmas party towards the fire exit." width="1671" height="941">
 <p>It’s 7:30pm. The office Christmas party, fourth floor. You said you’d “pop in”. You’ve popped.</p><p>Now you need to get out. Down four floors, past reception and into the street, without a single conversation.</p>
 <p class="coo">Because your colleagues are everywhere. Paper crowns. Plastic cups. They move as one. And every one of them wants to know what you’re doing for Christmas.</p>
 <p class="note">1 to 6 players. Ideally 1.</p>
