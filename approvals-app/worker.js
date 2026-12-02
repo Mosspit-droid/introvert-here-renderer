@@ -9371,15 +9371,15 @@ function quizPage() {
 <style>
 #qz{--paper:#131614;--sheet:#1c211e;--ink:#e9ede9;--ink-soft:#9aa69f;--rule:#343c37;--biro:#93a6ff;--keep:#6fd39a;--fix:#f0b354;--bin:#f08a80;--keep-bg:#17301f;--fix-bg:#33270f;--bin-bg:#391a17;
   max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:20px;color:var(--ink);font-size:16px;line-height:1.5}
-#qz *{box-sizing:border-box}#qz,#qz .stack,#qz .sheet{align-items:stretch;text-align:left}#qz .stack>*,#qz .sheet>*{align-self:stretch;margin-left:0;margin-right:0}#qz h1,#qz h2{font-family:var(--display);font-weight:800;margin:0;line-height:1.15}#qz h1{font-size:1.6rem}#qz h2{font-size:1.25rem}#qz p{margin:0}
+#qz *{box-sizing:border-box}#qz,#qz .stack,#qz .qcard{align-items:stretch;text-align:left}#qz .stack>*,#qz .qcard>*{align-self:stretch;margin-left:0;margin-right:0}#qz h1,#qz h2{font-family:var(--display);font-weight:800;margin:0;line-height:1.15}#qz h1{font-size:1.6rem}#qz h2{font-size:1.25rem}#qz p{margin:0}
 #qz .soft{color:var(--ink-soft)}#qz .small{font-size:.875rem}#qz .label{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
 #qz .stack{display:flex;flex-direction:column;gap:12px}#qz .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#qz .spread{justify-content:space-between}
 #qz button{font:inherit;color:inherit;cursor:pointer;border-radius:10px;border:1.5px solid var(--rule);background:var(--sheet);padding:12px 14px;min-height:48px;font-weight:600;width:auto;margin:0;text-transform:none;letter-spacing:normal}
-#qz button[disabled]{opacity:.5;cursor:default}#qz .link{border:0;background:none;padding:6px 0;min-height:0;color:var(--biro);font-weight:600}#qz a{color:var(--biro)}
+#qz button[disabled]{opacity:.5;cursor:default}#qz .link{border:0;background:none;padding:6px 0;min-height:0;color:var(--biro);font-weight:600}#qz .backr{min-height:44px;padding:8px 14px;color:var(--ink)}#qz a{color:var(--biro)}
 #qz .round{width:100%;text-align:left;display:flex;flex-direction:column;gap:8px;padding:14px 16px}#qz .round .name{font-family:var(--display);font-size:1.15rem;font-weight:800}
 #qz .pips{display:flex;gap:4px;flex-wrap:wrap}#qz .pip{width:16px;height:8px;border-radius:2px;background:var(--rule)}#qz .pip.keep{background:var(--keep)}#qz .pip.fix{background:var(--fix)}#qz .pip.bin{background:var(--bin)}
 #qz .tally{font-variant-numeric:tabular-nums}
-#qz .sheet{background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:20px 18px;display:flex;flex-direction:column;gap:18px}
+#qz .qcard{background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:20px 18px;display:flex;flex-direction:column;gap:18px}
 #qz .q{font-family:var(--display);font-weight:600;font-size:1.4rem;line-height:1.25}
 #qz .reveal{width:100%;background:var(--ink);color:var(--paper);border-color:var(--ink)}
 #qz .answerline{border-bottom:2px solid var(--rule);padding:2px 4px 4px;min-height:2.6rem;display:flex;align-items:flex-end;gap:10px}
@@ -9427,8 +9427,14 @@ function quizPage() {
   }
   function showCard(qid) { var v = S.v[qid]; C = { qid: qid, revealed: !!v, got: v ? v.got : null, note: v ? (v.note || '') : '', typed: v ? (v.typed || '') : '', shownAt: Date.now(), msg: '', saving: false }; }
   function openRound(rid) { var list = roundQs(rid); if (!list.length) return; S.round = rid; S.view = 'card';
-    var first = list.filter(function (q) { return !S.v[q.id]; })[0] || list[0]; showCard(first.id); render(); window.scrollTo(0, 0); }
-  function goHome() { S.view = 'home'; S.round = null; render(); window.scrollTo(0, 0); }
+    var first = list.filter(function (q) { return !S.v[q.id]; })[0] || list[0]; showCard(first.id); render(); window.scrollTo(0, 0);
+    try { history.pushState({ qz: 'round' }, ''); } catch (e) {} }
+  function goHome(fromPop) { S.view = 'home'; S.round = null; render(); window.scrollTo(0, 0);
+    if (!fromPop && history.state && history.state.qz === 'round') { try { history.back(); } catch (e) {} } }
+  window.addEventListener('popstate', function () { if (S.view !== 'home') goHome(true); });
+  // The app's own Back button: inside a round it returns to the round list, not the dashboard (Barry, 2 Dec).
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-hback]'); if (!b || S.view === 'home') return;
+    e.preventDefault(); e.stopImmediatePropagation(); goHome(); }, true);
   function advance() { var list = roundQs(S.round), i = list.map(function (q) { return q.id; }).indexOf(C.qid), n, k;
     for (k = 1; k <= list.length; k++) { n = list[(i + k) % list.length]; if (!S.v[n.id]) { showCard(n.id); return; } } S.view = 'done'; }
   function save(verdict) {
@@ -9464,8 +9470,8 @@ function quizPage() {
     if (!q) { S.view = 'home'; return viewHome(); }
     var i = list.map(function (x) { return x.id; }).indexOf(q.id), saved = S.v[q.id];
     titleEl.textContent = r.name || S.round;
-    var out = [h('div', { class: 'row spread' }, h('button', { class: 'link', onclick: goHome, text: '← All rounds' }), h('span', { class: 'small soft tally', text: 'Question ' + (i + 1) + ' of ' + list.length }))];
-    var sheet = h('div', { class: 'sheet' }, h('p', { class: 'q', text: q.q }));
+    var out = [h('div', { class: 'row spread' }, h('button', { class: 'backr', onclick: function () { goHome(); }, text: '← All rounds' }), h('span', { class: 'small soft tally', text: 'Question ' + (i + 1) + ' of ' + list.length }))];
+    var sheet = h('div', { class: 'qcard' }, h('p', { class: 'q', text: q.q }));
     if (!C.revealed) {
       sheet.appendChild(h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), (function () {
         var inp = h('input', { id: 'qzAns', class: 'a', type: 'text', autocomplete: 'off', autocapitalize: 'sentences', placeholder: 'Your answer', 'aria-label': 'Your answer',
@@ -9506,8 +9512,8 @@ function quizPage() {
     var dl = h('dl', { class: 'sum' }, h('dt', { text: 'Keep' }), h('dd', { class: 'v-keep', text: String(t.keep) }), h('dt', { text: 'Fix' }), h('dd', { class: 'v-fix', text: String(t.fix) }),
       h('dt', { text: 'Bin' }), h('dd', { class: 'v-bin', text: String(t.bin) }), h('dt', { text: 'You got' }), h('dd', { text: t.asked ? t.got + ' of ' + t.asked : 'not recorded' }),
       h('dt', { text: 'Time proofing' }), h('dd', { text: mins(t.ms) }));
-    return [h('div', { class: 'sheet' }, h('h2', { text: 'Pens down. Round proofed.' }), dl, h('p', { class: 'small soft', text: 'Everything is saved. You can reopen the round to change a verdict.' })),
-      h('div', { class: 'pair' }, h('button', { onclick: function () { S.view = 'card'; showCard(list[0].id); render(); }, text: 'Review round' }), h('button', { class: 'reveal', onclick: goHome, text: 'All rounds' }))];
+    return [h('div', { class: 'qcard' }, h('h2', { text: 'Pens down. Round proofed.' }), dl, h('p', { class: 'small soft', text: 'Everything is saved. You can reopen the round to change a verdict.' })),
+      h('div', { class: 'pair' }, h('button', { onclick: function () { S.view = 'card'; showCard(list[0].id); render(); }, text: 'Review round' }), h('button', { class: 'reveal', onclick: function () { goHome(); }, text: 'All rounds' }))];
   }
   function render() {
     var a = document.activeElement, keepId = a && (a.id === 'qzNote' || a.id === 'qzAns') ? a.id : null, keep = keepId ? [a.selectionStart, a.selectionEnd] : null, nodes;
