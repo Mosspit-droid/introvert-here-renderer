@@ -2144,7 +2144,7 @@ async function snThanks(env, url) {
   let ss = null; try { if (/^cs_/.test(id)) ss = await stripe(env, "GET", "/checkout/sessions/" + id); } catch (_) {}
   if (!ss || ss.payment_status !== "paid" || (ss.metadata || {}).product !== "silent") return html(page("Silent Night", mascotMsg("peek", "Hmm.", "We couldn’t confirm that payment. If you were charged, email admin@mosspit.org and we’ll sort it.", HUB.path + "/silent-night", "Back to the game"), { nav: "hub", noindex: true }));
   const code = await snIssue(env, ss.id, !!ss.livemode);
-  return html(page("Unlocked", `<div class="dz"><section class="box pz chap"><h1 class="tlogo" style="max-width:420px"><img src="/s/sn-title.png?v=1" alt="Silent Night, no exit in sight" width="1200" height="575"></h1>
+  return html(page("Unlocked", `<div class="dz"><section class="box pz chap"><h1 class="tlogo" style="max-width:420px"><img src="/s/sn-title-ih.png?v=1" alt="Introvert Here: Silent Night, no exit in sight" width="1200" height="662"></h1>
 <h2 style="font-family:Montserrat;color:#f6efe0;font-size:24px;text-transform:uppercase">Unlocked. Thank you.</h2><p>The whole game is open on this device.</p>
 <p>Playing on another phone or computer? Use this code:</p><p class="vcode" style="justify-content:center;margin:6px auto 4px"><span>${esc(code)}</span></p><p class="note">Keep it somewhere. We’ve also emailed your receipt.</p>
 <p><a class="btn" href="${HUB.path}/silent-night?go=1">Carry on escaping</a></p></section></div>`, { nav: "hub", noindex: true }), 200, { "Set-Cookie": snCookie(code) });
@@ -2518,7 +2518,7 @@ function silentPage(cat, full) {
   const floorCard = (f, pt, title, img, alt, body) => `<section class="box pz chap" data-floor="${f}" hidden><p class="pt">${pt}</p><h2>${title}</h2><img class="dzpic" src="/s/${img}?v=4" alt="${alt}" width="1672" height="941">${body}<p><button class="btn go" type="button">Carry on</button></p></section>`;
   const F1 = "Fourth floor", F2 = "The kitchen", F3 = "Meeting rooms", F4 = "The stairs", F5 = "Reception";
   const steps = [
-    `<section class="box pz chap" data-intro><h1 class="tlogo"><img src="/s/sn-title.png?v=1" alt="Silent Night, no exit in sight" width="1698" height="815"></h1>
+    `<section class="box pz chap" data-intro><h1 class="tlogo"><img src="/s/sn-title-ih.png?v=1" alt="Introvert Here: Silent Night, no exit in sight" width="1200" height="662"></h1>
 <img class="dzpic" src="/s/sn-opening.jpg?v=2" alt="Hoodini, hood up and hands in his pockets, edging along the wall of the office Christmas party towards the fire exit." width="1671" height="941">
 <p>It’s 7:30pm. The office Christmas party, fourth floor. You said you’d “pop in”. You’ve popped.</p><p>Now you need to get out. Down four floors, past reception and into the street, without a single conversation.</p>
 <p class="coo">Because your colleagues are everywhere. Paper crowns. Plastic cups. They move as one. And every one of them wants to know what you’re doing for Christmas.</p>
@@ -2714,7 +2714,7 @@ ihPresents('silentgame',st.at>0||!!go)})();` });
 // puts it live.
 function paperPage(env) {
   const rooms = [
-    isPreview(env) && { href: HUB.path + "/silent-night", img: ["/s/sn-title.png?v=1", 1200, 575], name: "Silent Night, No Exit in Sight", tag: "New",
+    isPreview(env) && { href: HUB.path + "/silent-night", img: ["/s/sn-title-ih.png?v=1", 1200, 662], name: "Silent Night, No Exit in Sight", tag: "New",
       line: "The office Christmas party. Five floors, twenty-five puzzles, one fire exit, and everyone wants to know what you’re doing for Christmas.", meta: "Floor one free · about 75 minutes · £6.99 for the rest" },
     { href: HUB.path + "/aunt-doris", img: ["/s/doris-title.png?v=1", 1200, 662], name: "Escape From Aunt Doris",
       line: "Your cousin Gareth’s housewarming. Somewhere in the house is Gareth’s mum, and she wants a hug.", meta: "Part one free · about an hour · £4.99 for the rest" },
