@@ -2371,7 +2371,7 @@ var buy=$('#dzcf');if(buy){var go2=$('#dzgo');if(go2)go2.addEventListener('click
 // the fourth floor to the street without a single conversation. The threat is the horde: your colleagues, all of them,
 // in paper crowns. Every wrong answer brings them a step closer (frames sn-1 to sn-5); a wrong answer at the fifth is
 // "Cornered" (sn-cornered.png, +5 minutes). 25 main puzzles and 7 optional side puzzles over five floors; each floor
-// has a boss puzzle, and Hoodini hides in each floor's picture (tap him for a line on the party report).
+// has a boss puzzle. (Finding Hoodini in each floor's picture was tried and dropped: Barry, 2 Dec.)
 // Built a floor at a time on the preview (/uk/escape-room/silent-night, preview only until Barry says otherwise).
 // Floors one (the party: puzzles 1 to 5, side puzzle A), two (the kitchen: 6 to 10, B) and three (the meeting rooms: 11 to 15, C) four (the stairs: 16 to 20, D) and five (reception: 21 to 25, E) are built: the whole game. The floor bosses' kit items spell the front door code, HOME. The art is Barry's (ChatGPT): R2 site/sn-*.
 // All wording is a draft for Barry.
@@ -2440,8 +2440,7 @@ var TALKS={10:[["Have you got a sec? Just a quick word.",[["Sure!",0,"“Great!�
  24:[["Evening! Been anywhere nice?",[["Oh, it was brilliant, actually, there was this conga—",0,"“A conga! Go on!” Pat turns the radio down."],["Work do.",1,"“Ah. Say no more.” Pat turns the radio up a notch."],["Where have you been?",0,"Pat tells you. All of it. Since 1986."]]],
  ["Doing much for Christmas?",[["Seeing family. Loads of them!",0,"“Ooh, how many? I’ve got eleven grandkids, me...”"],["Not sure yet.",0,"“Not sure? Everyone’s down the Fox and Hounds tonight. I could turn round?”"],["Sleeping.",1,"“Fair enough,” says Pat, nodding slowly. Approving."]]],
  ["Mind if I put the football on?",[["Go ahead.",1,"Pat does. Pat is happy. You are invisible."],["Who’s playing?",0,"Big mistake. Pat explains the whole league."],["I don’t really follow football.",0,"“Don’t FOLLOW it?” Pat turns round in the seat. Eyes on the road, please."]]],
- ["Here we are! Want me to wait while you find your keys?",[["Yes, please!",0,"Pat waits, engine running, and starts telling you about a hip operation."],["Could you walk me to the door?",0,"Pat could. Pat does. Pat tells you about the hip."],["Thanks, I’m fine.",1,"“Merry Christmas, then!” And Pat is gone, into the snow."]]]]},tk={};
-var SPOTS={1:[89.3,52,5,'Found him. Behind the photocopier, where nobody has ever wanted to be.'],2:[89.8,55.3,5,'Found him. Behind the fridge, where the milk thieves will never look.'],3:[57.7,54,3.8,'Found him. Behind the pot plant at the end of the corridor. He’s been there since the speeches were announced.'],4:[35.8,62,4,'Found him. Behind the plant by the fire door. Only his nose gave him away.'],5:[5.6,66,4.2,'Found him. Behind the big plant by the door. Five out of five. He’s going to need a new spot.']};`;
+ ["Here we are! Want me to wait while you find your keys?",[["Yes, please!",0,"Pat waits, engine running, and starts telling you about a hip operation."],["Could you walk me to the door?",0,"Pat could. Pat does. Pat tells you about the hip."],["Thanks, I’m fine.",1,"“Merry Christmas, then!” And Pat is gone, into the snow."]]]]},tk={};`;
 function silentPage(cat) {
   const lock = (ph, num) => `<div class="lock">${PARTY_LOCK}<form><input name="a" autocomplete="off" autocapitalize="characters" ${num ? 'inputmode="numeric"' : ""} placeholder="${ph}" aria-label="Your answer"><button class="btn" type="submit">Try it</button></form></div>`;
   const meter = `<div class="dm" data-lv="0"><div class="dmf"><img src="/s/sn-1.png?v=1" alt="The horde"></div><p class="dml">Someone has spotted you.</p></div>`;
@@ -2449,7 +2448,7 @@ function silentPage(cat) {
   const pz = (n, floor, title, h, body) => `<section class="box pz" data-n="${n}" hidden><p class="step">${floor} · ${n} of ${SN_N} · ${title}</p>${meter}<h2>${h}</h2>${body}${tail()}</section>`;
   const side = (k, floor, title, h, body) => `<section class="box pz side" data-n="${k}" hidden><p class="step">${floor} · Side puzzle (optional) · ${title}</p>${meter}<h2>${h}</h2>${body}${tail(1)}</section>`;
   // a floor's title card: the floor's picture, with Hoodini hiding in it somewhere
-  const floorCard = (f, pt, title, img, alt, body) => `<section class="box pz chap" data-floor="${f}" hidden><p class="pt">${pt}</p><h2>${title}</h2><div class="hid" data-f="${f}"><img class="dzpic" src="/s/${img}?v=4" alt="${alt}" width="1672" height="941"></div><p class="note hidl">Hoodini is hiding in this picture. Tap him, if you like.</p>${body}<p><button class="btn go" type="button">Carry on</button></p></section>`;
+  const floorCard = (f, pt, title, img, alt, body) => `<section class="box pz chap" data-floor="${f}" hidden><p class="pt">${pt}</p><h2>${title}</h2><img class="dzpic" src="/s/${img}?v=4" alt="${alt}" width="1672" height="941">${body}<p><button class="btn go" type="button">Carry on</button></p></section>`;
   const F1 = "Fourth floor", F2 = "The kitchen", F3 = "Meeting rooms", F4 = "The stairs", F5 = "Reception";
   const steps = [
     `<section class="box pz chap" data-intro><h1 class="tlogo"><img src="/s/sn-title.png?v=1" alt="Silent Night, no exit in sight" width="1698" height="815"></h1>
@@ -2590,21 +2589,17 @@ function load(){try{return JSON.parse(localStorage.getItem('ih_silent')||'null')
 function fmt(ms){var m=Math.floor(ms/60000),s=Math.round(ms/1000)%60;return m+' min '+s+' sec'}
 function tick(){if(t0){st.ms+=Date.now()-t0;t0=Date.now()}}
 // the party report: so far, at the end of each floor
-function report(fin){var sides=Object.keys(P).filter(function(k){return P[k].side&&st.done[k]}).map(function(k){return P[k].side}),hid=Object.keys(st.hid).length;
+function report(fin){var sides=Object.keys(P).filter(function(k){return P[k].side&&st.done[k]}).map(function(k){return P[k].side});
  var g=st.corn?'Seen, and spoken to':st.wrong>3?'Noticed, but not caught':'Ghosted the lot of them';
- return '<h3>'+(fin?'Your party report':'Party report so far')+'</h3><p>Time: <b>'+fmt(st.ms)+'</b><br>Conversations endured: <b>'+st.corn+'</b><br>Near misses: <b>'+st.wrong+'</b><br>Hints used: <b>'+st.hints+'</b><br>Hoodini found: <b>'+hid+' of 5</b>'+(sides.length?'<br>Also: '+sides.join('. ')+'.':'')+'</p><p class="grade">'+g+'</p>'}
+ return '<h3>'+(fin?'Your party report':'Party report so far')+'</h3><p>Time: <b>'+fmt(st.ms)+'</b><br>Conversations endured: <b>'+st.corn+'</b><br>Near misses: <b>'+st.wrong+'</b><br>Hints used: <b>'+st.hints+'</b>'+(sides.length?'<br>Also: '+sides.join('. ')+'.':'')+'</p><p class="grade">'+g+'</p>'}
 function show(i){i=Math.max(0,Math.min(i,S.length-1));tick();cur=i;st.at=i;st.max=Math.max(st.max||0,i);save();S.forEach(function(s,k){s.hidden=k!==i});var s=S[i];var fw=$('.bnav .fw',s);if(fw)fw.hidden=i>=st.max;if(s.dataset.n&&st.done[s.dataset.n]&&!s.dataset.r)looksSolved(s);var bk=$('.bnav .bk',s);if(bk)bk.hidden=i<=1;if(i>0&&!t0)t0=Date.now();var dm=$('.dm',s);if(dm)setLv(dm,0);
  var end=s.hasAttribute('data-end');if(end){st.fin=1;t0=0;save()}var rp=$('.report',s);if(rp)rp.innerHTML=report(end);if(s.hasAttribute('data-pay'))t0=0;if(s.classList.contains('talk')&&!st.done[s.dataset.n])talkStart(s);
- var hf=$('.hid',s);if(hf&&st.hid[hf.dataset.f])spotFound(hf,true);
+
  window.scrollTo(0,Math.max(0,s.getBoundingClientRect().top+scrollY-90));var inp=$('input',s);if(inp)setTimeout(function(){inp.focus({preventScroll:true})},300);clock()}
 function looksSolved(s){var n=s.dataset.n,p=P[n];s.dataset.r=1;$('.say',s).textContent='';var l=$('.lock',s);if(l)l.classList.add('open');$('.hintp',s).hidden=true;
  var g=$('.got',s);if(p.got){g.innerHTML='<b>Added to your kit: '+p.got[0]+'</b><br>'+p.got[1];g.classList.add('on')}else if(p.side){g.innerHTML='<b>Done: '+p.side+'.</b><br>It’ll go on your party report.';g.classList.add('on')}
  $('.next',s).classList.add('on')}
 function solved(s){st.done[s.dataset.n]=1;save();looksSolved(s);if(s.dataset.n===String(N))setTimeout(function(){show(cur+1)},900)}
-// Hoodini hiding in each floor's picture
-function spotFound(h,quiet){var f=h.dataset.f,p=SPOTS[f];if(!p)return;st.hid[f]=1;save();var r=$('.ring',h)||document.createElement('i');r.className='ring';r.style.left=p[0]+'%';r.style.top=p[1]+'%';r.style.width=r.style.height=(p[2]*2)+'%';h.appendChild(r);var l=$('.hidl',h.parentNode);if(l)l.textContent=p[3]}
-$$('.hid').forEach(function(h){h.addEventListener('click',function(e){var f=h.dataset.f,p=SPOTS[f];if(!p||st.hid[f])return;var b=h.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*100,y=(e.clientY-b.top)/b.height*100,dx=x-p[0],dy=(y-p[1])*b.height/b.width;
- if(Math.sqrt(dx*dx+dy*dy)<=p[2])spotFound(h);else{var l=$('.hidl',h.parentNode);l.textContent=['Not there. He’s better at this than that.','No. Keep looking. Or don’t.','Not there either. Carry on whenever you like.'][(h._n=(h._n||0)+1)%3]}})});
 S.forEach(function(s,k){if(!k||s.hasAttribute('data-end'))return;var nav=document.createElement('p');nav.className='bnav';nav.innerHTML='<button class="btn ghost bk" type="button">← Back</button><span class="clk" title="Your time, including any minutes for being cornered">0:00</span><button class="btn ghost kb" type="button">Your kit</button><button class="btn ghost fw" type="button" hidden>Forward →</button>';$('.kb',nav).addEventListener('click',kitOpen);s.insertBefore(nav,s.firstChild);
  $('.bk',nav).addEventListener('click',function(){show(Math.max(1,cur-1))});$('.fw',nav).addEventListener('click',function(){show(st.max)})});
 $$('.go').forEach(function(b){b.addEventListener('click',function(){if(b.id==='start')fresh();show(cur+1)})});
@@ -2616,7 +2611,7 @@ $('#share').addEventListener('click',function(){var m=Math.max(1,Math.round(st.m
 ${SHARE_JS}
 $$('.skip').forEach(function(b){b.addEventListener('click',function(){show(cur+1)})});
 var prev=load();if(prev&&prev.at>0&&!prev.fin){$('#resume').hidden=false;$('#carry').addEventListener('click',function(){st=prev;st.hid=st.hid||{};show(prev.at)})}
-function fresh(){st={at:0,ms:0,hints:0,done:{},max:0,wrong:0,corn:0,hid:{}};t0=0;S.forEach(function(x){delete x.dataset.r;var l=$('.lock',x);if(l)l.classList.remove('open','no');var g=$('.got',x);if(g){g.classList.remove('on');g.innerHTML=''}var nx=$('.next',x);if(nx)nx.classList.remove('on');var hp=$('.hintp',x);if(hp)hp.hidden=false;var hs=$('.hints',x);if(hs)hs.innerHTML='';var hb=$('.hint',x);if(hb){hb.hidden=false;hb.textContent='Hint, please';hb.classList.remove('give')}var inp=$('input',x);if(inp)inp.value='';var sy=$('.say',x);if(sy)sy.textContent='';var r=$('.ring',x);if(r)r.remove();var hl=$('.hidl',x);if(hl)hl.textContent='Hoodini is hiding in this picture. Tap him, if you like.'});save()}
+function fresh(){st={at:0,ms:0,hints:0,done:{},max:0,wrong:0,corn:0,hid:{}};t0=0;S.forEach(function(x){delete x.dataset.r;var l=$('.lock',x);if(l)l.classList.remove('open','no');var g=$('.got',x);if(g){g.classList.remove('on');g.innerHTML=''}var nx=$('.next',x);if(nx)nx.classList.remove('on');var hp=$('.hintp',x);if(hp)hp.hidden=false;var hs=$('.hints',x);if(hs)hs.innerHTML='';var hb=$('.hint',x);if(hb){hb.hidden=false;hb.textContent='Hint, please';hb.classList.remove('give')}var inp=$('input',x);if(inp)inp.value='';var sy=$('.say',x);if(sy)sy.textContent='';});save()}
 S.forEach(function(s){var n=s.dataset.n;if(!n)return;var p=P[n],tries=0;
  var fm=$('form',s);if(fm)fm.addEventListener('submit',function(e){e.preventDefault();if(st.done[n])return;var v=String($('input',s).value).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;
   if(p.a.test(v))solved(s);else{var l=$('.lock',s);l.classList.remove('no');void l.offsetWidth;l.classList.add('no');$('.say',s).textContent=p.no[tries++%p.no.length];closer(s)}});
