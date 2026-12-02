@@ -9399,7 +9399,9 @@ function quizPage() {
 #qz .pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}#qz .three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 #qz .pair button,#qz .three button{min-height:64px;font-size:1.05rem}
 #qz .gotblk{padding-bottom:22px;border-bottom:1.5px dashed var(--rule)}#qz .vblk{margin-top:14px}
-#qz .qsync{min-height:0;font-size:.85rem;color:var(--ink-soft)}#qz .qsync:empty{display:none}#qz .qsync.bad{color:var(--bin);font-weight:700}
+#qzDock{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:40;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:520px;margin:0 auto}
+#qzDock>*{pointer-events:auto;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#qz .qsync{font-size:.85rem;color:var(--ink-soft);background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:8px 14px;margin:0}#qz .qsync:empty{display:none}#qz .qsync.bad{color:var(--bin);font-weight:700}
 #qz .undobar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:8px 8px 8px 16px}
 #qz .undobar button{min-height:44px;padding:8px 18px;border-color:var(--biro);color:var(--biro)}
 #qz details.qfold{border-top:1.5px solid var(--rule);padding-top:8px}#qz details.qfold>summary{cursor:pointer;padding:12px 0;font-weight:700;color:var(--ink-soft)}#qz details.qfold .round{margin-top:12px}
@@ -9414,7 +9416,7 @@ function quizPage() {
 #qz dl.sum{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}#qz dl.sum dt{color:var(--ink-soft)}#qz dl.sum dd{margin:0;font-weight:700}
 </style>
 <div id="qz"><header class="stack" style="gap:4px"><p class="label">No Conferring · proofing</p><h1 id="qzTitle">Test night</h1></header>
-<main id="qzApp" class="stack" style="gap:20px"><p class="soft">Fetching the questions…</p></main></div>
+<main id="qzApp" class="stack" style="gap:20px"><p class="soft">Fetching the questions…</p></main><div id="qzDock"><p id="qzSync" class="qsync" aria-live="polite"></p><div id="qzUndo"></div></div></div>
 <script>
 (function () {
   var app = document.getElementById('qzApp'), titleEl = document.getElementById('qzTitle');
@@ -9475,8 +9477,8 @@ function quizPage() {
     var doc = { round: S.round, verdict: verdict, got: C.got, note: C.note.trim(), typed: C.typed.trim(), ms: prev ? (prev.ms || 0) : Math.min(Date.now() - C.shownAt, 600000), at: new Date().toISOString() };
     Q.push({ id: qid, verdict: verdict, got: doc.got, note: doc.note, typed: doc.typed, ms: doc.ms });
     U = { qid: qid, round: S.round, prev: prev ? JSON.parse(JSON.stringify(prev)) : null, verdict: verdict, typed: C.typed, note: C.note, got: C.got };
-    clearTimeout(uTimer); uTimer = setTimeout(function () { U = null; render(); }, 8000);
-    S.v[qid] = doc; C.msg = ''; advance(); render(); window.scrollTo(0, 0); pump();
+    clearTimeout(uTimer); uTimer = setTimeout(function () { U = null; undoBar(); }, 8000);
+    S.v[qid] = doc; C.msg = ''; advance(); render(); toCard(); pump();
   }
   function undo() {
     if (!U) return; var u = U; U = null; clearTimeout(uTimer);
@@ -9484,7 +9486,7 @@ function quizPage() {
     Q.push({ id: u.qid, undo: true, prev: u.prev });
     S.round = u.round; S.view = 'card'; showCard(u.qid);
     C.revealed = true; C.typed = u.typed; C.note = u.note; C.got = u.got;
-    render(); window.scrollTo(0, 0); pump();
+    render(); toCard(); pump();
   }
   // Got it ticks itself when the typed answer matches (capitals, punctuation and a leading the/a/an ignored).
   function norm(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\\s+/g, ' ').trim().replace(/^(the|a|an) /, ''); }
@@ -9554,7 +9556,7 @@ function quizPage() {
     var jump = h('div', { class: 'jump', role: 'group', 'aria-label': 'Jump to question' });
     list.forEach(function (x, n) { var v = S.v[x.id];
       jump.appendChild(h('button', { class: (v ? v.verdict : '') + (x.id === q.id ? ' here' : ''), 'aria-label': 'Question ' + (n + 1) + (v ? ', ' + v.verdict : ''),
-        onclick: function () { showCard(x.id); render(); window.scrollTo(0, 0); }, text: String(n + 1) })); });
+        onclick: function () { showCard(x.id); render(); toCard(); }, text: String(n + 1) })); });
     out.push(jump); return out;
   }
   function viewDone() {
@@ -9570,14 +9572,15 @@ function quizPage() {
     if (S.dead) nodes = [h('div', { class: 'notice stack' }, h('h2', { text: 'The questions could not be loaded' }), h('p', { class: 'soft', text: S.dead }))];
     else if (!S.loaded) nodes = [h('p', { class: 'soft', text: 'Fetching the questions…' })];
     else nodes = S.view === 'card' ? viewCard() : S.view === 'done' ? viewDone() : viewHome();
-    var top = [h('p', { id: 'qzSync', class: 'qsync', 'aria-live': 'polite' })];
-    if (U) { var uq = qOf(U.qid), ui = uq ? roundQs(U.round).map(function (x) { return x.id; }).indexOf(U.qid) + 1 : 0;
-      top.push(h('div', { class: 'undobar' }, h('span', { text: 'Saved ' + U.verdict.charAt(0).toUpperCase() + U.verdict.slice(1) + (ui ? ' on question ' + ui : '') }), h('button', { onclick: undo, text: 'Undo' }))); }
-    nodes = top.concat(nodes);
     app.textContent = ''; nodes.forEach(function (n) { if (n) app.appendChild(n); });
-    if (keep) { var t = document.getElementById(keepId); if (t) { t.focus(); try { t.setSelectionRange(keep[0], keep[1]); } catch (e) {} } }
-    status();
+    if (keep) { var t = document.getElementById(keepId); if (t) { t.focus({ preventScroll: true }); try { t.setSelectionRange(keep[0], keep[1]); } catch (e) {} } }
+    status(); undoBar();
   }
+  function undoBar() { var el = document.getElementById('qzUndo'); if (!el) return; el.textContent = '';
+    if (!U) return; var ui = roundQs(U.round).map(function (x) { return x.id; }).indexOf(U.qid) + 1;
+    el.appendChild(h('div', { class: 'undobar' }, h('span', { text: 'Saved ' + U.verdict.charAt(0).toUpperCase() + U.verdict.slice(1) + (ui ? ' on question ' + ui : '') }), h('button', { onclick: undo, text: 'Undo' }))); }
+  // after moving to the next question, only scroll if the top of the question is out of view (no jump to the page header)
+  function toCard() { var c = document.getElementById('qzApp'); if (!c) return; if (c.getBoundingClientRect().top < 220) window.scrollTo(0, 0); }
   fetch('/api/quiz').then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); }).then(function (d) {
     S.rounds = d.rounds || []; S.qs = d.questions || []; S.v = d.verdicts || {}; S.loaded = true; render();
   }, function (e) { S.dead = 'Reopen the page to try again (' + ((e && e.message) || 'error') + ').'; render(); });
