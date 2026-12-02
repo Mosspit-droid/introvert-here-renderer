@@ -117,6 +117,8 @@ async function route(request, env, ctx) {
       if (path === "/api/reward" && request.method === "POST") return await rewardApi(request, env);   // the Hoodini hunt
       if (path === "/api/doris-code" && request.method === "POST") return await dorisCodeApi(request, env);   // works on the preview too
       if (path === "/api/doris-checkout" && request.method === "POST") return await dorisCheckout(env, url);
+      if (path === "/api/silent-code" && request.method === "POST") return await snCodeApi(request, env);
+      if (path === "/api/silent-checkout" && request.method === "POST") return await snCheckout(env, url);
       if (path === "/api/digital-checkout" && request.method === "POST") return isPreview(env) ? json({ error: "This is the preview copy, so payments are switched off. The download page can be tried at /dl/preview-test." }, 403) : await digitalCheckout(env, url);
       { const dm = /^\/dl\/([a-z0-9-]+)(?:\/(\d+))?$/.exec(path); if (dm) return dm[2] ? await dlFile(env, url, dm[1], +dm[2]) : await dlPage(env, url, dm[1]); }   // explains itself on the preview   // works on the preview too (its own tally)
       if (isPreview(env) && path.startsWith("/api/")) return json({ error: "This is the preview copy of the shop, so checkout is switched off." }, 403);
@@ -159,7 +161,16 @@ async function route(request, env, ctx) {
         }
         return html(dorisPage(await catalog(env), false, await dorisUnlocked(env, cookie(request, "ih_doris"))));
       }
-      if (path === HUB.path + "/silent-night" && isPreview(env)) return html(silentPage(await catalog(env)));   // preview only while it's built (Barry, 1 Dec)
+      if (path === HUB.path + "/silent-night" && isPreview(env)) {   // preview only until Barry says it goes live (1 Dec)
+        const u = url.searchParams.get("unlock");   // preview: ?unlock=PREVIEW-SILENT opens the whole game, for testers
+        if (u && (await snUnlocked(env, u))) {
+          const r = html(silentPage(await catalog(env), true));
+          const h = new Headers(r.headers); h.append("Set-Cookie", snCookie(dorisNorm(u), request.url.startsWith("https:")));
+          return new Response(r.body, { status: r.status, headers: h });
+        }
+        return html(silentPage(await catalog(env), await snUnlocked(env, cookie(request, "ih_silent"))));
+      }
+      if (path === HUB.path + "/silent-night/unlocked") return await snThanks(env, url);
       if (path === HUB.path + "/aunt-doris/unlocked") return await dorisThanks(env, url);
       if (path === HUB.path + "/aunt-doris/print" && isPreview(env)) return html(dorisPage(null, true));   // preview only: it's the paid booklet
       if (path === HUB.path + "/aunt-doris/paper" && isPreview(env)) return html(dorisPage(null, "paper"));   // preview only: the screen-free Etsy edition
@@ -450,6 +461,7 @@ async function stripeWebhook(request, env, ctx) {
   if (s.payment_status !== "paid") return json({ waiting: s.payment_status });
   if ((s.metadata || {}).kind === "digital") { await dlRecord(env, s); await dlOrder(env, s); return json({ download: true }); }
   if ((s.metadata || {}).product === "doris") { await dorisIssue(env, s.id, !!s.livemode); return json({ game: true }); }   // not a clothing order
+  if ((s.metadata || {}).product === "silent") { await snIssue(env, s.id, !!s.livemode); return json({ game: true }); }
   const key = "shop:order:" + s.id;
   if (await env.PENDING.get(key)) return json({ duplicate: true });
   await env.PENDING.put(key, JSON.stringify({ status: "processing", at: Date.now() }));
@@ -2083,6 +2095,57 @@ async function dorisThanks(env, url) {
 <p><a class="btn" href="${HUB.path}/aunt-doris?go=1">Carry on escaping</a></p></section></div>`, { nav: "hub", noindex: true }), 200, { "Set-Cookie": dorisCookie(code) });
 }
 
+// ---------------- Silent Night: pay to unlock (Barry, 2 Dec) ----------------
+// Floor one is free. After it the game asks £6.99 to unlock floors two to five (Stripe Checkout, no delivery), exactly
+// like Aunt Doris: an unlock code, kept in a cookie on that device and shown to the buyer for use on others. Without a
+// valid code the page doesn't contain floors two to five. Codes live in KV silent:codes. On the preview, PREVIEW-SILENT
+// unlocks it for testing (and payments are switched off there). Local prices come with the .xsu page (ID-00003).
+const SN_PRICE = 699;
+function snCodeFor(sessionId) { return dorisCodeFor(sessionId + "|silent"); }
+async function snCodes(env) { return (await env.PENDING.get("silent:codes", "json")) || {}; }
+async function snIssue(env, sessionId, live) {
+  const code = snCodeFor(sessionId), all = await snCodes(env);
+  if (!all[code]) { all[code] = { s: sessionId, at: Date.now(), live }; await env.PENDING.put("silent:codes", JSON.stringify(all)); }
+  return code;
+}
+async function snUnlocked(env, code) {
+  code = dorisNorm(code); if (!code) return false;
+  if (isPreview(env) && code === "PREVIEWSILENT") return true;
+  return !!(await snCodes(env))[code];
+}
+const snCookie = (code, secure = true) => `ih_silent=${encodeURIComponent(code)}; Path=/; Max-Age=63072000; SameSite=Lax${secure ? "; Secure" : ""}`;
+async function snCodeApi(request, env) {
+  let b = {}; try { b = await request.json(); } catch (_) {}
+  const code = dorisNorm(b.code);
+  if (!(await snUnlocked(env, code))) return json({ ok: false, error: "That code doesn’t work. Check it and try again." }, 400);
+  return new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json", "Set-Cookie": snCookie(code, request.url.startsWith("https:")) } });
+}
+async function snCheckout(env, url) {
+  if (isPreview(env)) return json({ error: "This is the preview copy, so payments are switched off. Use the code PREVIEW-SILENT to test." }, 403);
+  if (!(await getSecret(env, "stripe_secret_key"))) return json({ error: "Payments aren’t switched on yet. Please try again soon." }, 503);
+  const form = {
+    mode: "payment", locale: "en-GB", allow_promotion_codes: "true",
+    "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": "gbp", "line_items[0][price_data][unit_amount]": String(SN_PRICE),
+    "line_items[0][price_data][product_data][name]": "Silent Night, No Exit in Sight: the full game",
+    "line_items[0][price_data][product_data][description]": "Floors two to five, on this device and any other with your unlock code.",
+    "metadata[product]": "silent", "payment_intent_data[metadata][product]": "silent",
+    success_url: `${url.origin}${HUB.path}/silent-night/unlocked?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${url.origin}${HUB.path}/silent-night?go=1`,
+  };
+  try { const ss = await stripe(env, "POST", "/checkout/sessions", form); return json({ url: ss.url }); }
+  catch (e) { console.error("silent checkout", e); return json({ error: "Sorry, payment is unavailable right now." }, 502); }
+}
+async function snThanks(env, url) {
+  const id = url.searchParams.get("session_id") || "";
+  let ss = null; try { if (/^cs_/.test(id)) ss = await stripe(env, "GET", "/checkout/sessions/" + id); } catch (_) {}
+  if (!ss || ss.payment_status !== "paid" || (ss.metadata || {}).product !== "silent") return html(page("Silent Night", mascotMsg("peek", "Hmm.", "We couldn’t confirm that payment. If you were charged, email admin@mosspit.org and we’ll sort it.", HUB.path + "/silent-night", "Back to the game"), { nav: "hub", noindex: true }));
+  const code = await snIssue(env, ss.id, !!ss.livemode);
+  return html(page("Unlocked", `<div class="dz"><section class="box pz chap"><h1 class="tlogo" style="max-width:420px"><img src="/s/sn-title.png?v=1" alt="Silent Night, no exit in sight" width="1200" height="575"></h1>
+<h2 style="font-family:Montserrat;color:#f6efe0;font-size:24px;text-transform:uppercase">Unlocked. Thank you.</h2><p>The whole game is open on this device.</p>
+<p>Playing on another phone or computer? Use this code:</p><p class="vcode" style="justify-content:center;margin:6px auto 4px"><span>${esc(code)}</span></p><p class="note">Keep it somewhere. We’ve also emailed your receipt.</p>
+<p><a class="btn" href="${HUB.path}/silent-night?go=1">Carry on escaping</a></p></section></div>`, { nav: "hub", noindex: true }), 200, { "Set-Cookie": snCookie(code) });
+}
+
 // ---------------- Interaction Distractions: downloads sold on the site (Barry, 29 Nov) ----------------
 // Things that aren't clothing: The Escape Plan (digital planner) and Escape From Aunt Doris (the screen-free PDF, plus
 // the online game's unlock). Same prices as Etsy (Barry, 29 Nov). Bought one at a time through Stripe Checkout, no
@@ -2441,7 +2504,7 @@ var TALKS={10:[["Have you got a sec? Just a quick word.",[["Sure!",0,"“Great!�
  ["Doing much for Christmas?",[["Seeing family. Loads of them!",0,"“Ooh, how many? I’ve got eleven grandkids, me...”"],["Not sure yet.",0,"“Not sure? Everyone’s down the Fox and Hounds tonight. I could turn round?”"],["Sleeping.",1,"“Fair enough,” says Pat, nodding slowly. Approving."]]],
  ["Mind if I put the football on?",[["Go ahead.",1,"Pat does. Pat is happy. You are invisible."],["Who’s playing?",0,"Big mistake. Pat explains the whole league."],["I don’t really follow football.",0,"“Don’t FOLLOW it?” Pat turns round in the seat. Eyes on the road, please."]]],
  ["Here we are! Want me to wait while you find your keys?",[["Yes, please!",0,"Pat waits, engine running, and starts telling you about a hip operation."],["Could you walk me to the door?",0,"Pat could. Pat does. Pat tells you about the hip."],["Thanks, I’m fine.",1,"“Merry Christmas, then!” And Pat is gone, into the snow."]]]]},tk={};`;
-function silentPage(cat) {
+function silentPage(cat, full) {
   const lock = (ph, num) => `<div class="lock">${PARTY_LOCK}<form><input name="a" autocomplete="off" autocapitalize="characters" ${num ? 'inputmode="numeric"' : ""} placeholder="${ph}" aria-label="Your answer"><button class="btn" type="submit">Try it</button></form></div>`;
   const meter = `<div class="dm" data-lv="0"><div class="dmf"><img src="/s/sn-1.png?v=1" alt="The horde"></div><p class="dml">Someone has spotted you.</p></div>`;
   const tail = (side) => `<p class="say" role="status" aria-live="polite"></p><div class="got"></div><div class="hints"></div><p style="text-align:center" class="hintp"><button class="btn ghost hint" type="button">Hint, please</button>${side ? ` <button class="btn ghost skip" type="button">Skip this one</button>` : ""}</p><p class="next"><button class="btn go" type="button">Carry on</button></p>`;
@@ -2569,6 +2632,17 @@ function silentPage(cat) {
 ${gameTee(cat || { designs: [], garmentOrder: [] }, ["IH-00012", "IH-00010", "IH-00014"], "Survived the office party? Dress for the next one.")}
 <p style="text-align:center"><button class="btn ghost" type="button" id="again">Play again</button> <a class="btn ghost" href="${HUB.path}">Back to the room</a></p></section>`,
   ];
+  if (!full) {   // floor one only, then the paywall where the end of floor one was (the end screen stays, unreachable, for the script)
+    const k = steps.findIndex((x) => x.includes(">End of floor one<"));
+    const pay = `<section class="box pz chap" data-pay hidden><p class="pt">End of floor one</p><h2>Four floors to go</h2>
+<p class="coo">You’re through the fire exit. Behind you, the conga. Ahead of you: the kitchen, the meeting rooms, the stairs and reception. Every one of them full of people who want “a quick word”.</p>
+<div class="report"></div>
+<p>Twenty more puzzles stand between you and your sofa: the biscuit tin, the fridge thief, Martin’s quick word, Brian’s secret messages, the boss’s speech, Kevin on the stairs, Derek’s riddle, the “quiet” taxi and your own front door.</p>
+<p style="font-size:20px;font-weight:800;margin:14px 0 4px">Carry on escaping: £6.99</p><p class="note" style="margin-top:0">One payment. The whole game, on this device and any other with your unlock code. Your progress is saved.</p>
+<p><button class="btn" type="button" id="sngo">Unlock the rest</button></p><p class="say" id="snpm"></p>
+<details class="dzhave"><summary>Already bought it? Enter your code</summary><form id="sncf"><input id="snci" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" aria-label="Your unlock code"><button class="btn ghost" type="submit">Unlock</button></form><p class="say" id="sncm"></p></details></section>`;
+    steps.splice(k, steps.length - k - 1, pay);
+  }
   const hug = `<div class="hug" id="hug" hidden role="dialog" aria-label="Cornered"><div class="in"><div class="hugpic snc"><img src="/s/sn-cornered.png?v=1" alt="Hoodini pressed against the wall while four grinning colleagues in paper crowns crowd round him with a cracker, mince pies and a question."></div><p class="ttl">Cornered.</p><p>“So! What are you up to for Christmas? Going anywhere nice? Seeing family? How many? What are you having? Turkey? We’re doing a goose this year...”</p><p>Five minutes later, someone’s crown catches fire on a candle and you slip away.</p><p class="note">+5 minutes on your time</p><p><button class="btn" type="button" id="hugok">Edge away</button></p></div></div><div class="hug kitd" id="kitd" hidden role="dialog" aria-label="Your kit"><div class="in"><h2>Your kit</h2><div id="kitl"></div><p style="text-align:center;margin:0"><button class="btn" type="button" id="kitok">Back to it</button></p></div></div>`;
   return page("Silent Night, No Exit in Sight", `${PRESENTS_HTML()}<div class="dz sn">${steps.join("")}${hug}<p class="note"><a href="${HUB.path}">← Back to the room</a></p></div>`, { nav: "hub", font: "Creepster", noindex: true, desc: "Silent Night, No Exit in Sight: an escape room for introverts, set at the office Christmas party.", script: `
 (function(){var $=function(q,r){return (r||document).querySelector(q)},$$=function(q,r){return [].slice.call((r||document).querySelectorAll(q))};
@@ -2610,7 +2684,8 @@ $('#share').addEventListener('click',function(){var m=Math.max(1,Math.round(st.m
  ihShare('I escaped the office Christmas party in '+m+' minute'+(m===1?'':'s')+(c?' and only got cornered '+(c===1?'once':c===2?'twice':c+' times'):' without a single conversation')+'. Can you get out?',location.origin+location.pathname,this)});
 ${SHARE_JS}
 $$('.skip').forEach(function(b){b.addEventListener('click',function(){show(cur+1)})});
-var prev=load();if(prev&&prev.at>0&&!prev.fin){$('#resume').hidden=false;$('#carry').addEventListener('click',function(){st=prev;st.hid=st.hid||{};show(prev.at)})}
+var prev=load(),go=false;try{go=/[?&]go=1/.test(location.search)||sessionStorage.getItem('ih_silent_go');sessionStorage.removeItem('ih_silent_go')}catch(_){}
+if(prev&&prev.at>0&&!prev.fin){$('#resume').hidden=false;$('#carry').addEventListener('click',function(){st=prev;st.hid=st.hid||{};show(prev.at)})}
 function fresh(){st={at:0,ms:0,hints:0,done:{},max:0,wrong:0,corn:0,hid:{}};t0=0;S.forEach(function(x){delete x.dataset.r;var l=$('.lock',x);if(l)l.classList.remove('open','no');var g=$('.got',x);if(g){g.classList.remove('on');g.innerHTML=''}var nx=$('.next',x);if(nx)nx.classList.remove('on');var hp=$('.hintp',x);if(hp)hp.hidden=false;var hs=$('.hints',x);if(hs)hs.innerHTML='';var hb=$('.hint',x);if(hb){hb.hidden=false;hb.textContent='Hint, please';hb.classList.remove('give')}var inp=$('input',x);if(inp)inp.value='';var sy=$('.say',x);if(sy)sy.textContent='';});save()}
 S.forEach(function(s){var n=s.dataset.n;if(!n)return;var p=P[n],tries=0;
  var fm=$('form',s);if(fm)fm.addEventListener('submit',function(e){e.preventDefault();if(st.done[n])return;var v=String($('input',s).value).toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;
@@ -2621,9 +2696,13 @@ function talkNode(s){var n=s.dataset.n,T=TALKS[n],who=s.dataset.who,box=$('.tk',
  var o=document.createElement('div');o.className='opts';node[1].forEach(function(r){var b=document.createElement('button');b.className='btn ghost';b.type='button';b.textContent=r[0];b.addEventListener('click',function(){
   o.remove();var me=document.createElement('div');me.className='me';me.textContent=r[0];box.appendChild(me);var back=document.createElement('div');back.className='d';back.innerHTML='<small>'+who+'</small>';back.appendChild(document.createTextNode(r[2]));box.appendChild(back);
   if(r[1]){tk[n]++;if(tk[n]<T.length)setTimeout(function(){talkNode(s)},500);else solved(s)}else{var say=$('.say',s);say.textContent=s.dataset.no;closer(s);setTimeout(function(){box.innerHTML='';say.textContent='';tk[n]=0;talkNode(s)},2200)}});o.appendChild(b)});box.appendChild(o)}
-addEventListener('pagehide',function(){tick();save()});setInterval(function(){tick();save()},5000);show(0);
+addEventListener('pagehide',function(){tick();save()});setInterval(function(){tick();save()},5000);
+if(go&&prev&&prev.at>0&&!prev.fin){st=prev;st.hid=st.hid||{};show(Math.min(prev.at,S.length-1))}else show(0);
+// the paywall: Stripe Checkout, or a code bought before
+var sg=$('#sngo');if(sg){sg.addEventListener('click',function(){tick();save();sg.disabled=true;fetch('/api/silent-checkout',{method:'POST'}).then(function(r){return r.json()}).then(function(o){if(o.url)location.href=o.url;else{$('#snpm').textContent=o.error||'Sorry, payment is unavailable right now.';sg.disabled=false}}).catch(function(){$('#snpm').textContent='Couldn’t reach the payment page. Try again.';sg.disabled=false})});
+ $('#sncf').addEventListener('submit',function(e){e.preventDefault();fetch('/api/silent-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:$('#snci').value})}).then(function(r){return r.json()}).then(function(o){if(o.ok){tick();save();try{sessionStorage.setItem('ih_silent_go','1')}catch(_){}location.reload()}else $('#sncm').textContent=o.error}).catch(function(){$('#sncm').textContent='Couldn’t check that just now. Try again.'})})}
 ${PRESENTS_JS}
-ihPresents('silentgame',false)})();` });
+ihPresents('silentgame',st.at>0||!!go)})();` });
 }
 
 // ---------------- Escape the Party (a sample paper escape room) ----------------
