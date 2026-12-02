@@ -151,6 +151,7 @@ async function route(request, env, ctx) {
       if (path === HUB.path + "/newsletter") return html(newsletterPage());
       if (path === HUB.path + "/spot") return html(spotPage());
       if (path === HUB.path + "/escape-the-party") return html(partyPage());
+      if (path === HUB.path + "/paper") return html(paperPage(env));
       if (path === HUB.path + "/aunt-doris") {
         // preview only: a link with ?unlock=PREVIEW-DORIS opens the whole game straight away, for testers
         const u = isPreview(env) && url.searchParams.get("unlock");
@@ -596,6 +597,9 @@ nav.top .basket-link{opacity:1;letter-spacing:.02em;text-transform:none}
 .sh a{text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;opacity:.85}.sh a:hover{opacity:1}.sh a:hover i{transform:translateX(4px);display:inline-block}
 .grid.four{grid-template-columns:repeat(4,1fr);margin:0}
 .things{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin:22px 0}
+.book{position:relative;display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-top:6px solid #c3161c;border-radius:12px;padding:20px 18px 18px;transition:transform .3s,border-color .3s}.book:hover{transform:translateY(-3px);border-color:var(--text)}
+.book img{width:100%;height:auto;max-height:150px;object-fit:contain}.book .bt{font-family:Creepster,Montserrat,sans-serif;font-weight:400;color:#c3161c;font-size:52px;line-height:1;text-align:center;padding:40px 0 34px}.book .bl{line-height:1.45}.book small{color:var(--muted)}.book .btn{align-self:flex-start;margin-top:auto}.book .tag{position:absolute;top:10px;right:10px;background:#fad00c;color:#141412;font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:3px 10px}
 .thing{display:flex;flex-direction:column;gap:8px;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.4vw,28px);min-height:150px}
 .thing b{font-size:clamp(20px,2.2vw,26px);font-weight:800;text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
 .thing span{color:var(--muted);line-height:1.5}.thing .tag{align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--text)}
@@ -984,7 +988,7 @@ function sitemap(cat) {
     for (const d of c.designs) for (const t of Object.keys(d.garments)) add(pre + "/p/" + productSlug(d, t));
     for (const id of Object.keys(DIGITAL)) add(pre + "/d/" + DIGITAL[id].slug);
   }
-  for (const p of ["", "/look-busy", "/excuses", "/newsletter", "/spot", "/escape-the-party", "/aunt-doris", "/vote"]) add(HUB.path + p);
+  for (const p of ["", "/look-busy", "/excuses", "/newsletter", "/spot", "/paper", "/escape-the-party", "/aunt-doris", "/vote"]) add(HUB.path + p);
   for (const p of ["/terms", "/returns", "/privacy", "/contact"]) add(p);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...urls].map((u) => `<url><loc>${esc(u)}</loc><lastmod>${today}</lastmod></url>`).join("\n")}\n</urlset>\n`;
 }
@@ -2705,6 +2709,24 @@ ${PRESENTS_JS}
 ihPresents('silentgame',st.at>0||!!go)})();` });
 }
 
+// ---------------- The bookcase: paper escape rooms (Barry, 2 Dec) ----------------
+// Tapping the bookcase in the room opens this shelf, newest first. Silent Night shows only on the preview until Barry
+// puts it live.
+function paperPage(env) {
+  const rooms = [
+    isPreview(env) && { href: HUB.path + "/silent-night", img: ["/s/sn-title.png?v=1", 1200, 575], name: "Silent Night, No Exit in Sight", tag: "New",
+      line: "The office Christmas party. Five floors, twenty-five puzzles, one fire exit, and everyone wants to know what you’re doing for Christmas.", meta: "Floor one free · about 75 minutes · £6.99 for the rest" },
+    { href: HUB.path + "/aunt-doris", img: ["/s/doris-title.png?v=1", 1200, 662], name: "Escape From Aunt Doris",
+      line: "Your cousin Gareth’s housewarming. Somewhere in the house is Gareth’s mum, and she wants a hug.", meta: "Part one free · about an hour · £4.99 for the rest" },
+    { href: HUB.path + "/escape-the-party", name: "Escape the Party",
+      line: "The short one. Three puzzles between you and your sofa.", meta: "Free · about five minutes" },
+  ].filter(Boolean);
+  return page("Paper escape rooms", `<p class="label" style="margin-top:26px">${esc(HUB.name)} · The bookcase</p><h1 style="margin-top:4px">Paper escape rooms</h1>
+<p class="muted lead" style="margin-top:8px">Puzzles, codes and padlocks, and somebody who wants a word. Pick one. Nobody’s watching.</p>
+<div class="shelf">${rooms.map((r) => `<a class="book" href="${r.href}">${r.tag ? `<span class="tag">${r.tag}</span>` : ""}${r.img ? `<img src="${r.img[0]}" alt="${esc(r.name)}" width="${r.img[1]}" height="${r.img[2]}" loading="lazy">` : `<b class="bt">${esc(r.name)}</b>`}<span class="bl">${esc(r.line)}</span><small>${esc(r.meta)}</small><span class="btn">Play</span></a>`).join("")}</div>
+<p class="note"><a href="${HUB.path}">← Back to the room</a></p>`, { nav: "hub", font: "Creepster", desc: "Paper escape rooms for introverts: escape the office Christmas party, Aunt Doris, and more." });
+}
+
 // ---------------- Escape the Party (a sample paper escape room) ----------------
 // Bookshelf in the room (Barry, 21 Nov: "build the sample"). Three short puzzles; each answer opens a padlock and the
 // next step. Hints come one at a time; the second hint gives the answer away. A trial to see whether paper escape
@@ -3059,7 +3081,7 @@ setInterval(function(){$('st').textContent=fmt(total())},100);deal();show(0)})()
 const ROOM = [
   { name: "Platform game", soon: "The console isn’t plugged in yet. The platform game is on its way. Come back later.",
     wide: { r: [[2.5, 67, 13.5, 14], [0.8, 16, 13, 35.5]], d: [9.6, 73.6], f: "l" }, tall: { r: [[2, 49.5, 25.5, 36.5]], d: [22.5, 76.6], f: "l" } },
-  { name: "Paper escape rooms", href: HUB.path + "/aunt-doris",
+  { name: "Paper escape rooms", href: HUB.path + "/paper",   // the bookcase: a shelf of escape rooms to choose from (Barry, 2 Dec)
     wide: { r: [[19, 44.3, 16, 31.5]], d: [27, 58] }, tall: { r: [[36.5, 36.3, 22, 13]], d: [55, 42.5], f: "r" } },
   { name: "Spot the Introvert", href: HUB.path + "/spot",
     wide: { r: [[20.5, 19, 12.2, 21]], d: [26.6, 29] }, tall: { r: [[37.3, 12.6, 20, 9.5]], d: [47.3, 15.6], f: "rb" } },
