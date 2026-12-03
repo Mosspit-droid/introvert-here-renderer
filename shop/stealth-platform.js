@@ -187,12 +187,23 @@ function houseParty() {
   put(26, F1, "L"); put(23, F1, "^"); put(20, F1, "L"); put(17, 12, "u");   // the umbrella hangs on the ladder itself, so nobody reaches the loft without it
   put(42, F2, "F"); put(54, F2, "F"); put(55, F2, "F"); put(55, F2 - 1, "F"); put(66, F2, "F"); put(78, F2, "F"); put(79, F2, "F"); put(79, F2 - 1, "F"); put(85, F2, "F"); put(84, 5, "N");
   put(105, G, "P"); put(106, G, "P"); put(114, G, "D");
-  // Keys along the real route: over the furniture, up both flights of stairs, a zig-zag down past the house on the umbrella, and the rest along the floors
-  const key = (x, y) => { if (g[y][x] === ".") g[y][x] = "e"; };
-  [[28, 23], [30, 22], [31, 22], [34, 23], [37, 22], [38, 22], [40, 23], [43, 22], [44, 22], [45, 23], [61, 24], [60, 23], [56, 19], [55, 18], [17, 15], [17, 14], [17, 10],
-    [96, 11], [98, 12], [100, 13], [102, 14], [100, 16], [98, 17], [96, 18], [98, 20], [100, 21], [102, 22], [100, 24]].forEach((q) => key(q[0], q[1]));
-  const busy = "PWTCGKDSFHNumft=LYA^", free = []; [[G, 4, 92], [F1, 30, 53], [F2, 19, 90], [G, 95, 112]].forEach(([r, a, b]) => { for (let x = a; x <= b; x++) if (g[r][x] === "." && g[r + 1][x] === "#" && ![-1, 0, 1].some((d) => busy.includes(g[r][x + d]))) free.push([x, r]); });
-  const have = g.reduce((n, r) => n + r.filter((c) => c === "e").length, 0), need = 100 - have; for (let k = 0; k < need; k++) { const q = free[Math.floor((k + .5) * free.length / need)]; key(q[0], q[1]); }
+  // Keys laid out the way coins are in the old platformers (Barry, 3 Dec): short straight runs along the floor, an arc over each
+  // thing you jump, a row on top of each thing you stand on, a line up the stairs and the ladder, and the zig-zag on the float down.
+  // Never on the floor behind furniture or people, where they cannot be seen.
+  const key = (x, y) => { if (g[y][x] !== ".") throw new Error("key on " + g[y][x] + " at " + x + "," + y); g[y][x] = "e"; };
+  const run = (x0, x1, y) => { for (let x = x0; x <= x1; x++) key(x, y); }, arc = (x0, x1, y) => { for (let x = x0; x <= x1; x++) key(x, x === x0 || x === x1 ? y : y - 1); };
+  run(6, 8, G); run(19, 20, G);                                                             // the path and the hall
+  run(28, 29, 23); arc(30, 31, 22); run(32, 35, 23); arc(36, 38, 23); run(39, 41, 23); arc(42, 44, 23); run(45, 46, 23);   // across the furniture
+  [[61, 24], [60, 23], [59, 22], [56, 19], [55, 18]].forEach((q) => key(q[0], q[1]));       // up the stairs
+  arc(70, 73, 24); run(75, 76, G); run(86, 87, G);                          // the kitchen: over the island, either side of the huddle
+  arc(47, 50, 15); arc(42, 45, 15);                                                         // over each pair in the bathroom queue
+  key(37, 15); key(35, 15); arc(31, 33, 15);                                                // the spare room: either side of the sign, over the guitar man
+  arc(25, 27, 15); arc(19, 22, 13);                                                         // the coat bedroom: over the first switch, and the bounce off the bed
+  [16, 14, 11, 10].forEach((y) => key(17, y));                                              // up the ladder
+  run(33, 35, F2); run(47, 49, F2); arc(54, 56, 5); run(60, 62, F2); run(71, 73, F2); arc(78, 80, 5); run(89, 90, F2);   // the loft: runs between the boxes, arcs over the tall stacks
+  [[96, 11], [98, 12], [100, 13], [102, 14], [100, 16], [98, 17], [96, 18], [98, 20], [100, 21], [102, 22], [100, 24]].forEach((q) => key(q[0], q[1]));   // the float down
+  run(97, 99, G); arc(104, 107, 24); key(110, G);                                      // the garden
+  const total = g.reduce((n, r) => n + r.filter((c) => c === "e").length, 0); if (total !== 100) throw new Error("house party has " + total + " keys");
   return g.map((r) => r.join(""));
 }
 const NIGHT = { wall: "#2b3555", dado: "#232b47", rail: "#1b2238", kinds: [], out: true };
@@ -837,7 +848,7 @@ function draw(){var c=cx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#20222b';c
  items.forEach(function(it){if(it.got||it.x<x0||it.x>x1)return;if(it.k==='g'){var gn=L.list[L.laneY.indexOf(Math.round(it.y+.5))]||'?',gb=it.y-.1+(calm?0:Math.sin(T*3+it.x)*.08),gg=c.createRadialGradient(it.x,gb,0,it.x,gb,1.2);gg.addColorStop(0,'rgba(250,208,12,.8)');gg.addColorStop(1,'rgba(250,208,12,0)');c.fillStyle=gg;c.beginPath();c.arc(it.x,gb,1.2,0,6.2832);c.fill();c.save();c.translate(it.x,gb);c.rotate(((Math.round(it.x)*7)%5-2)*.045);var pw=1.75,ph=1.15;c.fillStyle='rgba(27,27,42,.2)';c.fillRect(-pw/2+.06,-ph/2+.08,pw,ph);c.fillStyle='#fffbe6';c.beginPath();c.moveTo(-pw/2,-ph/2);c.lineTo(pw/2,-ph/2);c.lineTo(pw/2,ph/2-.06);for(var tz=0;tz<8;tz++)c.lineTo(pw/2-(tz+.5)*pw/8,ph/2-(tz%2?.02:.1));c.lineTo(-pw/2,ph/2-.05);c.closePath();c.fill();c.strokeStyle=INK;c.lineWidth=.05;c.stroke();
    c.strokeStyle='rgba(80,140,220,.5)';c.lineWidth=.025;[-.22,.08,.36].forEach(function(ly){c.beginPath();c.moveTo(-pw/2+.06,ly);c.lineTo(pw/2-.06,ly);c.stroke()});c.strokeStyle='rgba(224,48,58,.55)';c.beginPath();c.moveTo(-pw/2+.26,-ph/2+.04);c.lineTo(-pw/2+.26,ph/2-.1);c.stroke();
    c.fillStyle='rgba(250,208,12,.75)';c.save();c.translate(0,-ph/2);c.rotate(-.12);c.fillRect(-.28,-.1,.56,.2);c.restore();c.fillStyle='#1f3a8a';c.font='700 .62px Caveat,"Segoe Print","Bradley Hand",cursive';c.textAlign='center';c.textBaseline='middle';var gt=gn.charAt(0)+gn.slice(1).toLowerCase();c.fillText(gt,.1,.02,pw-.4);var gw=Math.min(pw-.4,c.measureText(gt).width);c.strokeStyle='#1f3a8a';c.lineWidth=.04;c.beginPath();c.moveTo(.1-gw/2,.3);c.quadraticCurveTo(.1,.36,.1+gw/2,.27);c.stroke();c.restore();return}
-  if(it.k==='e'){var kb=it.y+(calm?0:Math.sin(T*3+it.x*1.3)*.07),KA=ART.key,kim=IMG.key,kfr=calm?0:Math.floor(T/.13+it.x*1.7)%4,ksz=.86;if(kim&&kim.naturalWidth)c.drawImage(kim,kfr*KA.w,0,KA.w,KA.h,it.x-ksz/2,kb-ksz/2,ksz,ksz);return}
+  if(it.k==='e'){var kb=it.y+(calm?0:Math.sin(T*3+it.x*.6)*.05),KA=ART.key,kim=IMG.key,kfr=calm?0:Math.floor(T/.13)%4,ksz=.86;if(kim&&kim.naturalWidth)c.drawImage(kim,kfr*KA.w,0,KA.w,KA.h,it.x-ksz/2,kb-ksz/2,ksz,ksz);return}
   var up=it.k!=='o',by=it.y+(calm?0:Math.sin(T*(up?4:3)+it.x)*(up?.14:.06));
   if(up){var pu=calm?.5:.5+.5*Math.sin(T*5+it.x),hg=c.createRadialGradient(it.x,by,0,it.x,by,.75+pu*.2);hg.addColorStop(0,'rgba(250,208,12,.75)');hg.addColorStop(1,'rgba(250,208,12,0)');c.fillStyle=hg;c.beginPath();c.arc(it.x,by,1,0,6.2832);c.fill();
    if(!calm)for(var sp=0;sp<4;sp++){var sa=T*2.2+sp*1.571+it.x,sx2=it.x+Math.cos(sa)*.62,sy2=by+Math.sin(sa)*.62;c.fillStyle='#fff';c.beginPath();c.moveTo(sx2,sy2-.12);c.lineTo(sx2+.04,sy2-.04);c.lineTo(sx2+.12,sy2);c.lineTo(sx2+.04,sy2+.04);c.lineTo(sx2,sy2+.12);c.lineTo(sx2-.04,sy2+.04);c.lineTo(sx2-.12,sy2);c.lineTo(sx2-.04,sy2-.04);c.closePath();c.fill();ink(.035)}}
