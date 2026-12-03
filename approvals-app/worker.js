@@ -156,6 +156,7 @@ export default {
       if (pathname === "/links.webmanifest") return linksManifest();
       if (pathname === "/api/links-sync" && method === "POST") return await linksSync(request, env);
       { const m = /^\/mcp\/([A-Za-z0-9_-]{16,})\/?$/.exec(pathname); if (m) return await todoMcp(request, env, m[1]); }
+      { const m = /^\/gpt-mcp\/([A-Za-z0-9_-]{16,})\/?$/.exec(pathname); if (m) return await gptMcp(request, env, m[1], url); }
       { const m = /^\/gpt-api\/([A-Za-z0-9_-]{16,})(?:\/([a-z]+))?\/?$/.exec(pathname); if (m) return await gptApi(request, env, m[1], m[2], url); }
       { const m = /^\/todo-api\/([A-Za-z0-9_-]{16,})(?:\/(done))?\/?$/.exec(pathname); if (m) return await todoExtApi(request, env, m[1], m[2]); }
       if (pathname === "/login" && method === "POST") return await login(request, env);
@@ -9705,7 +9706,18 @@ ${brandHeader("ChatGPT access")}
 <style>.gp{max-width:760px;display:grid;gap:16px}.gp ol{padding-left:20px;line-height:1.6}.gp .cp{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}.gp .cp code{font-size:13px;word-break:break-all}</style>
 <div class="gp">
 <div class="card"><b>Read-only</b><p class="small">Your own GPT in ChatGPT can look at stats, listings, sales, gags, the calendar, social posts, alerts, to-dos, credits and website visitors. It cannot change, approve or post anything. Customer names and addresses are never shared.</p></div>
-${key ? `<div class="card"><b>Set it up in ChatGPT (about 5 minutes)</b>
+${key ? `<div class="card"><b>Way 1: add it as a ChatGPT app (works on Plus)</b>
+<ol class="small">
+<li>On chatgpt.com in a browser (not the phone app): your name (bottom left) → <b>Settings</b> → <b>Apps</b> (may say Apps &amp; Connectors) → <b>Advanced settings</b> → switch on <b>Developer mode</b>.</li>
+<li>Back on the Apps page: <b>Create</b> (or <b>Add app</b>).</li>
+<li>Name: <b>Introvert Here</b>. Tap <b>Copy app link</b> below and paste it as the <b>MCP server URL</b>.</li>
+<li>Authentication: <b>No authentication</b>. Tick <b>I trust this application</b> → <b>Create</b>.</li>
+<li>In a new chat: <b>+</b> → <b>More</b> → <b>Introvert Here</b>, then ask "What's coming up this week?"</li>
+</ol>
+<div class="cp"><span>App link</span><button class="btn" type="button" data-copy="${esc(origin + "/gpt-mcp/" + key)}">Copy app link</button></div>
+<p class="small">Claude can use the same link: Settings → Connectors → Add custom connector.</p>
+</div>
+<div class="card"><b>Way 2: a custom GPT (only if your plan can still make GPTs)</b>
 <ol class="small">
 <li>On chatgpt.com (a computer or the browser is easiest): <b>Explore GPTs</b> → <b>+ Create</b> → the <b>Configure</b> tab.</li>
 <li>Name: <b>Introvert Here (read-only)</b>.</li>
@@ -9717,7 +9729,7 @@ ${key ? `<div class="card"><b>Set it up in ChatGPT (about 5 minutes)</b>
 <div class="cp"><span>Instructions</span><button class="btn" type="button" data-copy="${esc(GPT_INSTR)}">Copy instructions</button></div>
 <div class="cp"><span>Action setup</span><button class="btn" type="button" data-copy="${esc(gptSchema(base))}">Copy action setup</button></div>
 </div>
-<div class="card"><b>Cut ChatGPT off</b><p class="small">Keep the action setup private: it contains the key. Making a new key stops the old one at once. You'd then paste the new action setup into your GPT.</p><button class="btn" type="button" id="gpNew">Make a new key</button></div>`
+<div class="card"><b>Cut ChatGPT off</b><p class="small">Keep the app link and action setup private: they contain the key. Making a new key stops the old one at once. You'd then paste the new action setup into your GPT.</p><button class="btn" type="button" id="gpNew">Make a new key</button></div>`
   : `<div class="card"><b>Turn it on</b><p class="small">This makes a private key for your GPT.</p><button class="btn ok" type="button" id="gpNew">Turn on ChatGPT access</button></div>`}
 </div>
 <script>
@@ -9733,4 +9745,35 @@ async function gptKeyNew(env) {
   const k = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   await env.SECRETS.put("gpt_read_key", k);
   return { ok: true };
+}
+
+// The same read-only views as a connector (MCP) for ChatGPT's apps / developer mode, or Claude. Every tool only reads.
+const GPT_MCP_ARGS = { q: { type: "string", description: "Words to search for" }, collection: { type: "string", description: "Range, e.g. SHHH. or Per Contract" },
+  sort: { type: "string", enum: ["views", "favs", "price"] }, status: { type: "string", description: "Gag status, e.g. LIVE, SCHEDULED, FROZEN" }, limit: { type: "integer" } };
+const GPT_MCP_WANT = { listings: ["q", "collection", "sort", "limit"], gags: ["q", "status", "collection", "limit"], social: ["limit"] };
+async function gptMcp(request, env, key, url) {
+  if (!(await gptKeyOk(env, key))) return new Response("Not found", { status: 404 });
+  if (request.method === "GET") return new Response("Method not allowed", { status: 405 });
+  if (request.method === "DELETE") return new Response(null, { status: 204 });
+  let msg; try { msg = await request.json(); } catch (e) { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
+  const tools = Object.entries(GPT_VIEWS).map(([v, d]) => ({ name: "get_" + v, title: v.charAt(0).toUpperCase() + v.slice(1), description: d + ". Read-only.",
+    inputSchema: { type: "object", properties: Object.fromEntries((GPT_MCP_WANT[v] || []).map((k) => [k, GPT_MCP_ARGS[k]])), additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } }));
+  const handle = async (m) => {
+    if (m.id === undefined || m.id === null) return null;
+    const ok = (result) => ({ jsonrpc: "2.0", id: m.id, result });
+    if (m.method === "initialize") return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "introvert-here-readonly", version: "1.0.0" }, instructions: GPT_INSTR.replace(/getSummary|getListings|getSales|getGags|getCalendar|getSocial|getAlerts|getTodos|getCredits|getTraffic/g, (x) => "get_" + x.slice(3).toLowerCase()) });
+    if (m.method === "ping") return ok({});
+    if (m.method === "tools/list") return ok({ tools });
+    if (m.method === "tools/call") {
+      const name = String((m.params && m.params.name) || ""), a = (m.params && m.params.arguments) || {};
+      const v = name.replace(/^get_/, ""); if (!GPT_VIEWS[v]) return { jsonrpc: "2.0", id: m.id, error: { code: -32602, message: "Unknown tool" } };
+      const u = new URL("https://x/gpt-api/k/" + v); for (const k of ["q", "collection", "sort", "status", "limit"]) if (a[k] != null && a[k] !== "") u.searchParams.set(k, String(a[k]));
+      const r = await gptApi(new Request(u, { method: "GET" }), env, key, v, u);
+      return ok({ content: [{ type: "text", text: await r.text() }], isError: r.status !== 200 });
+    }
+    return { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } };
+  };
+  if (Array.isArray(msg)) { const out = (await Promise.all(msg.map(handle))).filter(Boolean); return out.length ? json(out) : new Response(null, { status: 202 }); }
+  const r = await handle(msg); return r ? json(r) : new Response(null, { status: 202 });
 }
