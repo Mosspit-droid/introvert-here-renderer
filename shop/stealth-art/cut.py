@@ -34,6 +34,8 @@ def figures(img, rows=1, gap=14):
             ys = np.where(solid[y0:y1, x0:x1].any(axis=1))[0]; figs.append(img[y0 + ys[0]:y0 + ys[-1] + 1, x0:x1])
     return figs
 def scaled(fig, s): im = Image.fromarray(fig, "RGBA"); return im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)
+def trim_(f): m = f[..., 3] > 128; ys = np.where(m.any(axis=1))[0]; xs_ = np.where(m.any(axis=0))[0]; return f[ys[0]:ys[-1] + 1, xs_[0]:xs_[-1] + 1]
+def centred_b(fig, sc, cw, ch): im = scaled(fig, sc); c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0)); c.alpha_composite(im, ((cw - im.width) // 2, ch - 4 - im.height)); return c
 def cell(fig, s, cw, ch, ax, base, top=.45):
     im = scaled(fig, s); a = np.asarray(im)[..., 3] > 128; xs = np.where(a[: max(1, int(a.shape[0] * top))].any(axis=0))[0]; cx = (xs[0] + xs[-1]) / 2
     c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0)); c.alpha_composite(im, (round(ax - cx), base - im.height)); return c
@@ -84,8 +86,6 @@ save("hero-extra", strip([cell(f, esc, cw=300, ch=230, ax=120, base=226, top=.4)
 # each is placed by where his feet (or hips, when walking) are, as a fraction of the pose's width.
 km = key("hero-more.png"); mq = km.shape[1] / 2000
 def cellx(fig, s, cw, ch, ax, base, fr): im = scaled(fig, s); c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0)); c.alpha_composite(im, (round(ax - im.width * fr), base - im.height)); return c
-def centred_b(fig, sc, cw, ch): im = scaled(fig, sc); c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0)); c.alpha_composite(im, ((cw - im.width) // 2, ch - 4 - im.height)); return c
-def trim_(f): m = f[..., 3] > 128; ys = np.where(m.any(axis=1))[0]; xs_ = np.where(m.any(axis=0))[0]; return f[ys[0]:ys[-1] + 1, xs_[0]:xs_[-1] + 1]
 mf = [(trim_(km[round(140 * mq):round(580 * mq), round(x0 * mq):round(x1 * mq)]), fr) for x0, x1, fr in [(20, 345, .23), (375, 670, .6), (700, 1000, .42), (1030, 1325, .44), (1360, 1716, .45), (1718, 1930, .66)]]
 msc = 203 / mf[5][0].shape[0]
 save("hero-more", strip([cellx(f, msc, 340, 230, 170, 226, fr) for f, fr in mf]), w=340, h=230, ax=170, base=226, n=6)
@@ -248,6 +248,15 @@ for nm_, hs_ in (("street-queue", [2.0, 2.1, 1.85, 2.15]), ("street-sale", [2.05
     if nm_ == "street-queue": scq_ = sc_
 kr_ = key("street-rain2.png"); cutr_ = round(kr_.shape[0] * .493); fr_ = figures(kr_[:cutr_]) + figures(kr_[cutr_:]); assert len(fr_) == 8, len(fr_)   # the two rows nearly touch, so they are split by hand
 save("street-rain2", strip([cellh(fr_[i], (scq_ + sc_)[i], 480, 350, 190, 346, 1) for i in range(8)]), w=480, h=350, ax=190, base=346, n=8)
+# More park people (Barry, 3 Dec), in pairs quiet / talking so the same aunt is not everywhere.
+# park-relatives: cousin 0-1, great-aunt 2-3, dad with tongs 4-5, niece 6-7.  park-band: tuba 0-1, trumpet 2-3, trombone 4-5, drum 6-7 (playing / calling).
+# park-goers: jogger 0-1, old man with bread 2-3, mum with a pushchair 4-5, man in a deckchair 6-7.
+for nm_, hs_ in (("park-relatives", [2.0, 2.15, 2.05, 2.0]), ("park-band", [2.1, 2.0, 2.2, 2.0]), ("park-goers", [2.05, 2.0, 2.05, 1.8])):
+    kq_ = key(nm_ + ".png"); wq_, hq_ = kq_.shape[1] / 1536, kq_.shape[0] / 1024
+    if nm_ == "park-band": fq_ = [trim_(kq_[round(y0 * hq_):round(y1 * hq_), round(x0 * wq_):round(x1 * wq_)]) for y0, y1 in ((0, 505), (505, 1024)) for x0, x1 in ((0, 405), (405, 765), (765, 1142), (1142, 1536))]   # the trombone nearly touches the drummer, so this one is cut by boxes
+    else: fq_ = figures(kq_, 2)
+    assert len(fq_) == 8, (nm_, len(fq_)); sc_ = [hs_[i] * PPT / fq_[i].shape[0] for i in range(4)]
+    save(nm_, strip([centred_b(fq_[r * 4 + i], sc_[i], 480, 300) for i in range(4) for r in range(2)]), w=480, h=300, ax=240, base=296, n=8)
 # More house party people (Barry, 28 Nov)
 # party-conga: four dancers, two kicks each: 0-1, 2-3, 4-5, 6-7 (facing right)
 pc_ = figures(key("party-conga.png"), 2); assert len(pc_) == 8, len(pc_)
