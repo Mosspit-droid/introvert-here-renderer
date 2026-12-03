@@ -248,6 +248,16 @@ for nm_, hs_ in (("street-queue", [2.0, 2.1, 1.85, 2.15]), ("street-sale", [2.05
     if nm_ == "street-queue": scq_ = sc_
 kr_ = key("street-rain2.png"); cutr_ = round(kr_.shape[0] * .493); fr_ = figures(kr_[:cutr_]) + figures(kr_[cutr_:]); assert len(fr_) == 8, len(fr_)   # the two rows nearly touch, so they are split by hand
 save("street-rain2", strip([cellh(fr_[i], (scq_ + sc_)[i], 480, 350, 190, 346, 1) for i in range(8)]), w=480, h=350, ax=190, base=346, n=8)
+# Scenery that used to be drawn in code (Barry, 3 Dec). Cut by boxes measured on the picture at the size given; key2 keeps the green bin and railings.
+def cutbox(path, w0, h0, bs):
+    k_ = key2(path); fx_, fy_ = k_.shape[1] / w0, k_.shape[0] / h0
+    return [trimmed(k_[round(y0 * fy_):round(y1 * fy_), round(x0 * fx_):round(x1 * fx_)]) for x0, x1, y0, y1 in bs]
+sheet_("street-furn", cutbox("street-furn.png", 1774, 887, [(110, 365, 100, 450), (495, 710, 70, 450), (760, 1420, 185, 450), (1495, 1655, 60, 450), (15, 492, 590, 830), (497, 830, 565, 830), (838, 1335, 550, 830), (1337, 1760, 560, 830)]),
+       [150, 240, 150, 400, 300, 330, 420, 310], ["bin", "postbox", "bench", "busstop", "scaffold", "shelter", "sale", "railings"])
+sheet_("party-furn", cutbox("party-furn.png", 1774, 887, [(30, 350, 105, 405), (380, 910, 130, 400), (925, 1415, 155, 400), (1435, 1740, 25, 415), (50, 355, 470, 870), (425, 900, 490, 870), (1025, 1185, 455, 870), (1380, 1700, 470, 870)]),
+       [236, 236, 236, 354, 320, 205, 360, 300], ["armchair", "sofa", "sideboard", "bookcase", "wardrobe", "island", "ladder", "door"])
+sheet_("shop-front", cutbox("shop-front.png", 2000, 667, [(30, 650, 225, 520), (695, 1055, 145, 520), (1105, 1495, 145, 520), (1540, 1975, 345, 515)]), [330, 400, 400, 130], ["window", "doors", "doorsopen", "trampoline"])
+ks_ = trimmed(key2("party-stairs.png")); im_ = scaled(ks_, 900 / ks_.shape[0]); save("party-stairs", im_, sw=ks_.shape[1], sh=ks_.shape[0])
 # More park people (Barry, 3 Dec), in pairs quiet / talking so the same aunt is not everywhere.
 # park-relatives: cousin 0-1, great-aunt 2-3, dad with tongs 4-5, niece 6-7.  park-band: tuba 0-1, trumpet 2-3, trombone 4-5, drum 6-7 (playing / calling).
 # park-goers: jogger 0-1, old man with bread 2-3, mum with a pushchair 4-5, man in a deckchair 6-7.
