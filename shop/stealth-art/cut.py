@@ -278,7 +278,8 @@ fs_ = cutbox2(key2("train-staff.png"), 2000, 667, [(15, 370, 30, 640), (385, 630
 save("train-staff", strip([centred_b(f, (2.15 if i < 3 else 2.05) * PPT / fs_[1 if i < 3 else 5].shape[0], 480, 300) for i, f in enumerate(fs_)]), w=480, h=300, ax=240, base=296, n=6)
 # train-teller: the man with a story. pointing 0, striding with a finger up 1-2, striding with arms wide 3-4, out of breath 5
 ft_ = cutbox2(key2("train-teller.png"), 2000, 667, [(30, 335, 90, 590), (345, 620, 90, 590), (660, 925, 90, 590), (965, 1315, 90, 590), (1340, 1690, 90, 590), (1720, 1975, 90, 590)])
-save("train-teller", strip([centred_b(f, 2.1 * PPT / ft_[0].shape[0], 520, 300) for f in ft_]), w=520, h=300, ax=260, base=296, n=6)
+ft2_ = cutbox2(key2("train-teller2.png"), 2000, 667, [(430, 790, 30, 640), (1120, 1590, 30, 640)]); ts_ = 2.1 * PPT / ft_[0].shape[0]   # two more strides (6 finger up, 7 arms wide), drawn bigger, so scaled to match
+save("train-teller", strip([centred_b(f, ts_, 520, 300) for f in ft_] + [centred_b(f, ts_ * ft_[1 + 2 * i].shape[0] / f.shape[0], 520, 300) for i, f in enumerate(ft2_)]), w=520, h=300, ax=260, base=296, n=8)
 sheet_("train-things", cutbox2(key2("train-things.png"), 1774, 887, [(35, 460, 70, 470), (520, 910, 30, 475), (1020, 1285, 30, 465), (1410, 1715, 30, 470), (25, 440, 575, 845), (455, 990, 550, 845), (1020, 1335, 615, 800), (1360, 1750, 550, 860)]),
        [250, 230, 340, 340, 250, 150, 80, 340], ["seats", "trolley", "toilet", "slidedoor", "window", "rack", "ticket", "exit"])
 # More park people (Barry, 3 Dec), in pairs quiet / talking so the same aunt is not everywhere.
