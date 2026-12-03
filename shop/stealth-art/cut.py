@@ -258,6 +258,26 @@ sheet_("party-furn", cutbox("party-furn.png", 1774, 887, [(30, 350, 105, 405), (
        [236, 236, 236, 354, 320, 205, 360, 300], ["armchair", "sofa", "sideboard", "bookcase", "wardrobe", "island", "ladder", "door"])
 sheet_("shop-front", cutbox("shop-front.png", 2000, 667, [(30, 650, 225, 520), (695, 1055, 145, 520), (1105, 1495, 145, 520), (1540, 1975, 345, 515)]), [330, 400, 400, 130], ["window", "doors", "doorsopen", "trampoline"])
 ks_ = trimmed(key2("party-stairs.png")); im_ = scaled(ks_, 900 / ks_.shape[0]); save("party-stairs", im_, sw=ks_.shape[1], sh=ks_.shape[0])
+# The train home (Barry, 3 Dec). All cut by boxes measured on the picture.
+def cutbox2(k_, w0, h0, bs):
+    fx_, fy_ = k_.shape[1] / w0, k_.shape[0] / h0
+    return [trimmed(k_[round(y0 * fy_):round(y1 * fy_), round(x0 * fx_):round(x1 * fx_)]) for x0, x1, y0, y1 in bs]
+def pairs_(name, k_, cols, rows, hts, cw=480, ch=320, ref=1):
+    f_ = cutbox2(k_, 1536, 1024, [(x0, x1, y0, y1) for y0, y1 in rows for x0, x1 in cols]); sc_ = [hts[i] * PPT / f_[ref * 4 + i].shape[0] for i in range(4)]
+    save(name, strip([centred_b(f_[r * 4 + i], sc_[i], cw, ch) for i in range(4) for r in range(2)]), w=cw, h=ch, ax=cw // 2, base=ch - 4, n=8)
+# train-people: commuter 0-1, student 2-3, suitcase 4-5, cyclist 6-7 (holding the strap / chatting). The loose straps over the chatting row are rubbed out first.
+kt_ = key2("train-people.png"); qx_, qy_ = kt_.shape[1] / 1536, kt_.shape[0] / 1024
+for a_, b_ in ((256, 332), (630, 702), (978, 1052), (1356, 1442)): kt_[round(515 * qy_):round(624 * qy_), round(a_ * qx_):round(b_ * qx_), 3] = 0; kt_[round(505 * qy_):round(556 * qy_), round((a_ - 24) * qx_):round((b_ + 10) * qx_), 3] = 0
+pairs_("train-people", kt_, [(80, 345), (395, 720), (800, 1065), (1150, 1450)], [(3, 498), (515, 1010)], [2.05, 2.0, 2.0, 2.05], ch=340)
+# train-loud: phone man 0-1, shusher 2-3, speaker 4-5, the man with a story 6-7
+pairs_("train-loud", key2("train-loud.png"), [(80, 345), (405, 690), (775, 1065), (1095, 1485)], [(5, 502), (512, 1012)], [2.1, 1.95, 1.9, 2.1], ref=0)
+# train-stag: groom 0-1, sombrero 2-3, traffic cone 4-5, feather boa 6-7 (two steps each)
+pairs_("train-stag", key2("train-stag.png"), [(12, 412), (432, 772), (788, 1112), (1128, 1472)], [(3, 498), (505, 1008)], [2.1, 2.3, 2.3, 2.1], cw=520, ref=0)
+# train-staff: inspector asking 0, blocking 1, clipping 2; attendant step 3, step 4, offering a cup 5
+fs_ = cutbox2(key2("train-staff.png"), 2000, 667, [(15, 370, 30, 640), (385, 630, 30, 640), (665, 965, 30, 640), (972, 1315, 30, 640), (1322, 1650, 30, 640), (1690, 1995, 30, 640)])
+save("train-staff", strip([centred_b(f, (2.15 if i < 3 else 2.05) * PPT / fs_[1 if i < 3 else 5].shape[0], 480, 300) for i, f in enumerate(fs_)]), w=480, h=300, ax=240, base=296, n=6)
+sheet_("train-things", cutbox2(key2("train-things.png"), 1774, 887, [(35, 460, 70, 470), (520, 910, 30, 475), (1020, 1285, 30, 465), (1410, 1715, 30, 470), (25, 440, 575, 845), (455, 990, 550, 845), (1020, 1335, 615, 800), (1360, 1750, 550, 860)]),
+       [250, 230, 340, 340, 250, 150, 80, 340], ["seats", "trolley", "toilet", "slidedoor", "window", "rack", "ticket", "exit"])
 # More park people (Barry, 3 Dec), in pairs quiet / talking so the same aunt is not everywhere.
 # park-relatives: cousin 0-1, great-aunt 2-3, dad with tongs 4-5, niece 6-7.  park-band: tuba 0-1, trumpet 2-3, trombone 4-5, drum 6-7 (playing / calling).
 # park-goers: jogger 0-1, old man with bread 2-3, mum with a pushchair 4-5, man in a deckchair 6-7.
