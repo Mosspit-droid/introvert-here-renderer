@@ -236,7 +236,10 @@ async function shopRoute(request, env, url, path, R) {
   // (Barry, 28 Nov: "Everywhere else") is sent to Etsy: to the same garment's listing where there is one.
   const cc = cookie(request, "ih_country") || (request.cf && request.cf.country) || "GB";
   const chose = { US: REGIONS.us, CA: REGIONS.ca, AU: REGIONS.au, NZ: REGIONS.nz }[cc];
-  if (!R && !url.searchParams.has("uk")) {
+  // Search engines see the page they asked for, never another country's (Barry, 3 Dec): Google crawls from the US, and
+  // being sent on to /us meant the UK shop was never indexed, and UK garments the US doesn't sell came out as "not found".
+  const isBot = BOT_RE.test(request.headers.get("user-agent") || "");
+  if (!R && !isBot && !url.searchParams.has("uk")) {
     if (chose) return Response.redirect(url.origin + chose.pre + path.slice(3) + url.search, 302);
     if (cc !== "GB") {
       let to = ETSY_SHOP;
@@ -260,6 +263,10 @@ async function shopRoute(request, env, url, path, R) {
         // Old addresses were one page per gag: send them to that gag's first garment.
         const old = c.designs.find((x) => x.slug === want);
         if (old) return Response.redirect(url.origin + (R ? R.pre : "/uk") + "/p/" + productSlug(old, c.garmentOrder.find((t) => old.garments[t])), 302);
+        // A garment this country's shop doesn't sell (e.g. a UK hoodie in the US): the same design in a garment it does (Barry, 3 Dec)
+        const gid = (want.match(/-([a-z]{2}-\d{5})$/) || [])[1], same = gid && c.designs.find((x) => x.id.toLowerCase() === gid);
+        if (same) { const askT = Object.keys(TYPE_SLUG).find((t) => want.includes("-" + TYPE_SLUG[t] + "-")), near = { HOODIE: ["SWEATSHIRT", "LONG-SLEEVE"], SWEATSHIRT: ["HOODIE", "LONG-SLEEVE"], "LONG-SLEEVE": ["T-SHIRT", "SWEATSHIRT"], "T-SHIRT": ["LONG-SLEEVE"] }[askT] || [];
+          const ty = [...near, ...c.garmentOrder].find((t) => same.garments[t]); if (ty) return Response.redirect(url.origin + (R ? R.pre : "/uk") + "/p/" + productSlug(same, ty), 302); }
         return out(page("Not found", mascotMsg("peek", "That isn’t here.", "It might have sold out, or it’s hiding. Either way, it’s not coming out.", "/uk/shop", "Back to the shop"), { noindex: true }), 404);
       }
       if (path === "/uk/basket") return out(basketPage());
