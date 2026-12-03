@@ -51,8 +51,10 @@ function keyed(map, n = 100, seeds = [], opts = {}) {
   // a row along each small platform, and short runs of three along the ground, spread evenly through the level.
   const busy = "PWTCGYJXQVMZARKDSh^g", hop = "PTGF", av = opts.avoid, inX = (x) => x >= 4 && x < doorX - 1 && !(av && x >= av[0] && x <= av[1]), isSeen = (x, y) => seen.has(x + "," + y);
   const clean = (x, y) => inX(x) && g[y][x] === "." && ![-1, 0, 1].some((d) => busy.includes(T(x + d, y))), air = (x, y) => y >= 1 && inX(x) && g[y][x] === ".";
+  const under = (x, y) => { if (!opts.lowOnly) return false; for (let y2 = y + 1; y2 < H; y2++) if (isSeen(x, y2)) return true; return false; };   // lowOnly: where one route runs above another, keys go on the lower one only, so nobody has to double back (Barry, 3 Dec)
   const fixed = []; (opts.pre || []).forEach((q) => { if (g[q[1]][q[0]] === ".") { g[q[1]][q[0]] = "e"; n--; } });   // keys placed by hand count towards the total
   for (let y = 3; y < H; y++) for (let x = 4; x < doorX - 1; x++) {
+    if (under(x, y)) continue;
     if (!inX(x) || !hop.includes(g[y][x]) || hop.includes(T(x - 1, y)) || hop.includes(T(x, y - 1)) || !floor(T(x, y + 1))) continue;
     let x1 = x; while (hop.includes(T(x1 + 1, y))) x1++;
     if (x1 - x > 1 || hop.includes(T(x1, y - 1)) || ![x - 2, x - 1, x1 + 1, x1 + 2].some((xx) => isSeen(xx, y))) continue;
@@ -62,7 +64,7 @@ function keyed(map, n = 100, seeds = [], opts = {}) {
   const slots = [];
   Object.keys(byRow).forEach((yy) => { const y = +yy, xs = byRow[y].sort((a, b) => a - b); let s0 = 0;
     for (let i = 1; i <= xs.length; i++) if (i === xs.length || xs[i] !== xs[i - 1] + 1) { const seg = xs.slice(s0, i); s0 = i;
-      const free = seg.filter((x) => clean(x, y)); if (!free.length) continue;
+      const free = seg.filter((x) => clean(x, y) && !(seg.length > 6 && under(x, y))); if (!free.length) continue;
       if (seg.length <= 6) { fixed.push(free.map((x) => [x, y])); continue; }
       let f0 = 0; for (let k = 1; k <= free.length; k++) if (k === free.length || free[k] !== free[k - 1] + 1) { const st = free.slice(f0, k); f0 = k; const m = Math.floor((st.length + 2) / 5), off = Math.floor((st.length - (m * 5 - 2)) / 2);
         for (let r = 0; r < m; r++) slots.push([0, 1, 2].map((d) => [st[off + r * 5 + d], y])); } } });
@@ -70,7 +72,7 @@ function keyed(map, n = 100, seeds = [], opts = {}) {
   slots.sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1]); const want = Math.min(slots.length, Math.floor((n - count(keep)) / 3));
   for (let i = 0; i < want; i++) keep.push(slots[Math.floor((i + .5) * slots.length / want)]);
   let made = 0; keep.forEach((grp) => grp.forEach(([x, y]) => { if (g[y][x] === "." && made < n) { g[y][x] = "e"; made++; } }));
-  const rest = [...seen].map((k) => k.split(",").map(Number)).filter(([x, y]) => clean(x, y) && "e" !== T(x - 1, y) && "e" !== T(x + 1, y)).sort((a, b) => a[0] - b[0] || a[1] - b[1]), left = Math.min(n - made, rest.length);
+  const rest = [...seen].map((k) => k.split(",").map(Number)).filter(([x, y]) => clean(x, y) && !under(x, y) && "e" !== T(x - 1, y) && "e" !== T(x + 1, y)).sort((a, b) => a[0] - b[0] || a[1] - b[1]), left = Math.min(n - made, rest.length);
   for (let i = 0; i < left; i++) { const [x, y] = rest[Math.floor((i + .5) * rest.length / left)]; if (g[y][x] === ".") { g[y][x] = "e"; made++; } }
   return g.map((r) => r.join(""));
 }
@@ -123,7 +125,7 @@ const ZONES = [
   { x0: 192, x1: 250, name: "Reception", wall: "#e2efe6", dado: "#c8dfd0", rail: "#9fc2ac", tones: ["#d3e5d9", "#c0d8c8", "#acc9b6"], kinds: [12, 11, 13, 10, 12], win: true },
 ];
 const UPSTAIRS = { x0: 86, x1: 152, name: "Management", wall: "#e4eaf2", dado: "#cdd8e6", rail: "#a3b4cb", tones: ["#d5deea", "#c3cfe0", "#b0bfd4"], kinds: [0, 2, 4, 11, 1], win: true };
-const LEVEL = { name: "The Office", out: "the office", theme: "office", lost: "His spirit has been crushed. By middle management.", intro: "This is Hoodini. He’s had a long day at work. A gossiping rabble stands between him and the exit. He cannot let them stop him. Not when his very freedom is at stake. And his sanity.", need: 40, map: keyed(office()), zones: ZONES, upstairs: UPSTAIRS, signs: [{ x: 50.6, y: 14.2, t: "LOW CEILING" }, { x: 50.6, y: 14.9, t: "HOLD B: HOOD UP" }, { x: 76.6, y: 13.6, t: "UPSTAIRS IS QUIETER" }, { x: 89.5, y: 13.2, t: "ALL-HANDS MEETING" }],
+const LEVEL = { name: "The Office", out: "the office", theme: "office", lost: "His spirit has been crushed. By middle management.", intro: "This is Hoodini. He’s had a long day at work. A gossiping rabble stands between him and the exit. He cannot let them stop him. Not when his very freedom is at stake. And his sanity.", need: 40, map: keyed(office(), 100, [], { lowOnly: true }), zones: ZONES, upstairs: UPSTAIRS, signs: [{ x: 50.6, y: 14.2, t: "LOW CEILING" }, { x: 50.6, y: 14.9, t: "HOLD B: HOOD UP" }, { x: 76.6, y: 13.6, t: "UPSTAIRS IS QUIETER" }, { x: 89.5, y: 13.2, t: "ALL-HANDS MEETING" }],
   lines: { P: ["Have you got a sec?", "You’ll like this one.", "Are you coming to the thing?"], W: ["Ooh, just the person!", "Walk with me.", "Quick question."], T: ["How ARE you?", "Any plans for the weekend?", "Did you get my email?"], C: ["Come here, you!", "There you are!", "Don’t you run off!"], pit: ["You fell into a team-building exercise."] } };
 // Level 2, the high street: outdoors, one storey plus rooftops. Same letters as the office, plus:
 // G a dog on a lead (low: hop it)  u umbrella (hold jump in the air to float)   In the street, F is a crate, ^ a shop
