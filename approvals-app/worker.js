@@ -156,6 +156,7 @@ export default {
       if (pathname === "/links.webmanifest") return linksManifest();
       if (pathname === "/api/links-sync" && method === "POST") return await linksSync(request, env);
       { const m = /^\/mcp\/([A-Za-z0-9_-]{16,})\/?$/.exec(pathname); if (m) return await todoMcp(request, env, m[1]); }
+      { const m = /^\/gpt-api\/([A-Za-z0-9_-]{16,})(?:\/([a-z]+))?\/?$/.exec(pathname); if (m) return await gptApi(request, env, m[1], m[2], url); }
       { const m = /^\/todo-api\/([A-Za-z0-9_-]{16,})(?:\/(done))?\/?$/.exec(pathname); if (m) return await todoExtApi(request, env, m[1], m[2]); }
       if (pathname === "/login" && method === "POST") return await login(request, env);
       if (pathname === "/logout") return logout();
@@ -224,6 +225,8 @@ export default {
       if (pathname === "/newsletter" && method === "GET") return authed ? await newsletterPage(env) : redirect("/");
       if (pathname === "/social" && method === "GET") return authed ? await socialPage(env) : redirect("/");
       if (pathname === "/quiz" && method === "GET") return authed ? quizPage() : redirect("/");
+      if (pathname === "/chatgpt" && method === "GET") return authed ? await gptPage(env, url.origin) : redirect("/");
+      if (pathname === "/api/gpt-key" && method === "POST") return authed ? json(await gptKeyNew(env)) : json({ error: "log in" }, 401);
       if (pathname === "/gags" && method === "GET") {
         return authed ? await gagsPage(env) : redirect("/");
       }
@@ -1141,7 +1144,7 @@ const ICONS = `<svg width="0" height="0" style="position:absolute" aria-hidden="
 const icon = (id, cls = "") => `<svg${cls ? ` class="${cls}"` : ""}><use href="#i-${id}"/></svg>`;
 
 const NAV_TABS = [["/", "home", "Home"], ["/approvals", "approve", "Approve"], ["/gags", "gags", "Gags"], ["/listings", "update", "Listings"]];
-const NAV_MORE = [["/today", "home", "Today"], ["/calendar", "cal", "Calendar"], ["/health", "check", "Weekly check"], ["/settings", "tools", "Settings"], ["/reviews", "stats", "Reviews"], ["/quiet", "search", "Quiet listings"], ["/copywatch", "search", "Copy watch"], ["/todo", "todo", "To-do"], ["/tags", "tags", "Tags"], ["/orders", "orders", "Orders"], ["/newsletter", "mail", "Newsletter"], ["/social", "megaphone", "Social"], ["/quiz", "todo", "Quiz"], ["/stats", "stats", "Stats"], ["/credits", "credits", "Credits"], ["/check", "check", "Check for problems"], ["/links", "links", "Links"], ["/alerts", "bell", "Alerts"]];
+const NAV_MORE = [["/today", "home", "Today"], ["/calendar", "cal", "Calendar"], ["/health", "check", "Weekly check"], ["/settings", "tools", "Settings"], ["/reviews", "stats", "Reviews"], ["/quiet", "search", "Quiet listings"], ["/copywatch", "search", "Copy watch"], ["/todo", "todo", "To-do"], ["/tags", "tags", "Tags"], ["/orders", "orders", "Orders"], ["/newsletter", "mail", "Newsletter"], ["/social", "megaphone", "Social"], ["/quiz", "todo", "Quiz"], ["/chatgpt", "links", "ChatGPT access"], ["/stats", "stats", "Stats"], ["/credits", "credits", "Credits"], ["/check", "check", "Check for problems"], ["/links", "links", "Links"], ["/alerts", "bell", "Alerts"]];
 
 function shell(body, manifestUrl = "/manifest.webmanifest") {
   const tabs = NAV_TABS.map(([href, ic, label]) => `<a href="${href}" data-tab="${href}">${icon(ic)}${label}</a>`).join("");
@@ -6334,6 +6337,7 @@ async function settingsPage(env, part) {
     <div class="numset"><input type="number" inputmode="numeric" min="${min}" max="${max}" value="${esc(String(cs[k]))}" data-k="${k}"><button class="btn" type="button" data-save="${k}">Save</button></div></div>`;
   return shell(`
 ${brandHeader(({ system: "Settings", pages: "Mockup pages", tags: "Tags setup", text: "Product text", shift: "Move a range" })[part] || "Settings")}
+${part === "system" ? `<a class="need" href="/chatgpt" style="margin-bottom:14px"><span class="big">${icon("links")}</span><span><span class="t">ChatGPT access (read-only)</span><span class="s">Let your own GPT look at the app. It can't change anything.</span></span></a>` : ""}
 <style>.setw > .card{display:none}.setw > .card.part-${/^[a-z]+$/.test(part) ? part : "system"}{display:block}</style>
 ${part !== "system" ? `<p class="small" style="margin:0 0 12px">${part === "shift" ? '<a href="/calendar">‹ Calendar</a>' : '<a href="/listings">‹ Listings</a>'} · <a href="/settings">All settings</a></p>` : `<p class="small" style="margin:0 0 12px">Titles, descriptions, tags, mockup pages and phrases are in <a href="/listings">Listings</a>; moving a range's dates is in the <a href="/calendar">Calendar</a>.</p>`}
 <style>
@@ -9590,4 +9594,143 @@ body.qz-typing .tabbar,body.qz-typing #qzDock{display:none!important}body.qz-typ
   }, function (e) { S.dead = 'Reopen the page to try again (' + ((e && e.message) || 'error') + ').'; render(); });
 })();
 </script>`);
+}
+
+// ---------- ChatGPT read-only access (Barry, 3 Dec: "I want to give gpt access to my app. Read only.") ----------
+// A custom GPT calls /gpt-api/<key>/<view>. GET only, nothing here writes anything. SECRETS "gpt_read_key" holds the key;
+// /chatgpt (logged in) shows the setup and can make a new key, which cuts the old one off at once.
+// Customer names, addresses and emails are never included: sales show what sold, where (country) and for how much.
+async function gptKeyOk(env, key) { const k = env.SECRETS && (await env.SECRETS.get("gpt_read_key")); return !!k && safeEqual(String(key || ""), k); }
+const GPT_VIEWS = {
+  summary: "One-glance overview: today, what's coming up, alerts, approvals waiting, credits, sales",
+  listings: "Etsy listings with views, favourites, price and state. Optional: q (words in the title/code), collection, sort (views|favs|price), limit",
+  sales: "Etsy and website sales (no customer details): date, items, total, country",
+  gags: "Gags (the slogans): text, collection, category, status and dates. Optional: q, status, collection, limit",
+  calendar: "Upcoming listings by date and which range is running low",
+  social: "Social media posts (status, time, channels, caption) and last-7-days channel numbers",
+  alerts: "Current alerts in the app",
+  todos: "Barry's open to-do list",
+  credits: "Make credits, fal.ai balance and Cloudflare usage",
+  traffic: "Website visitors: daily, top pages, countries, referrers, devices",
+};
+async function gptApi(request, env, key, view, url) {
+  const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+  if (request.method !== "GET") return new Response(JSON.stringify({ error: "read-only: GET only" }), { status: 405, headers: { "Content-Type": "application/json", ...cors } });
+  if (!(await gptKeyOk(env, key))) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json", ...cors } });
+  const out = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", ...cors } });
+  const q = (n) => String(url.searchParams.get(n) || "").trim();
+  const lim = (d, max) => Math.max(1, Math.min(Number(q("limit")) || d, max));
+  const iso = (t) => (t ? new Date(t).toISOString() : null);
+  const has = (s, words) => { s = String(s || "").toLowerCase(); return words.every((w) => s.includes(w)); };
+  const words = q("q").toLowerCase().split(/\s+/).filter(Boolean);
+  const get = (k) => env.PENDING.get(k, "json");
+  try {
+    if (!view || view === "views") return out({ shop: "Introvert Here (Etsy + introverthere.com)", readOnly: true, views: GPT_VIEWS });
+    if (view === "summary") {
+      const [daily, st, credits, fal, sales, items, pack] = await Promise.all([get("daily"), get("stats"), get("credits"), get("fal-credits"), get("etsy-sales"), loadItems(env), socPack(env)]);
+      const alerts = await loadAlerts(env), d30 = Date.now() - 30 * 864e5;
+      const site = ((await get("shop:orders")) || []).filter((o) => o && o.livemode && !["failed", "refunded", "cancelled"].includes(o.status));
+      return out({ asOf: new Date().toISOString(),
+        upcomingListings: ((daily && daily.upcoming) || []).slice(0, 7).map((u) => ({ date: u.date, gag: u.title || u.gag, type: u.type, collection: u.collection, built: !!u.built })),
+        alerts: alerts.slice(0, 8).map((a) => ({ title: a.title, at: iso(a.at) })), alertCount: alerts.length,
+        approvalsWaiting: Object.values(items).filter((i) => i.status === "pending").length,
+        socialPostsWaiting: ((pack && pack.posts) || []).filter((p) => p.status === "pending").length,
+        liveListings: ((st && st.listings) || []).filter((l) => l.state === "active").length,
+        etsySalesLast30Days: (sales || []).filter((s) => s.at >= d30).length, websiteSalesLast30Days: site.filter((o) => (o.at || 0) >= d30).length,
+        makeCredits: credits ? { used: credits.used, limit: credits.limit, periodStart: credits.periodStart } : null,
+        falBalance: fal ? { balance: fal.balance, currency: fal.currency, low: !!fal.low } : null });
+    }
+    if (view === "listings") {
+      const st = (await get("stats")) || {}; const coll = q("collection").toLowerCase(), sort = q("sort") || "views";
+      let l = (st.listings || []).filter((x) => (!words.length || has(x.stem + " " + x.code + " " + x.type, words)) && (!coll || String(x.coll || "").toLowerCase().includes(coll)));
+      l.sort((a, b) => (Number(b[sort]) || 0) - (Number(a[sort]) || 0));
+      return out({ asOf: st.at, total: l.length, listings: l.slice(0, lim(50, 200)).map((x) => ({ code: x.code, collection: x.coll, type: x.type, gag: x.stem, state: x.state, views: x.views, favourites: x.favs, priceGBP: x.price, url: x.url })) });
+    }
+    if (view === "sales") {
+      const [sales, st] = await Promise.all([get("etsy-sales"), get("stats")]);
+      const site = ((await get("shop:orders")) || []).filter((o) => o && o.livemode);
+      return out({
+        etsy: (sales || []).slice(0, 200).map((s) => ({ at: iso(s.at), totalGBP: s.total, country: s.country, items: (s.items || []).map((i) => ({ code: i.code, title: i.title, qty: i.qty, priceGBP: i.price })) })),
+        etsyOrderLines: ((st && st.orders) || []).map((o) => ({ date: o.date, title: o.title, variant: o.variant, qty: o.qty, priceGBP: o.price, printCost: o.cost, code: o.code, status: o.status })),
+        website: site.slice(0, 200).map((o) => ({ at: iso(o.at), status: o.status, totalGBP: (Number(o.amount_total || o.total || 0) / 100) || null,
+          items: (o.items || []).map((i) => ({ code: i.code, title: i.title || i.name, qty: Number(i.quantity) || 1, paidGBP: (Number(i.amount) || 0) / 100 })) })),
+        note: "Customer names, addresses and emails are deliberately left out." });
+    }
+    if (view === "gags") {
+      const g = (await get("gags")) || {}; const byId = {}; (g.editable || []).forEach((x) => { byId[x.id] = x; });
+      const status = q("status").toLowerCase(), coll = q("collection").toLowerCase();
+      const l = (g.all || []).map((x) => { const e = byId[x.id] || {}; return { id: x.id, text: x.text, collection: e.collection || ({ IH: "INTROVERT HERE…", SH: "SHHH.", PC: "PER CONTRACT", OS: "OFF THE SHELF", EX: "EXCLUSIVE", IP: "IN PERSON" })[String(x.id).slice(0, 2)] || null, category: e.category || null, status: x.status, dates: x.ds || e.dates || [] }; })
+        .filter((x) => (!words.length || has(x.text + " " + x.id, words)) && (!status || String(x.status || "").toLowerCase().includes(status)) && (!coll || String(x.collection || "").toLowerCase().includes(coll)));
+      return out({ total: l.length, collections: g.collections || [], gags: l.slice(0, lim(50, 300)) });
+    }
+    if (view === "calendar") {
+      const d = (await get("daily")) || {};
+      return out({ today: d.today, upcoming: d.upcoming || [], rangeRunway: d.runway || [], note: "runway = the last date each range has a gag scheduled for" });
+    }
+    if (view === "social") {
+      const [pack, ss] = await Promise.all([socPack(env), get("social-stats")]);
+      const posts = ((pack && pack.posts) || []).slice().sort((a, b) => String(b.at || "").localeCompare(String(a.at || ""))).slice(0, lim(40, 150));
+      return out({ posts: posts.map((p) => ({ title: p.title, status: p.status, at: p.at, channels: p.platforms, caption: String(p.caption || "").slice(0, 600), error: p.error || undefined })),
+        channelsLast7Days: (ss && ss.ch) || null, channelHistory: (ss && ss.hist) || null });
+    }
+    if (view === "alerts") return out({ alerts: (await loadAlerts(env)).map((a) => ({ title: a.title, body: a.body || "", source: a.source || "", at: iso(a.at) })) });
+    if (view === "todos") return out({ todos: ((await get("todos")) || []).filter((t) => !t.done).map((t) => ({ text: t.text, details: t.details || "", added: iso(t.at) })) });
+    if (view === "credits") {
+      const [c, fal] = await Promise.all([get("credits"), get("fal-credits")]);
+      return out({ make: c ? { used: c.used, limit: c.limit, periodStart: c.periodStart, daily: c.daily, busiestScenarios: (c.scenarios || []).slice().sort((a, b) => (b.d7 || 0) - (a.d7 || 0)).slice(0, 8).map((s) => ({ name: s.name, last7Days: s.d7, active: s.active })) } : null,
+        fal: fal ? { balance: fal.balance, currency: fal.currency, low: !!fal.low, history: fal.hist } : null, cloudflareToday: (c && c.cf) || null });
+    }
+    if (view === "traffic") { const v = await get("site-views"); return out(v ? { asOf: iso(v.at), daily: v.daily, pages: v.pages, countries: v.countries, referrers: v.refs, devices: v.dev } : { note: "no visitor numbers yet" }); }
+    return new Response(JSON.stringify({ error: "unknown view", views: Object.keys(GPT_VIEWS) }), { status: 404, headers: { "Content-Type": "application/json", ...cors } });
+  } catch (e) { return out({ error: String((e && e.message) || e).slice(0, 200) }); }
+}
+function gptSchema(base) {
+  const params = { q: { name: "q", in: "query", required: false, schema: { type: "string" }, description: "Words to search for" },
+    collection: { name: "collection", in: "query", required: false, schema: { type: "string" }, description: "Range name, e.g. SHHH. or Per Contract" },
+    limit: { name: "limit", in: "query", required: false, schema: { type: "integer" } },
+    sort: { name: "sort", in: "query", required: false, schema: { type: "string", enum: ["views", "favs", "price"] } },
+    status: { name: "status", in: "query", required: false, schema: { type: "string" }, description: "Gag status, e.g. LIVE, SCHEDULED, FROZEN" } };
+  const want = { listings: ["q", "collection", "sort", "limit"], gags: ["q", "status", "collection", "limit"], social: ["limit"] };
+  const paths = {};
+  for (const [v, d] of Object.entries(GPT_VIEWS)) paths["/" + v] = { get: { operationId: "get" + v.charAt(0).toUpperCase() + v.slice(1), summary: d, parameters: (want[v] || []).map((p) => params[p]),
+    responses: { "200": { description: "OK", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } } } } };
+  return JSON.stringify({ openapi: "3.1.0", info: { title: "Introvert Here app (read-only)", version: "1.0.0" }, servers: [{ url: base }], paths }, null, 1);
+}
+const GPT_INSTR = "You are Barry's read-only assistant for Introvert Here, his Etsy shop and website (introvert humour clothing, plus printable games and planners). Barry is non-technical: answer in plain English, short, recommendation first. Use the actions to look things up instead of guessing: getSummary for a quick overview, getListings for views/favourites, getSales for sales, getGags for slogans, getCalendar for what's coming up, getSocial for social posts and numbers, getAlerts, getTodos, getCredits, getTraffic for website visitors. You can only read: you cannot change, approve, post or list anything. If Barry asks you to change something, tell him to do it in his app or ask Claude. Prices are in GBP. Say when data might be out of date (look at asOf).";
+async function gptPage(env, origin) {
+  const key = env.SECRETS && (await env.SECRETS.get("gpt_read_key"));
+  const base = key ? origin + "/gpt-api/" + key : "";
+  return shell(`
+${brandHeader("ChatGPT access")}
+<style>.gp{max-width:760px;display:grid;gap:16px}.gp ol{padding-left:20px;line-height:1.6}.gp .cp{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}.gp .cp code{font-size:13px;word-break:break-all}</style>
+<div class="gp">
+<div class="card"><b>Read-only</b><p class="small">Your own GPT in ChatGPT can look at stats, listings, sales, gags, the calendar, social posts, alerts, to-dos, credits and website visitors. It cannot change, approve or post anything. Customer names and addresses are never shared.</p></div>
+${key ? `<div class="card"><b>Set it up in ChatGPT (about 5 minutes)</b>
+<ol class="small">
+<li>On chatgpt.com (a computer or the browser is easiest): <b>Explore GPTs</b> → <b>+ Create</b> → the <b>Configure</b> tab.</li>
+<li>Name: <b>Introvert Here (read-only)</b>.</li>
+<li>Tap <b>Copy instructions</b> below and paste into <b>Instructions</b>.</li>
+<li>Scroll down → <b>Create new action</b>. Authentication: <b>None</b>. Tap <b>Copy action setup</b> below and paste it into the <b>Schema</b> box.</li>
+<li>Top right: <b>Create</b> → <b>Only me</b> → Save.</li>
+<li>Try it: "What's coming up this week?" ChatGPT asks to allow the app the first time: tap <b>Always allow</b>.</li>
+</ol>
+<div class="cp"><span>Instructions</span><button class="btn" type="button" data-copy="${esc(GPT_INSTR)}">Copy instructions</button></div>
+<div class="cp"><span>Action setup</span><button class="btn" type="button" data-copy="${esc(gptSchema(base))}">Copy action setup</button></div>
+</div>
+<div class="card"><b>Cut ChatGPT off</b><p class="small">Keep the action setup private: it contains the key. Making a new key stops the old one at once. You'd then paste the new action setup into your GPT.</p><button class="btn" type="button" id="gpNew">Make a new key</button></div>`
+  : `<div class="card"><b>Turn it on</b><p class="small">This makes a private key for your GPT.</p><button class="btn ok" type="button" id="gpNew">Turn on ChatGPT access</button></div>`}
+</div>
+<script>
+document.querySelectorAll("[data-copy]").forEach(function (b) { b.addEventListener("click", function () { navigator.clipboard.writeText(b.dataset.copy).then(function () { toast("Copied"); }, function () { toast("Couldn't copy"); }); }); });
+var n = document.getElementById("gpNew"); if (n) n.addEventListener("click", function () {
+  if (${key ? "true" : "false"} && !confirm("Make a new key? ChatGPT stops working until you paste the new action setup.")) return;
+  n.disabled = true; fetch("/api/gpt-key", { method: "POST" }).then(function (r) { if (!r.ok) throw 0; location.reload(); }, function () { n.disabled = false; toast("That didn't work. Try again."); }).catch(function () { n.disabled = false; toast("That didn't work. Try again."); });
+});
+</script>`);
+}
+async function gptKeyNew(env) {
+  const b = new Uint8Array(24); crypto.getRandomValues(b);
+  const k = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await env.SECRETS.put("gpt_read_key", k);
+  return { ok: true };
 }
