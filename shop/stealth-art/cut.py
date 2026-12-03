@@ -272,6 +272,8 @@ for bx0_, bx1_ in [(80, 345), (395, 720), (800, 1065), (1150, 1450)]:
     for ry_ in (3, 515):
         im_ = scaled(kt_[round(ry_ * qy_):round((ry_ + 495) * qy_), round(bx0_ * qx_):round(bx1_ * qx_)], tsc_); c_ = Image.new("RGBA", (480, 340), (0, 0, 0, 0)); c_.alpha_composite(im_, (240 - im_.width // 2, 336 - round(485 * qy_ * tsc_))); tcells_.append(c_)
 save("train-people", strip(tcells_), w=480, h=340, ax=240, base=336, n=8)
+# train-seated: the same four passengers sitting down, quiet / chatting: commuter 0-1, student 2-3, suitcase 4-5, cyclist 6-7
+pairs_("train-seated", key2("train-seated.png"), [(60, 360), (425, 710), (795, 1105), (1180, 1480)], [(5, 500), (515, 1012)], [1.62, 1.62, 1.62, 1.62], ref=0)
 # train-loud: phone man 0-1, shusher 2-3, speaker 4-5, the man with a story 6-7
 pairs_("train-loud", key2("train-loud.png"), [(80, 345), (405, 690), (775, 1065), (1095, 1485)], [(5, 502), (512, 1012)], [2.1, 1.95, 1.9, 2.1], ref=0)
 # train-stag: groom 0-1, sombrero 2-3, traffic cone 4-5, feather boa 6-7 (two steps each)
