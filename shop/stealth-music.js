@@ -27,6 +27,9 @@ export const TUNES = [
   { id: "shop", name: "Level 5: The Supermarket", about: "The tune as bland shop music: slow, smooth and inoffensive. He still gets shushed.", bpm: 92, swing: .12, lead: MAJOR.map(smooth), leadType: "triangle", leadVol: .1,
     bass: [bossa("A", "E3"), bossa("A", "E3"), bossa("D", "A2"), bossa("A", "E3"), bossa("F#", "C#3"), bossa("E", "B2"), bossa("A", "E3"), bossa("E", "B2")], ch: MAJ_CH, chSteps: [0, 3, 6, 10, 13],
     drums: four("k - - h - - s - k - h - - - s h", "k - - h - - s - k - h - S - - -") },
+  { id: "train", name: "Level 6: The Train Home", about: "The sneaky key again, at night, over a clickety-clack rhythm like wheels on the rails, with a chugging bass.", bpm: 112, swing: 0, lead: MINOR, leadVol: .042,
+    bass: ["A", "A", "D", "A", "F", "E", "A", "E"].map((n) => `${n}2 - ${n}2 ${n}2 - - ${n}2 - ${n}2 - ${n}2 ${n}2 - - ${n}3 -`),
+    drums: four("h h - k h h - s h h - k h h - s", "h h - k h h - s h h - k S - - -") },
 ];
 
 // The player. Kept as one plain script so the same text can go into the game later.
