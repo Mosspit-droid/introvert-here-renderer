@@ -31,7 +31,8 @@ export const TUNES = [
 
 // The player. Kept as one plain script so the same text can go into the game later.
 export const MUSIC_JS = String.raw`
-function HMusic(){var AC=null,out=null,tune=null,timer=0,step=0,nextT=0,noise=null,self=this;
+function HMusic(){var AC=null,out=null,lp=null,tune=null,timer=0,step=0,nextT=0,noise=null,rate=1,self=this;
+ function setup(){out=AC.createGain();out.gain.value=.9;lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=18000;out.connect(lp);lp.connect(AC.destination);var n=AC.sampleRate,b=AC.createBuffer(1,n,n),a=b.getChannelData(0);for(var i=0;i<n;i++)a[i]=Math.random()*2-1;noise=b}
  function f(n){var m=/^([A-G])([#b]?)(\d)$/.exec(n);if(!m)return 0;var s={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);return 440*Math.pow(2,(s-9)/12+(+m[3]-4))}
  function osc(type,freq,t,d,vol,cut){var o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d);if(cut){var fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=cut;o.connect(fl);fl.connect(g)}else o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.03)}
  function hit(t,d,vol,type,freq){var s=AC.createBufferSource(),g=AC.createGain(),fl=AC.createBiquadFilter();s.buffer=noise;fl.type=type;fl.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl);fl.connect(g);g.connect(out);s.start(t,Math.random()*.5,d+.02)}
@@ -43,10 +44,10 @@ function HMusic(){var AC=null,out=null,tune=null,timer=0,step=0,nextT=0,noise=nu
    if(k==='lead')osc(T.leadType||'square',f(n),t,Math.max(.09,len*sd*.92),T.leadVol||.045,T.leadCut||2600);else osc('triangle',f(n),t,Math.max(.2,len*sd*1.6),.13)});
   if(T.ch&&T.chSteps.indexOf(st)>=0)T.ch[bar%T.ch.length].forEach(function(n){osc(T.chType||'sine',f(n),t,sd*2.2,T.chVol||.028,T.chCut)});
   var d=T._drums[bar%T._drums.length][st];if(d==='k')kick(t,T.kickVol);else if(d==='s')hit(t,.05,.05,'bandpass',1900);else if(d==='h')hit(t,.03,.022,'highpass',7000);else if(d==='S')shh(t,.62,.16);else if(d==='x')shh(t,.16,.11)}
- function tick(){if(!tune)return;var sd=60/tune.bpm/4;while(nextT<AC.currentTime+.14){play(tune,step,nextT+(step%2?sd*(tune.swing||0):0),sd);step=(step+1)%(tune._lead.length*16);nextT+=sd}}
- this.start=function(T){try{if(!AC){var A=window.AudioContext||window.webkitAudioContext;AC=new A();out=AC.createGain();out.gain.value=.9;out.connect(AC.destination);var n=AC.sampleRate,b=AC.createBuffer(1,n,n),a=b.getChannelData(0);for(var i=0;i<n;i++)a[i]=Math.random()*2-1;noise=b}if(AC.state==='suspended')AC.resume()}catch(e){return}
+ function tick(){if(!tune)return;var sd=60/(tune.bpm*rate)/4;while(nextT<AC.currentTime+.14){play(tune,step,nextT+(step%2?sd*(tune.swing||0):0),sd);step=(step+1)%(tune._lead.length*16);nextT+=sd}}
+ this.start=function(T,ac){try{if(!AC){if(ac)AC=ac;else{var A=window.AudioContext||window.webkitAudioContext;AC=new A()}setup()}if(AC.state==='suspended')AC.resume()}catch(e){return}
   self.stop();T._lead=bars(T.lead);T._bass=bars(T.bass);T._drums=bars(T.drums);tune=T;step=0;nextT=AC.currentTime+.08;timer=setInterval(tick,40);tick()};
- this.stop=function(){clearInterval(timer);timer=0;tune=null};this.shh=function(){try{self.start({id:'_',bpm:60,lead:['-'],bass:['-'],drums:['S - - - - - - - - - - - - - - -']});setTimeout(function(){self.stop()},900)}catch(e){}};this.playing=function(){return tune&&tune.id}}
+ this.stop=function(){clearInterval(timer);timer=0;tune=null};this.muffle=function(on){if(lp)try{lp.frequency.setTargetAtTime(on?520:18000,AC.currentTime,.06)}catch(e){}};this.rate=function(r){rate=r||1};this.vol=function(v){if(out)try{out.gain.setTargetAtTime(v,AC.currentTime,.05)}catch(e){}};this.shh=function(){try{self.start({id:'_',bpm:60,lead:['-'],bass:['-'],drums:['S - - - - - - - - - - - - - - -']});setTimeout(function(){self.stop()},900)}catch(e){}};this.playing=function(){return tune&&tune.id}}
 `;
 
 export function musicPage(page, hub) {
