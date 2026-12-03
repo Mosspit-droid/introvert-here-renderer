@@ -47,10 +47,31 @@ function keyed(map, n = 100, seeds = []) {
       for (let xi = Math.min(x, nx) + 1; ok && xi < Math.max(x, nx); xi++) ok = !sol(T(xi, top)) && !sol(T(xi, top + 1));
       if (ok) { seen.add(nx + "," + ny); q.push([nx, ny]); } } }
   let doorX = W; for (let y = 0; y < H; y++) { const d = g[y].indexOf("D"); if (d >= 0) doorX = Math.min(doorX, d); }   // nothing at or past the way out: touching it ends the level
-  const busy = "PWTCGYJXQVMZARKDSh^g", cand = [...seen].map((k) => k.split(",").map(Number)).filter(([x, y]) => x >= 4 && x < doorX - 1 && g[y][x] === "." && ![-1, 0, 1].some((d) => busy.includes(T(x + d, y)))).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (let i = 0; i < Math.min(n, cand.length); i++) { let [x, y] = cand[Math.floor((i * cand.length) / Math.min(n, cand.length))];
-    if (i % 3 === 2 && T(x, y - 1) === "." && T(x, y - 2) === "." && !sol(T(x, y - 3))) y -= 2;
-    g[y][x] = "e"; }
+  // Laid out the way coins are in the old platformers (Barry, 3 Dec), not scattered: an arc over each person or crate you can hop,
+  // a row along each small platform, and short runs of three along the ground, spread evenly through the level.
+  const busy = "PWTCGYJXQVMZARKDSh^g", hop = "PTGF", inX = (x) => x >= 4 && x < doorX - 1, isSeen = (x, y) => seen.has(x + "," + y);
+  const clean = (x, y) => inX(x) && g[y][x] === "." && ![-1, 0, 1].some((d) => busy.includes(T(x + d, y))), air = (x, y) => y >= 1 && inX(x) && g[y][x] === ".";
+  const fixed = [];
+  for (let y = 3; y < H; y++) for (let x = 4; x < doorX - 1; x++) {
+    if (!hop.includes(g[y][x]) || hop.includes(T(x - 1, y)) || hop.includes(T(x, y - 1)) || !floor(T(x, y + 1))) continue;
+    let x1 = x; while (hop.includes(T(x1 + 1, y))) x1++;
+    if (x1 - x > 1 || hop.includes(T(x1, y - 1)) || ![x - 2, x - 1, x1 + 1, x1 + 2].some((xx) => isSeen(xx, y))) continue;
+    const up = "PT".includes(g[y][x]) || "PT".includes(g[y][x1]) ? 2 : 1, a = [[x - 1, y - up]]; for (let xi = x; xi <= x1; xi++) a.push([xi, y - up - 1]); a.push([x1 + 1, y - up]);
+    if (a.every((c) => air(c[0], c[1]) && !sol(T(c[0], c[1] - 1)))) fixed.push(a); }
+  const byRow = {}; seen.forEach((k) => { const [x, y] = k.split(",").map(Number); (byRow[y] = byRow[y] || []).push(x); });
+  const slots = [];
+  Object.keys(byRow).forEach((yy) => { const y = +yy, xs = byRow[y].sort((a, b) => a - b); let s0 = 0;
+    for (let i = 1; i <= xs.length; i++) if (i === xs.length || xs[i] !== xs[i - 1] + 1) { const seg = xs.slice(s0, i); s0 = i;
+      const free = seg.filter((x) => clean(x, y)); if (!free.length) continue;
+      if (seg.length <= 6) { fixed.push(free.map((x) => [x, y])); continue; }
+      let f0 = 0; for (let k = 1; k <= free.length; k++) if (k === free.length || free[k] !== free[k - 1] + 1) { const st = free.slice(f0, k); f0 = k; const m = Math.floor((st.length + 2) / 5), off = Math.floor((st.length - (m * 5 - 2)) / 2);
+        for (let r = 0; r < m; r++) slots.push([0, 1, 2].map((d) => [st[off + r * 5 + d], y])); } } });
+  const count = (L) => L.reduce((t, grp) => t + grp.length, 0); let keep = fixed, guard = 0; while (count(keep) > n * .7 && guard++ < 20) keep = keep.filter((_, i) => i % 4 !== 3);
+  slots.sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1]); const want = Math.min(slots.length, Math.floor((n - count(keep)) / 3));
+  for (let i = 0; i < want; i++) keep.push(slots[Math.floor((i + .5) * slots.length / want)]);
+  let made = 0; keep.forEach((grp) => grp.forEach(([x, y]) => { if (g[y][x] === "." && made < n) { g[y][x] = "e"; made++; } }));
+  const rest = [...seen].map((k) => k.split(",").map(Number)).filter(([x, y]) => clean(x, y) && "e" !== T(x - 1, y) && "e" !== T(x + 1, y)).sort((a, b) => a[0] - b[0] || a[1] - b[1]), left = Math.min(n - made, rest.length);
+  for (let i = 0; i < left; i++) { const [x, y] = rest[Math.floor((i + .5) * rest.length / left)]; if (g[y][x] === ".") { g[y][x] = "e"; made++; } }
   return g.map((r) => r.join(""));
 }
 function office() {
@@ -138,7 +159,10 @@ function highStreet() {
   const key = (x, y) => { if (g[y][x] === ".") g[y][x] = "e"; };
   shops.forEach((i) => { key(6 * i + 3, 11); key(6 * i + 3, 8); if (shops.includes(i + 1)) { } else if (shops.some((k) => k > i && k <= i + 2)) [7, 9, 11].forEach((d) => key(6 * i + d, 8)); });
   const busy = "PWTCGKDSFHNum=", free = []; for (let x = 4; x < 224; x++) if (g[G][x] === "." && ![-1, 0, 1].some((d) => busy.includes(g[G][x + d])) && g[15][x] !== "#") free.push(x);
-  const have = g.reduce((n, r) => n + r.filter((c) => c === "e").length, 0), need = 100 - have; for (let k = 0; k < need; k++) key(free[Math.floor((k + .5) * free.length / need)], G);
+  const have = g.reduce((n, r) => n + r.filter((c) => c === "e").length, 0), need = 100 - have, slots = [];
+  let f0 = 0; for (let k = 1; k <= free.length; k++) if (k === free.length || free[k] !== free[k - 1] + 1) { const st = free.slice(f0, k); f0 = k; const m = Math.floor((st.length + 2) / 5), off = Math.floor((st.length - (m * 5 - 2)) / 2); for (let r = 0; r < m; r++) slots.push([0, 1, 2].map((d) => st[off + r * 5 + d])); }
+  const want = Math.min(slots.length, Math.floor(need / 3)); let made = 0; for (let k = 0; k < want; k++) slots[Math.floor((k + .5) * slots.length / want)].forEach((x) => { if (g[G][x] === ".") { key(x, G); made++; } });   // runs of three along the pavement
+  const rest = free.filter((x) => g[G][x] === "." && g[G][x - 1] !== "e" && g[G][x + 1] !== "e"); for (let k = 0; made < need && k < rest.length; k++) { const x = rest[Math.floor((k + .5) * rest.length / Math.max(1, need - want * 3))] ; if (x != null && g[G][x] === ".") { key(x, G); made++; } }
   return { map: g.map((r) => r.join("")), shops };
 }
 const HS = highStreet();
