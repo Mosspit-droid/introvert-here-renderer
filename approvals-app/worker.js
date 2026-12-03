@@ -9439,7 +9439,11 @@ body.qz-typing .tabbar,body.qz-typing #qzDock{display:none!important}body.qz-typ
     for (i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c == null || c === false) continue; el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
     return el;
   }
-  function roundQs(rid) { return S.qs.filter(function (q) { return q.round === rid; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); }
+  // Final rounds (quiz thread, 3 Dec): each round shows its ten "final" questions in slot order; "spare" ones only with Show spares.
+  try { S.spares = localStorage.getItem('qzSpares') === '1'; } catch (e) { S.spares = false; }
+  function shown(q) { return q.status === 'final' || (S.spares && q.status === 'spare'); }
+  function roundQs(rid) { return S.qs.filter(function (q) { return q.round === rid && shown(q); }).sort(function (a, b) {
+    var fa = a.status === 'final' ? 0 : 1, fb = b.status === 'final' ? 0 : 1; return fa - fb || (a.slot || a.order || 0) - (b.slot || b.order || 0); }); }
   function roundOf(rid) { for (var i = 0; i < S.rounds.length; i++) if (S.rounds[i].id === rid) return S.rounds[i]; return { id: rid, name: rid }; }
   function qOf(id) { for (var i = 0; i < S.qs.length; i++) if (S.qs[i].id === id) return S.qs[i]; return null; }
   function mins(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; }
@@ -9503,11 +9507,12 @@ body.qz-typing .tabbar,body.qz-typing #qzDock{display:none!important}body.qz-typ
   function viewHome() {
     titleEl.textContent = 'Test night'; var out = [];
     if (!S.qs.length) { out.push(h('div', { class: 'notice stack' }, h('h2', { text: 'No questions loaded yet' }), h('p', { class: 'soft', text: 'Rounds appear here once the quiz thread adds them.' }))); return out; }
-    var all = tally(S.qs);
+    var vis = S.qs.filter(shown), all = tally(vis);
     out.push(h('p', { class: 'soft', text: 'Have a go at each question, reveal the answer, then give a verdict. Verdicts save as you go, so stop whenever you like.' }));
-    out.push(h('p', { class: 'tally' }, h('strong', { text: all.done + ' of ' + S.qs.length }), ' proofed', all.done ? ' · ' + all.keep + ' keep, ' + all.fix + ' fix, ' + all.bin + ' bin' : ''));
+    out.push(h('p', { class: 'tally' }, h('strong', { text: all.done + ' of ' + vis.length }), ' proofed', all.done ? ' · ' + all.keep + ' keep, ' + all.fix + ' fix, ' + all.bin + ' bin' : ''));
+    out.push(h('button', { class: 'backr', onclick: function () { S.spares = !S.spares; try { localStorage.setItem('qzSpares', S.spares ? '1' : '0'); } catch (e) {} render(); }, text: S.spares ? 'Hide spare questions' : 'Show spare questions' }));
     var ids = S.rounds.slice().sort(function (a, b) { return (b.order || 0) - (a.order || 0); }).map(function (r) { return r.id; });
-    S.qs.forEach(function (q) { if (ids.indexOf(q.round) < 0) ids.unshift(q.round); });
+    vis.forEach(function (q) { if (ids.indexOf(q.round) < 0) ids.unshift(q.round); });
     var open = ids.filter(function (rid) { var l = roundQs(rid); return l.length && tally(l).done < l.length; });
     var doneIds = ids.filter(function (rid) { var l = roundQs(rid); return l.length && tally(l).done >= l.length; });
     if (!open.length) out.push(h('div', { class: 'notice' }, h('p', { text: 'All caught up. New rounds from the quiz thread appear here at the top.' })));
@@ -9526,10 +9531,10 @@ body.qz-typing .tabbar,body.qz-typing #qzDock{display:none!important}body.qz-typ
   function viewCard() {
     var list = roundQs(S.round), q = qOf(C.qid), r = roundOf(S.round);
     if (!q) { S.view = 'home'; return viewHome(); }
-    var i = list.map(function (x) { return x.id; }).indexOf(q.id), saved = S.v[q.id];
+    var i = list.map(function (x) { return x.id; }).indexOf(q.id), saved = S.v[q.id], nf = list.filter(function (x) { return x.status === 'final'; }).length;
     titleEl.textContent = r.name || S.round;
-    var out = [h('div', { class: 'row spread' }, h('button', { class: 'backr', onclick: function () { goHome(); }, text: '← All rounds' }), h('span', { class: 'small soft tally', text: 'Question ' + (i + 1) + ' of ' + list.length }))];
-    var sheet = h('div', { class: 'qcard' }, h('p', { class: 'q', text: q.q }));
+    var out = [h('div', { class: 'row spread' }, h('button', { class: 'backr', onclick: function () { goHome(); }, text: '← All rounds' }), h('span', { class: 'small soft tally', text: q.status === 'spare' ? 'Spare question' : 'Question ' + (i + 1) + ' of ' + nf }))];
+    var sheet = h('div', { class: 'qcard' }, q.status === 'spare' ? h('p', { class: 'label', text: 'Spare (not in the final ten)' }) : null, h('p', { class: 'q', text: q.q }));
     if (!C.revealed) {
       sheet.appendChild(h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), (function () {
         var inp = h('input', { id: 'qzAns', class: 'a', type: 'text', autocomplete: 'off', autocapitalize: 'sentences', placeholder: 'Your answer', 'aria-label': 'Your answer',
@@ -9562,7 +9567,7 @@ body.qz-typing .tabbar,body.qz-typing #qzDock{display:none!important}body.qz-typ
     var jump = h('div', { class: 'jump', role: 'group', 'aria-label': 'Jump to question' });
     list.forEach(function (x, n) { var v = S.v[x.id];
       jump.appendChild(h('button', { class: (v ? v.verdict : '') + (x.id === q.id ? ' here' : ''), 'aria-label': 'Question ' + (n + 1) + (v ? ', ' + v.verdict : ''),
-        onclick: function () { showCard(x.id); render(); toCard(); }, text: String(n + 1) })); });
+        onclick: function () { showCard(x.id); render(); toCard(); }, text: x.status === 'spare' ? 'S' + (n + 1 - nf) : String(n + 1) })); });
     out.push(h('div', { class: 'stack jumpblk', style: 'gap:12px' }, h('p', { class: 'label', text: 'Jump to question' }), jump)); return out;
   }
   function viewDone() {
