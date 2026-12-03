@@ -265,10 +265,13 @@ def cutbox2(k_, w0, h0, bs):
 def pairs_(name, k_, cols, rows, hts, cw=480, ch=320, ref=1):
     f_ = cutbox2(k_, 1536, 1024, [(x0, x1, y0, y1) for y0, y1 in rows for x0, x1 in cols]); sc_ = [hts[i] * PPT / f_[ref * 4 + i].shape[0] for i in range(4)]
     save(name, strip([centred_b(f_[r * 4 + i], sc_[i], cw, ch) for i in range(4) for r in range(2)]), w=cw, h=ch, ax=cw // 2, base=ch - 4, n=8)
-# train-people: commuter 0-1, student 2-3, suitcase 4-5, cyclist 6-7 (holding the strap / chatting). The loose straps over the chatting row are rubbed out first.
-kt_ = key2("train-people.png"); qx_, qy_ = kt_.shape[1] / 1536, kt_.shape[0] / 1024
-for a_, b_ in ((256, 332), (630, 702), (978, 1052), (1356, 1442)): kt_[round(515 * qy_):round(624 * qy_), round(a_ * qx_):round(b_ * qx_), 3] = 0; kt_[round(505 * qy_):round(556 * qy_), round((a_ - 24) * qx_):round((b_ + 10) * qx_), 3] = 0
-pairs_("train-people", kt_, [(80, 345), (395, 720), (800, 1065), (1150, 1450)], [(3, 498), (515, 1010)], [2.05, 2.0, 2.0, 2.05], ch=340)
+# train-people: commuter 0-1, student 2-3, suitcase 4-5, cyclist 6-7 (holding the strap / chatting with the strap left hanging).
+# Cut by fixed boxes, NOT trimmed, at one scale, so a figure and its strap sit in exactly the same place in both poses (Barry, 3 Dec).
+kt_ = key2("train-people.png"); qx_, qy_ = kt_.shape[1] / 1536, kt_.shape[0] / 1024; tsc_ = 1.95 * PPT / (448 * qy_); tcells_ = []
+for bx0_, bx1_ in [(80, 345), (395, 720), (800, 1065), (1150, 1450)]:
+    for ry_ in (3, 515):
+        im_ = scaled(kt_[round(ry_ * qy_):round((ry_ + 495) * qy_), round(bx0_ * qx_):round(bx1_ * qx_)], tsc_); c_ = Image.new("RGBA", (480, 340), (0, 0, 0, 0)); c_.alpha_composite(im_, (240 - im_.width // 2, 336 - round(485 * qy_ * tsc_))); tcells_.append(c_)
+save("train-people", strip(tcells_), w=480, h=340, ax=240, base=336, n=8)
 # train-loud: phone man 0-1, shusher 2-3, speaker 4-5, the man with a story 6-7
 pairs_("train-loud", key2("train-loud.png"), [(80, 345), (405, 690), (775, 1065), (1095, 1485)], [(5, 502), (512, 1012)], [2.1, 1.95, 1.9, 2.1], ref=0)
 # train-stag: groom 0-1, sombrero 2-3, traffic cone 4-5, feather boa 6-7 (two steps each)
@@ -279,7 +282,11 @@ save("train-staff", strip([centred_b(f, (2.15 if i < 3 else 2.05) * PPT / fs_[1 
 # train-teller: the man with a story. pointing 0, striding with a finger up 1-2, striding with arms wide 3-4, out of breath 5
 ft_ = cutbox2(key2("train-teller.png"), 2000, 667, [(30, 335, 90, 590), (345, 620, 90, 590), (660, 925, 90, 590), (965, 1315, 90, 590), (1340, 1690, 90, 590), (1720, 1975, 90, 590)])
 ft2_ = cutbox2(key2("train-teller2.png"), 2000, 667, [(430, 790, 30, 640), (1120, 1590, 30, 640)]); ts_ = 2.1 * PPT / ft_[0].shape[0]   # two more strides (6 finger up, 7 arms wide), drawn bigger, so scaled to match
-save("train-teller", strip([centred_b(f, ts_, 520, 300) for f in ft_] + [centred_b(f, ts_ * ft_[1 + 2 * i].shape[0] / f.shape[0], 520, 300) for i, f in enumerate(ft2_)]), w=520, h=300, ax=260, base=296, n=8)
+ft3_ = cutbox2(key2("train-teller3.png"), 2000, 667, [(480, 790, 30, 640), (1120, 1580, 30, 640)])   # the legs-together step between strides: 8 finger up, 9 arms wide
+save("train-teller", strip([centred_b(f, ts_, 520, 300) for f in ft_] + [centred_b(f, ts_ * ft_[1 + 2 * i].shape[0] / f.shape[0], 520, 300) for i, f in enumerate(ft2_)] + [centred_b(f, ts_ * ft_[0].shape[0] / f.shape[0], 520, 300) for f in ft3_]), w=520, h=300, ax=260, base=296, n=10)
+# hero-sit: Hoodini on a train seat. upright 0, slumped 1, hunched away 2, getting up 3
+fh_ = cutbox2(key("hero-sit.png"), 2000, 667, [(130, 440, 120, 625), (540, 920, 130, 625), (1070, 1365, 150, 625), (1545, 1870, 115, 625)])
+save("hero-sit", strip([centred_b(f, 1.5 * PPT / fh_[0].shape[0], 280, 240) for f in fh_]), w=280, h=240, ax=140, base=236, n=4)
 sheet_("train-things", cutbox2(key2("train-things.png"), 1774, 887, [(35, 460, 70, 470), (520, 910, 30, 475), (1020, 1285, 30, 465), (1410, 1715, 30, 470), (25, 440, 575, 845), (455, 990, 550, 845), (1020, 1335, 615, 800), (1360, 1750, 550, 860)]),
        [250, 230, 340, 340, 250, 150, 80, 340], ["seats", "trolley", "toilet", "slidedoor", "window", "rack", "ticket", "exit"])
 # More park people (Barry, 3 Dec), in pairs quiet / talking so the same aunt is not everywhere.
