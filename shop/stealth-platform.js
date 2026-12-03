@@ -29,7 +29,7 @@ const HERO_NAME = "Hoodini";            // Barry's name for the introvert (21 No
 // They are scattered automatically over everywhere Hoodini can reach on foot (a rough model of his jump, chairs and
 // bouncy castles), every third one up at jump height, and never on top of a person. Wide gaps only count as crossable when they are
 // real drops (a pit, water), because each of those has a swing, a bus or balloons over it.
-function keyed(map, n = 100, seeds = []) {
+function keyed(map, n = 100, seeds = [], opts = {}) {
   const H = map.length, W = map[0].length, g = map.map((r) => r.replace(/o/g, ".").split(""));   // no more cups of tea: the keys top up the battery now (Barry, 23 Nov)
   const T = (x, y) => (y >= H ? "." : y < 0 || x < 0 || x >= W ? "#" : g[y][x]), sol = (c) => c === "#" || c === "F", floor = (c) => sol(c) || c === "=" || c === "B";
   const stand = (x, y) => y >= 1 && !sol(T(x, y)) && !sol(T(x, y - 1)) && floor(T(x, y + 1));
@@ -49,11 +49,11 @@ function keyed(map, n = 100, seeds = []) {
   let doorX = W; for (let y = 0; y < H; y++) { const d = g[y].indexOf("D"); if (d >= 0) doorX = Math.min(doorX, d); }   // nothing at or past the way out: touching it ends the level
   // Laid out the way coins are in the old platformers (Barry, 3 Dec), not scattered: an arc over each person or crate you can hop,
   // a row along each small platform, and short runs of three along the ground, spread evenly through the level.
-  const busy = "PWTCGYJXQVMZARKDSh^g", hop = "PTGF", inX = (x) => x >= 4 && x < doorX - 1, isSeen = (x, y) => seen.has(x + "," + y);
+  const busy = "PWTCGYJXQVMZARKDSh^g", hop = "PTGF", av = opts.avoid, inX = (x) => x >= 4 && x < doorX - 1 && !(av && x >= av[0] && x <= av[1]), isSeen = (x, y) => seen.has(x + "," + y);
   const clean = (x, y) => inX(x) && g[y][x] === "." && ![-1, 0, 1].some((d) => busy.includes(T(x + d, y))), air = (x, y) => y >= 1 && inX(x) && g[y][x] === ".";
-  const fixed = [];
+  const fixed = []; (opts.pre || []).forEach((q) => { if (g[q[1]][q[0]] === ".") { g[q[1]][q[0]] = "e"; n--; } });   // keys placed by hand count towards the total
   for (let y = 3; y < H; y++) for (let x = 4; x < doorX - 1; x++) {
-    if (!hop.includes(g[y][x]) || hop.includes(T(x - 1, y)) || hop.includes(T(x, y - 1)) || !floor(T(x, y + 1))) continue;
+    if (!inX(x) || !hop.includes(g[y][x]) || hop.includes(T(x - 1, y)) || hop.includes(T(x, y - 1)) || !floor(T(x, y + 1))) continue;
     let x1 = x; while (hop.includes(T(x1 + 1, y))) x1++;
     if (x1 - x > 1 || hop.includes(T(x1, y - 1)) || ![x - 2, x - 1, x1 + 1, x1 + 2].some((xx) => isSeen(xx, y))) continue;
     const up = "PT".includes(g[y][x]) || "PT".includes(g[y][x1]) ? 2 : 1, a = [[x - 1, y - up]]; for (let xi = x; xi <= x1; xi++) a.push([xi, y - up - 1]); a.push([x1 + 1, y - up]);
@@ -335,7 +335,8 @@ const FAMILY_ZONES = [
   { x0: 0, x1: 38, name: "The Picnic", kinds: [0, 5, 8, 1] }, { x0: 38, x1: 90, name: "The Playground", kinds: [5, 1, 3, 7] }, { x0: 90, x1: 125, name: "The Bouncy Castle", kinds: [2, 5, 9, 6] },
   { x0: 125, x1: 163, name: "The Pond", kinds: [4, 5, 1, 4] }, { x0: 163, x1: 199, name: "The Bandstand", kinds: [7, 6, 1, 5] }, { x0: 199, x1: 232, name: "The Park Gate", kinds: [5, 7, 3, 6] },
 ];
-const FAMILY = { name: "The Family Picnic", out: "the family picnic", theme: "family", lost: "The family has absorbed him.", talkEvery: 2, walkSpeed: 2.2, need: 40, map: keyed(park()), zones: FAMILY_ZONES, upstairs: null,
+const FAMILY = { name: "The Family Picnic", out: "the family picnic", theme: "family", lost: "The family has absorbed him.", talkEvery: 2, walkSpeed: 2.2, need: 40, map: keyed(park(), 100, [], { avoid: [172, 188], pre: [[173, 16], [175, 16], [177, 17], [179, 18], [181, 19], [183, 20], [185, 21], [187, 22]] }),   // the bandstand: a line of keys down the balloon flight, none beside the band (Barry, 3 Dec)
+  zones: FAMILY_ZONES, upstairs: null,
   intro: "Hoodini cut back through the park and straight into a family picnic he had forgotten about. A child has lost her balloons. Everyone is looking at him.",
   signs: [{ x: 24.5, y: 19.6, t: "TEA" }, { x: 42.5, y: 21.6, t: "SLIDE" }, { x: 75.5, y: 24.4, t: "ROUNDABOUT" }, { x: 99.5, y: 24.2, t: "HOLD A TO BOUNCE HIGHER" }, { x: 116.5, y: 24.6, t: "SEESAW" }, { x: 135, y: 21.4, t: "HOLD A: THE BALLOONS LIFT YOU" }, { x: 180, y: 14.2, t: "THE BANDSTAND" }],
   pram: { x: 37.6 }, sway: [0, 2.5, 2], tree: { x: 121.5, y: 19 }, stone: [174, 186, 24, 27], band: { x: 180.5, y: 24 }, ghost: [[41, 44, 24, 26, 1], [74, 76, 27, 27, 0], [119, 123, 19, 19, 0]], slides: [{ x0: 44.6, y0: 24, x1: 51, y1: 28 }], spins: [{ x: 75.5, y: 27 }], seesaws: [{ x: 116.5 }],
@@ -583,7 +584,7 @@ function update(dt){if(S.mode!=='play'&&S.mode!=='ready')return;if(look)return;i
  people.forEach(function(q){if(q.k!=='Q'||q.happy||Math.abs(P.x-q.x)>.95)return;
   if(P.balloons){q.happy=true;P.balloons=false;P.inv=Math.max(P.inv,1.5);S.rollT=Math.min(S.rollT||0,L.roll-5);pops.push({x:q.x,y:q.y-1,life:.6,big:true});say(pick(L.lines.Qok),q.x+1.4,q.y-2.6);info('BALLOONS RETURNED','She is delighted. The family has questions. Keep walking.')}
   else{P.x=q.x+(P.x<q.x?-.95:.95);P.vx=0;if(!(S.cryT>0)){S.cryT=2;say(pick(L.lines.Q),q.x,q.y-1.9);info('A LOST BUNCH OF BALLOONS','Nobody gets past until she has them back. Try the bouncy castle.')}}});if(S.cryT>0&&S.given)S.cryT-=dt;
- items.forEach(function(it){var fly=street&&it.k==='e'&&!P.ground&&P.y<MH-5.4;if(it.got||Math.abs(it.x-P.x)>(it.k==='a'?1.15:fly?1.5:.7)||Math.abs(it.y-(P.y-HH/2))>(it.k==='a'?1.4:fly?1.6:1))return;if(it.k==='a'&&P.balloons)return;it.got=true;if(it.k==='g'){S.list=(S.list||0)+1;sfx('power');var gi=L.laneY.indexOf(Math.round(it.y+.5));info(L.list[gi]+': GOT IT',S.list>=L.list.length?'That is everything. The checkouts are at the back, on the right.':(L.list.length-S.list)+' more on the list.');return}
+ items.forEach(function(it){var fly=it.k==='e'&&!P.ground&&((street&&P.y<MH-5.4)||P.balloons);if(it.got||Math.abs(it.x-P.x)>(it.k==='a'?1.15:fly?1.5:.7)||Math.abs(it.y-(P.y-HH/2))>(it.k==='a'?1.4:fly?1.6:1))return;if(it.k==='a'&&P.balloons)return;it.got=true;if(it.k==='g'){S.list=(S.list||0)+1;sfx('power');var gi=L.laneY.indexOf(Math.round(it.y+.5));info(L.list[gi]+': GOT IT',S.list>=L.list.length?'That is everything. The checkouts are at the back, on the right.':(L.list.length-S.list)+' more on the list.');return}
   if(it.k==='e'){S.keys++;S.batt=Math.min(1,S.batt+.004);S.keyPop=.22;sfx('key');fx.push({x:it.x,y:it.y,vx:0,vy:-2.2,life:.3,r:.16});if(S.keys===need()&&need()>0){sfx('power');info('THE WAY OUT IS UNLOCKED','You have '+need()+' keys. There are '+S.keyT+' if you want them all.')}return}sfx(it.k==='o'?'tea':'power');pops.push({x:it.x,y:it.y,life:.6,big:it.k!=='o'});
   if(it.k==='o'){S.tea++;S.batt=Math.min(1,S.batt+.08);S.glow=.5}
   else if(it.k==='N'){S.notes++;S.batt=1;S.glow=.6;info('DO NOT DISTURB','Social battery fully recharged.')}
