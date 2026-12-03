@@ -274,6 +274,8 @@ for bx0_, bx1_ in [(80, 345), (395, 720), (800, 1065), (1150, 1450)]:
 save("train-people", strip(tcells_), w=480, h=340, ax=240, base=336, n=8)
 # train-seated: the same four passengers sitting down, quiet / chatting: commuter 0-1, student 2-3, suitcase 4-5, cyclist 6-7
 pairs_("train-seated", key2("train-seated.png"), [(60, 360), (425, 710), (795, 1105), (1180, 1480)], [(5, 500), (515, 1012)], [1.62, 1.62, 1.62, 1.62], ref=0)
+# train-walk: the same four walking, stride / mid-step: commuter 0-1, student 2-3, suitcase 4-5, cyclist 6-7
+pairs_("train-walk", key2("train-walk.png"), [(15, 345), (370, 695), (710, 1120), (1145, 1525)], [(10, 495), (515, 1010)], [2.0, 2.0, 2.0, 2.0], cw=560)
 # train-loud: phone man 0-1, shusher 2-3, speaker 4-5, the man with a story 6-7
 pairs_("train-loud", key2("train-loud.png"), [(80, 345), (405, 690), (775, 1065), (1095, 1485)], [(5, 502), (512, 1012)], [2.1, 1.95, 1.9, 2.1], ref=0)
 # train-stag: groom 0-1, sombrero 2-3, traffic cone 4-5, feather boa 6-7 (two steps each)
