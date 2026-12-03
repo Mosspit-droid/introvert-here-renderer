@@ -17,6 +17,7 @@ import { walkTestPage } from "./stealth-test.js";
 import { levelPage } from "./stealth-level.js";
 import { platformPage } from "./stealth-platform.js";
 import { FILES } from "./stealth-art/art.js";
+import { musicPage } from "./stealth-music.js";
 
 const ART_V = 38;   // put this up by one whenever the pictures change, so phones fetch the new ones
 
@@ -287,6 +288,7 @@ export function stealthPage(page, hub, url, presents, preview) {
     if (!b64) return new Response("Not found", { status: 404 });
     return new Response(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable" } });
   }
+  if (q.has("music") && preview) return musicPage(page, hub);   // a listening page for the tunes, preview only
   if (q.has("walk")) return walkTestPage(page, hub);
   if (q.has("corridor")) return levelPage(page, hub, ART_V);   // the pen-and-ink corridor with the Pacer and the Boss
   if (!q.has("sheet") && !q.has("old")) return platformPage(page, hub, ART_V, presents, preview);   // the game as it stands: the platformer
