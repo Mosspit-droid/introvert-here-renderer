@@ -18,12 +18,14 @@ const f0 = +(process.argv[5] || 0), f1 = +(process.argv[6] || plan.inputs.length
     window.__pj = 0; window.__fr = (inp) => { const H = __H, k = H.keys(); k.ArrowRight = inp.R ? 1 : 0; k.ArrowLeft = inp.L ? 1 : 0; k[' '] = inp.J ? 1 : 0; k.x = inp.H ? 1 : 0;
       if (inp.J && !__pj) H.jq(.12); __pj = inp.J ? 1 : 0; H.step(1 / 30); H.get().S.info = null; }; });
   await p.waitForTimeout(200);
-  await p.evaluate(inp => { window.__IN = inp; }, plan.inputs);
+  await p.evaluate(inp => { window.__IN = inp; const L = __G().L; if (L.signs) L.signs = L.signs.filter(q => !/hold a|press |tap /i.test(q.t)); }, plan.inputs);
   if (f0) await p.evaluate(n => { for (let i = 0; i < n; i++) __fr(__IN[i]); }, f0);
+  const states = [];
   for (let i = f0; i < f1; i++) {
-    await p.evaluate(i => { __fr(__IN[i]); __H.draw(); }, i);
+    const st = await p.evaluate(i => { __fr(__IN[i]); __H.draw(); const g = __H.get(), v = __H.view(); return { x: g.P.x, y: g.P.y, hood: !!g.P.hood, ride: !!g.P.ride, hits: g.S.hits, keys: g.S.keys, says: g.says.map(q => q.t), v }; }, i); states.push(st);
     fs.writeFileSync(`${dir}/${String(i - f0).padStart(5, '0')}.jpg`, await p.screenshot({ type: 'jpeg', quality: 92 }));
   }
+  fs.writeFileSync(`${dir}/states.json`, JSON.stringify(states));
   const end = await p.evaluate(() => { const g = __H.get(); return { x: g.P.x, hits: g.S.hits, keys: g.S.keys, mode: g.S.mode } });
   console.log('replay end', JSON.stringify(end), 'plan end', JSON.stringify(plan.end));
   await b.close();
