@@ -307,6 +307,8 @@ sheet_("home-things", cutbox2(key2("home-things.png"), 1774, 887, [(20, 430, 175
        [200, 230, 300, 480, 400, 400, 150, 260], ["hedge", "car", "skip", "lamp", "door", "dooropen", "seclight", "wall"])
 # home-twitch: the curtain-twitcher at her window (Barry, 4 Dec): peering left, peering right, looking down, pointing
 sheet_("home-twitch", cutbox2(key2("home-twitch.png"), 2000, 667, [(0, 480, 90, 550), (520, 1000, 90, 550), (1020, 1470, 110, 550), (1530, 1960, 100, 635)]), [276, 276, 264, 321], ["left", "right", "down", "point"])
+# level-tiles: a square snapshot of each level for the level picker (taken from the game itself, 4 Dec), seven in a row
+lt_ = Image.open(os.path.join(SRC, "level-tiles.png")).convert("RGBA"); save("level-tiles", lt_.resize((7 * 360, 360), Image.LANCZOS), n=7)
 ie_ = Image.open(os.path.join(SRC, "home-ending.png")).convert("RGBA"); save("home-ending", ie_.resize((1100, round(1100 * ie_.height / ie_.width)), Image.LANCZOS))
 # More park people (Barry, 3 Dec), in pairs quiet / talking so the same aunt is not everywhere.
 # park-relatives: cousin 0-1, great-aunt 2-3, dad with tongs 4-5, niece 6-7.  park-band: tuba 0-1, trumpet 2-3, trombone 4-5, drum 6-7 (playing / calling).
