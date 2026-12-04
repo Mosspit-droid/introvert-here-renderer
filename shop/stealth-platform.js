@@ -50,7 +50,7 @@ function keyed(map, n = 100, seeds = [], opts = {}) {
   let doorX = W; for (let y = 0; y < H; y++) { const d = g[y].indexOf("D"); if (d >= 0) doorX = Math.min(doorX, d); }   // nothing at or past the way out: touching it ends the level
   // Laid out the way coins are in the old platformers (Barry, 3 Dec), not scattered: an arc over each person or crate you can hop,
   // a row along each small platform, and short runs of three along the ground, spread evenly through the level.
-  const busy = "PWTCGYJXQVMZARKDSh^g".replace(opts.unbusy || "~", ""), hop = "PTGF", av = opts.avoid, inX = (x) => x >= 4 && x < doorX - 1 && !(av && x >= av[0] && x <= av[1]), isSeen = (x, y) => seen.has(x + "," + y);
+  const busy = "PWTCGYJXQVMZARKDSh^g".replace(opts.unbusy || "~", ""), hop = "PTGF", av = !opts.avoid ? [] : Array.isArray(opts.avoid[0]) ? opts.avoid : [opts.avoid], inX = (x) => x >= 4 && x < doorX - 1 && !av.some((r) => x >= r[0] && x <= r[1]), isSeen = (x, y) => seen.has(x + "," + y);
   const clean = (x, y) => inX(x) && g[y][x] === "." && ![-1, 0, 1].some((d) => busy.includes(T(x + d, y))), air = (x, y) => y >= 1 && inX(x) && g[y][x] === ".";
   const under = (x, y) => { if (!opts.lowOnly) return false; for (let y2 = y + 1; y2 < H; y2++) if (isSeen(x, y2)) return true; return false; };   // lowOnly: where one route runs above another, keys go on the lower one only, so nobody has to double back (Barry, 3 Dec)
   const fixed = []; (opts.pre || []).forEach((q) => { if (g[q[1]][q[0]] === ".") { g[q[1]][q[0]] = "e"; n--; } });   // keys placed by hand count towards the total
@@ -341,7 +341,9 @@ const FAMILY_ZONES = [
   { x0: 0, x1: 38, name: "The Picnic", kinds: [0, 5, 8, 1] }, { x0: 38, x1: 90, name: "The Playground", kinds: [5, 1, 3, 7] }, { x0: 90, x1: 125, name: "The Bouncy Castle", kinds: [2, 5, 9, 6] },
   { x0: 125, x1: 163, name: "The Pond", kinds: [4, 5, 1, 4] }, { x0: 163, x1: 199, name: "The Bandstand", kinds: [7, 6, 1, 5] }, { x0: 199, x1: 232, name: "The Park Gate", kinds: [5, 7, 3, 6] },
 ];
-const FAMILY = { name: "The Family Picnic", fc: "#6fbf5a", tag: "Somebody has brought a guitar.", out: "the family picnic", theme: "family", lost: "The family has absorbed him.", talkEvery: 2, walkSpeed: 2.2, need: 40, map: keyed(park(), 100, [], { avoid: [172, 188], pre: [[173, 16], [175, 16], [177, 17], [179, 18], [181, 19], [183, 20], [185, 21], [187, 22]] }),   // the bandstand: a line of keys down the balloon flight, none beside the band (Barry, 3 Dec)
+const FAMILY = { name: "The Family Picnic", fc: "#6fbf5a", tag: "Somebody has brought a guitar.", out: "the family picnic", theme: "family", lost: "The family has absorbed him.", talkEvery: 2, walkSpeed: 2.2, need: 40, map: keyed(park(), 100, [], { avoid: [[172, 188], [40, 52], [96, 102], [127, 133], [165, 171]], pre: [[173, 16], [175, 16], [177, 17], [179, 18], [181, 19], [183, 20], [185, 21], [187, 22],
+    [41, 23], [42, 23], [43, 23], [44, 23], [45, 23], [46, 24], [47, 24], [48, 25],
+    [189, 23], [99, 25], [99, 24], [99, 23], [99, 22], [99, 21], [130, 25], [130, 24], [130, 23], [130, 22], [130, 21], [168, 25], [168, 24], [168, 23], [168, 22], [168, 21]] }),   // the bandstand: a line of keys down the balloon flight, none beside the band (Barry, 3 Dec)
   zones: FAMILY_ZONES, upstairs: null,
   intro: "Hoodini cut back through the park and straight into a family picnic he had forgotten about. A child has lost her balloons. Everyone is looking at him.",
   signs: [{ x: 24.5, y: 19.6, t: "TEA" }, { x: 42.5, y: 21.6, t: "SLIDE" }, { x: 75.5, y: 24.4, t: "ROUNDABOUT" }, { x: 99.5, y: 24.2, t: "HOLD A TO BOUNCE HIGHER" }, { x: 116.5, y: 24.6, t: "SEESAW" }, { x: 135, y: 21.4, t: "HOLD A: THE BALLOONS LIFT YOU" }, { x: 180, y: 14.2, t: "THE BANDSTAND" }],

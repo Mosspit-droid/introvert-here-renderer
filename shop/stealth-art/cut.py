@@ -189,7 +189,7 @@ kp, pf, fx, fy = boxes("park-play.png", [(20, 580, 20, 390), (1215, 1774, 90, 39
 sw = kp[round(20 * fy):round(390 * fy), round(620 * fx):round(1170 * fx)].copy(); sx0, sx1, sy0 = round(170 * fx), round(380 * fx), round(78 * fy)      # the swing: frame and seat separately, so the seat can swing
 seat = trimmed(sw[sy0:, sx0:sx1].copy()); sw[sy0:, sx0:sx1, 3] = 0
 sheet_("park-play", pf + [trimmed(sw), seat], [520, 260, 240, 380, 420, 460, 330], ["slide", "roundabout", "seesaw", "castle", "treehouse", "swingframe", "swingseat"])
-_, pt_, _, _ = boxes("park-things.png", [(95, 380, 20, 405), (460, 820, 120, 335), (925, 1295, 20, 385), (1380, 1685, 15, 405), (70, 795, 395, 875), (860, 1700, 440, 870)])
+_, pt_, _, _ = boxes("park-things.png", [(95, 380, 20, 405), (460, 820, 120, 335), (925, 1295, 20, 385), (1380, 1685, 15, 405), (70, 795, 403, 875), (860, 1700, 440, 870)])
 sheet_("park-things", pt_, [230, 110, 150, 290, 420, 330], ["balloons", "baby", "flask", "loo", "bandstand", "gate"])
 # Background: 0 picnic rug 1 bench 2 ice-cream van 3 bin 4 duck 5 tree 6 tulips 7 lamp post 8 pram 9 kite
 _, pdk, _, _ = boxes("park-decor.png", [(15, 395, 100, 405), (400, 735, 130, 405), (745, 1130, 25, 405), (1170, 1380, 45, 405), (1410, 1760, 135, 385), (20, 360, 465, 865), (375, 745, 620, 830), (785, 965, 455, 865), (1030, 1395, 485, 865), (1450, 1700, 460, 860)])
