@@ -341,8 +341,8 @@ const FAMILY_ZONES = [
   { x0: 0, x1: 38, name: "The Picnic", kinds: [0, 5, 8, 1] }, { x0: 38, x1: 90, name: "The Playground", kinds: [5, 1, 3, 7] }, { x0: 90, x1: 125, name: "The Bouncy Castle", kinds: [2, 5, 9, 6] },
   { x0: 125, x1: 163, name: "The Pond", kinds: [4, 5, 1, 4] }, { x0: 163, x1: 199, name: "The Bandstand", kinds: [7, 6, 1, 5] }, { x0: 199, x1: 232, name: "The Park Gate", kinds: [5, 7, 3, 6] },
 ];
-const FAMILY = { name: "The Family Picnic", fc: "#6fbf5a", tag: "Somebody has brought a guitar.", out: "the family picnic", theme: "family", lost: "The family has absorbed him.", talkEvery: 2, walkSpeed: 2.2, need: 40, map: keyed(park(), 100, [], { avoid: [[172, 188], [40, 52], [96, 102], [127, 133], [165, 171]], pre: [[173, 16], [175, 16], [177, 17], [179, 18], [181, 19], [183, 20], [185, 21], [187, 22],
-    [41, 23], [42, 23], [43, 23], [44, 23], [45, 23], [46, 24], [47, 24], [48, 25],
+const FAMILY = { name: "The Family Picnic", fc: "#6fbf5a", tag: "Somebody has brought a guitar.", out: "the family picnic", theme: "family", lost: "The family has absorbed him.", talkEvery: 2, walkSpeed: 2.2, need: 40, map: keyed(park(), 100, [], { avoid: [[172, 188], [40, 52], [73, 78], [96, 102], [127, 133], [165, 171]], pre: [[74, 26], [75, 26], [76, 26], [173, 16], [175, 16], [177, 17], [179, 18], [181, 19], [183, 20], [185, 21], [187, 22],
+    [41, 23], [42, 23], [43, 23], [44, 23], [45, 23], [46, 24], [47, 24], [48, 25], [50, 26],
     [189, 23], [99, 25], [99, 24], [99, 23], [99, 22], [99, 21], [130, 25], [130, 24], [130, 23], [130, 22], [130, 21], [168, 25], [168, 24], [168, 23], [168, 22], [168, 21]] }),   // the bandstand: a line of keys down the balloon flight, none beside the band (Barry, 3 Dec)
   zones: FAMILY_ZONES, upstairs: null,
   intro: "Hoodini cut back through the park and straight into a family picnic he had forgotten about. A child has lost her balloons. Everyone is looking at him.",
