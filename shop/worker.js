@@ -72,6 +72,7 @@ const SITE = "https://introverthere.com";
 const BOT_RE = /bot|crawl|spider|slurp|google|bing|yandex|baidu|applebot|petalsearch|ahrefs|semrush|mj12|dotbot|bytespider|gptbot|claude|perplexity|meta-external|amazon|scrapy|httpclient|okhttp|axios|node-fetch|bingpreview|facebookexternalhit|embedly|quora link|whatsapp|telegram|discord|preview|headless|lighthouse|pingdom|uptime|curl|wget|python|go-http|java\//i;
 // Big data-centre networks (Google, Microsoft, Amazon, Cloudflare Workers, DigitalOcean, OVH, Hetzner, Linode, Oracle,
 // Alibaba, Tencent): visits from these are crawlers and scanners, not people (Barry, 30 Nov: US crawler counted as visitors).
+const BLOCK_ASN = new Set([208137, 218785, 45090]);   // NL scraper (590 views in an hour, 4 Dec), PL contact-page spam, Tencent Cloud
 const DC_ASN = new Set([15169, 396982, 19527, 36040, 8075, 8068, 16509, 14618, 13335, 14061, 16276, 24940, 63949, 31898, 45102, 132203, 20473, 9009, 51167, 208137]);   // 208137: a Dutch hosting network that scraped 590 pages in an hour, 4 Dec
 // Website visitors (Barry via the app thread, 30 Nov): one data point per HTML page view in Workers Analytics Engine
 // (no cookies, nothing stored about the person). blobs: path, country, referrer host, device, bot, status, network (ASN).
@@ -86,6 +87,10 @@ function countView(request, env, res, path) {
 }
 export default {
   async fetch(request, env, ctx) {
+    // Blocked networks (Barry, 4 Dec: "Block those bots on the website too"): data centres that scrape or spam. They get a
+    // bare "not available" and nothing else: no page, no contact form, not counted as visitors. Search and social crawlers
+    // come from other networks and aren't affected.
+    if (BLOCK_ASN.has((request.cf || {}).asn)) return new Response("Not available.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     PV = isPreview(env); STAMP = isPreview(env) ? env.BUILD || "" : ""; GSC_TOKEN = env.GSC_TOKEN || "";
     { const u = new URL(request.url); CUR = { path: u.pathname.replace(/\/+$/, "") || "/", search: u.search }; }
     const res = await route(request, env, ctx);
