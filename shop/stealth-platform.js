@@ -1028,7 +1028,7 @@ function draw(){var c=cx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#20222b';c
  var HG=ART['hero-hang'],it2=P.idleT||0,sn='hero',fr=f,rot=0,al=P.hid?.38:P.inv>0?.55:1,cp=false,fl=P.f,bob=0,carry=P.plate||P.baby>0||P.tissues,legs=-1,fy2=Math.floor(P.y+.1);
  var sup=function(x){var t=tile(Math.floor(x),fy2);return solid(Math.floor(x),fy2)||t==='='||t==='B'},tee=(P.ground&&!P.on&&S.mode==='play'&&sup(P.x))?(!sup(P.x+.42)?1:!sup(P.x-.42)?-1:0):0;
  if(P.slide){sn='hero-extra';fr=1;rot=.3}
- else if(P.callT>0&&P.ground){sn='hero-extra';fr=0;if(f>=4&&f<=7)legs=f}
+ else if(P.callT>0&&P.ground){sn='hero-extra';fr=0;if(Math.abs(P.vx)>.5||P.lo)legs=4+Math.floor(P.walkT/.085)%4}
  else if(P.hood&&P.ground){sn='hero-hood';fr=Math.abs(P.vx)>.2?Math.floor((P.hoodW||0)/.2)%4:1;al=.88}
  else if(S.mode==='won'){sn='hero-extra';fr=5}
  else if(P.cringeT>0){sn='hero-extra';fr=2}
