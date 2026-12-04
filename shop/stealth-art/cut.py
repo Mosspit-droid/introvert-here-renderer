@@ -305,6 +305,45 @@ save("home-cat", strip([centred_b(f, csc_, 260, 160) for f in fct_]), w=260, h=1
 sheet_("home-houses", cutbox2(key2("home-houses.png"), 2000, 667, [(20, 490, 50, 635), (520, 985, 50, 635), (1018, 1485, 50, 635), (1515, 1985, 50, 635)]), [520, 520, 520, 520], ["h0", "h1", "h2", "h3"])
 sheet_("home-things", cutbox2(key2("home-things.png"), 1774, 887, [(20, 430, 175, 350), (465, 920, 140, 360), (955, 1340, 70, 385), (1490, 1630, 25, 405), (80, 365, 470, 850), (510, 795, 470, 850), (900, 1145, 555, 790), (1225, 1740, 550, 810)]),
        [200, 230, 300, 480, 400, 400, 150, 260], ["hedge", "car", "skip", "lamp", "door", "dooropen", "seclight", "wall"])
+# Four more of the street (Barry, 4 Dec). The figures overlap on the sheets, so each is lifted out as its own joined-up shape rather than by a box.
+def lift_(k_, cuts):
+    m = k_[..., 3] > 128; par = []; prev = []; rws = []
+    def find(a):
+        while par[a] != a: par[a] = par[par[a]]; a = par[a]
+        return a
+    for y in range(m.shape[0]):
+        cur = []
+        d_ = np.flatnonzero(np.diff(np.concatenate(([0], m[y].view(np.int8), [0]))))
+        for x0, x1 in zip(d_[::2].tolist(), d_[1::2].tolist()):
+            i = len(par); par.append(i); cur.append((x0, x1, i))
+            for a0, a1, j in prev:
+                if a0 < x1 and x0 < a1: par[find(j)] = find(i)
+        rws.append(cur); prev = cur
+    sx = {}; sn = {}
+    for cur in rws:
+        for x0, x1, i in cur: r = find(i); sx[r] = sx.get(r, 0) + (x0 + x1) / 2 * (x1 - x0); sn[r] = sn.get(r, 0) + (x1 - x0)
+    out = []
+    for c0, c1 in zip(cuts, cuts[1:]):
+        f = k_.copy(); keep = np.zeros(m.shape, bool)
+        for y, cur in enumerate(rws):
+            for x0, x1, i in cur:
+                r = find(i)
+                if sn[r] > 40 and c0 <= sx[r] / sn[r] < c1: keep[y, x0:x1] = True
+        f[~keep, 3] = 0; out.append(trimmed(f))
+    return out
+def cellm(fig, s, cw, ch, ax, base, lo=.86, hi=1):
+    im = scaled(fig, s); a = np.asarray(im)[..., 3] > 128; h = a.shape[0]; xs = np.where(a[int(h * lo):max(int(h * lo) + 1, int(h * hi))].any(axis=0))[0]
+    c = Image.new("RGBA", (cw, ch), (0, 0, 0, 0)); c.alpha_composite(im, (round(ax - (xs[0] + xs[-1]) / 2), base - im.height)); return c
+def street_(name, cuts, ht, ref=0, n=6):
+    f_ = lift_(key2(name + ".png"), cuts); assert len(f_) == n; sc_ = ht * PPT / f_[ref].shape[0]
+    save(name, strip([cellm(f, sc_, 520, 320, 260, 316) for f in f_]), w=520, h=320, ax=260, base=316, n=n)
+# home-watch: the watch man. stride 0, mid-step 1, stride 2, peering 3, pointing 4, looking back 5
+street_("home-watch", [0, 407, 755, 1143, 1512, 1849, 2172], 2.05)
+# home-jogger and home-lead: two more who come at you, in the same order as home-chaser. standing 0, pointing 1, stride 2, mid-step 3, out of breath 4, waving goodbye 5
+street_("home-jogger", [0, 350, 706, 1115, 1458, 1810, 2172], 1.95)
+street_("home-lead", [0, 340, 665, 1097, 1458, 1800, 2172], 2.2)
+# home-gate: next door at the gate. leaning with his tea 0, mid-sentence 1, arms wide 2 (all facing left), crouched to the cat 3, walking off 4 (facing right)
+street_("home-gate", [0, 405, 755, 1276, 1722, 2172], 2.05, ref=1, n=5)
 # home-twitch: the curtain-twitcher at her window (Barry, 4 Dec): peering left, peering right, looking down, pointing
 sheet_("home-twitch", cutbox2(key2("home-twitch.png"), 2000, 667, [(0, 480, 90, 550), (520, 1000, 90, 550), (1020, 1470, 110, 550), (1530, 1960, 100, 635)]), [276, 276, 264, 321], ["left", "right", "down", "point"])
 # party-host3: the host on the run in the loft (Barry, 4 Dec): stride 0, mid-step 1, stride 2, flat out and pointing 3, lunging for the hug 4, out of breath 5

@@ -58,10 +58,61 @@ function HMusic(){var AC=null,out=null,lp=null,tune=null,timer=0,step=0,nextT=0,
  this.stop=function(){clearInterval(timer);timer=0;tune=null};this.muffle=function(on){if(lp)try{lp.frequency.setTargetAtTime(on?520:18000,AC.currentTime,.06)}catch(e){}};this.rate=function(r){rate=r||1};this.vol=function(v){if(out)try{out.gain.setTargetAtTime(v,AC.currentTime,.05)}catch(e){}};this.shh=function(){try{self.start({id:'_',bpm:60,lead:['-'],bass:['-'],drums:['S - - - - - - - - - - - - - - -']});setTimeout(function(){self.stop()},900)}catch(e){}};this.playing=function(){return tune&&tune.id}}
 `;
 
+// The sound effects (4 Dec). Made in code like the music: soft bells, thuds and swishes rather than beeps. HSfx(audio, name, step); step makes the key chime climb.
+export const SFX = [
+  ["jump", "Jump", "A soft whup."], ["land", "Landing", "A thud after a proper drop."], ["step", "Footstep", "Very quiet, while he is walking."], ["key", "Picking up a key", "A little chime. Collect a run of them and it climbs: press New a few times quickly."],
+  ["power", "Good news", "Enough keys for the way out, the cat turning up, catching the bus."], ["hurt", "Spotted", "Somebody got him. An uh-oh."], ["boing", "Bounce", "Trampolines, beds, bouncy castles."], ["hood", "Hood up", "A swish of fabric."],
+  ["quiet", "Quiet room", "The door shuts, he breathes out."], ["blip", "Somebody talking at him", "A murmur, different every time."], ["fall", "Falling off the bottom", "A whistle down and a bump."], ["win", "Level done", "A small fanfare."], ["lose", "Battery flat", "The sad trombone."], ["tea", "Sound switched back on", "Two notes."],
+];
+export const SFX_JS = String.raw`
+function HSfx(AC,n,k){if(!AC)return;try{var D=AC.destination,t0=AC.currentTime+.005;
+ if(!AC._hn){var N=AC.sampleRate,nb=AC.createBuffer(1,N,N),na=nb.getChannelData(0),ni;for(ni=0;ni<N;ni++)na[ni]=Math.random()*2-1;AC._hn=nb}
+ function env(g,t,a,d,v){g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)}
+ function o(type,f0,f1,at,d,v,a,vib){var t=t0+at,os=AC.createOscillator(),g=AC.createGain();a=a||.006;os.type=type;os.frequency.setValueAtTime(f0,t);if(f1&&f1!==f0)os.frequency.exponentialRampToValueAtTime(f1,t+a+d);if(vib){var l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=vib[0];lg.gain.value=vib[1];l.connect(lg);lg.connect(os.frequency);l.start(t);l.stop(t+a+d+.05)}env(g,t,a,d,v);os.connect(g);g.connect(D);os.start(t);os.stop(t+a+d+.05)}
+ function bell(f,at,d,v){o('sine',f,f,at,d,v);o('sine',f*2,f*2,at,d*.55,v*.3);o('sine',f*3.01,f*3.01,at,d*.28,v*.12)}
+ function nz(at,d,v,type,f0,f1,q,a){var t=t0+at,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();a=a||.005;s.buffer=AC._hn;fl.type=type;fl.Q.value=q||.7;fl.frequency.setValueAtTime(f0,t);if(f1&&f1!==f0)fl.frequency.exponentialRampToValueAtTime(f1,t+a+d);env(g,t,a,d,v);s.connect(fl);fl.connect(g);g.connect(D);s.start(t,Math.random()*.4,a+d+.05)}
+ function horn(f0,f1,at,d,v,vib){var t=t0+at,os=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();os.type='sawtooth';os.frequency.setValueAtTime(f0,t);if(f1!==f0)os.frequency.linearRampToValueAtTime(f1,t+d);if(vib){var l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=5.5;lg.gain.value=vib;l.connect(lg);lg.connect(os.frequency);l.start(t);l.stop(t+d+.1)}fl.type='lowpass';fl.frequency.setValueAtTime(500,t);fl.frequency.linearRampToValueAtTime(1300,t+.05);fl.frequency.linearRampToValueAtTime(600,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.03);g.gain.setValueAtTime(v,t+d*.75);g.gain.linearRampToValueAtTime(.0001,t+d);os.connect(fl);fl.connect(g);g.connect(D);os.start(t);os.stop(t+d+.05)}
+ if(n==='jump'){o('sine',290,580,0,.11,.15);o('triangle',290,580,0,.07,.035)}
+ else if(n==='land'){o('sine',150,58,0,.1,.24);nz(0,.06,.1,'lowpass',520)}
+ else if(n==='step')nz(0,.028,.07,'lowpass',1100);
+ else if(n==='key'){var sc=[1047,1175,1319,1568,1760,2093,2349,2637],kf=sc[Math.max(0,Math.min(7,k||0))];bell(kf,0,.2,.065);bell(kf*1.5,.055,.26,.04)}
+ else if(n==='tea'){bell(784,0,.25,.08);bell(1047,.1,.4,.08)}
+ else if(n==='power'){[523,659,784,1047].forEach(function(f,i){bell(f,i*.075,.32,.075)});nz(.22,.3,.012,'highpass',6500)}
+ else if(n==='hurt'){o('sine',115,52,0,.13,.22);o('triangle',415,392,.0,.12,.15);o('triangle',294,262,.16,.26,.16,.006,[7,7])}
+ else if(n==='boing'){o('sine',165,470,0,.3,.2,.006,[24,38]);o('triangle',330,940,0,.1,.03)}
+ else if(n==='hood'){nz(0,.17,.28,'bandpass',420,1500,1.1,.05);o('sine',170,140,.0,.1,.04)}
+ else if(n==='quiet'){o('sine',100,62,0,.12,.2);nz(0,.04,.14,'lowpass',900);nz(.16,.75,.06,'bandpass',950,380,.8,.22);bell(220,.22,.95,.05);bell(277.2,.22,.95,.03);bell(330,.22,.95,.035)}
+ else if(n==='blip'){var bf=200+Math.random()*90,bi;for(bi=0;bi<3;bi++){var f3=bf*(1+(Math.random()-.4)*.3);o('triangle',f3,f3*.9,bi*.075,.055,.05)}}
+ else if(n==='win'){[523,659,784].forEach(function(f,i){bell(f,i*.11,.3,.085)});[659,784,1047].forEach(function(f){bell(f,.36,.85,.06)});nz(.36,.5,.014,'highpass',6500)}
+ else if(n==='lose'){horn(311,311,0,.26,.09);horn(294,294,.3,.26,.09);horn(277,277,.6,.26,.09);horn(262,233,.9,.85,.1,5)}
+ else if(n==='fall'){o('sine',760,150,0,.42,.11);o('sine',130,50,.44,.13,.24);nz(.44,.08,.12,'lowpass',500)}
+ }catch(e){}}
+`;
+const OLD_SFX_JS = String.raw`
+function OTone(AC,f0,f1,d,type,vol,at){var t=AC.currentTime+(at||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.setValueAtTime(f0,t);if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol||.12,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03)}
+function OHiss(AC,d,vol,freq,at){var t=AC.currentTime+(at||0),n=Math.floor(AC.sampleRate*d),b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0),i;for(i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);var src=AC.createBufferSource(),g=AC.createGain(),fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=freq||900;src.buffer=b;g.gain.value=vol||.2;src.connect(fl);fl.connect(g);g.connect(AC.destination);src.start(t)}
+function OSfx(AC,n){var tone=function(a,b,c,d,e,f){OTone(AC,a,b,c,d,e,f)},hiss=function(a,b,c,d){OHiss(AC,a,b,c,d)};
+ if(n==='jump')tone(330,660,.13,'square',.09);
+ else if(n==='land')hiss(.09,.22,500);
+ else if(n==='step')hiss(.03,.05,1400);
+ else if(n==='tea'){tone(880,880,.07,'square',.08);tone(1320,1320,.12,'square',.08,.07)}
+ else if(n==='power'){[523,659,784,1047].forEach(function(f,i){tone(f,f,.1,'square',.09,i*.07)})}
+ else if(n==='hurt'){tone(300,90,.28,'sawtooth',.14);hiss(.12,.2,700)}
+ else if(n==='boing')tone(180,720,.22,'sine',.2);
+ else if(n==='hood')hiss(.22,.12,420);
+ else if(n==='quiet'){hiss(.05,.25,1800);hiss(.5,.1,260,.08);tone(196,147,.5,'sine',.1,.08)}
+ else if(n==='key'){tone(1568,1568,.05,'square',.06);tone(2093,2093,.09,'square',.06,.05)}
+ else if(n==='blip')tone(520,440,.06,'square',.04);
+ else if(n==='win'){[523,659,784,659,784,1047].forEach(function(f,i){tone(f,f,i===5?.4:.12,'square',.1,i*.12)})}
+ else if(n==='lose'){[440,370,311,233].forEach(function(f,i){tone(f,f*.97,i===3?.5:.2,'triangle',.16,i*.2)})}
+ else if(n==='fall')tone(500,80,.4,'sine',.16)}
+`;
+
 export function musicPage(page, hub) {
   const j = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
   const cards = TUNES.filter((t) => !t.hide).map((t) => `<div class="mt-card"><h2>${t.name}</h2><p>${t.about}</p><button class="btn" type="button" data-t="${t.id}">Play</button></div>`).join("");
-  const script = MUSIC_JS + `var M=new HMusic(),T=${j(TUNES)};document.getElementById('mtshh').addEventListener('click',function(){document.querySelectorAll('[data-t]').forEach(function(q){q.textContent='Play'});M.shh()});document.querySelectorAll('[data-t]').forEach(function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-t'),on=M.playing()===id;M.stop();document.querySelectorAll('[data-t]').forEach(function(q){q.textContent='Play'});if(!on){M.start(T.filter(function(q){return q.id===id})[0]);b.textContent='Stop'}})});`;
-  return page("Hoodini music test", `<style>.mt{max-width:640px;margin:0 auto;padding:18px 16px 40px}.mt h1{font-size:22px;margin:0 0 6px}.mt-card{border:2px solid #1b1b2a;border-radius:14px;padding:14px 16px;margin:14px 0;background:#fff;color:#1b1b2a}.mt-card h2,.mt-card p{color:#1b1b2a}.mt-card h2{font-size:17px;margin:0 0 4px}.mt-card p{margin:0 0 10px;font-size:14px}.mt .btn{min-width:110px}</style>
-<div class="mt"><h1>Hoodini: music test</h1><p class="note">Hoodini’s theme, one version for each level. Each loops until you press Stop. All seven are in the game. Turn your sound on.</p><div class="mt-card"><h2>The shh on its own</h2><p>Made in code, so it is a hiss shaped to sound like a person, not a recording.</p><button class="btn" type="button" id="mtshh">Hear it</button></div>${cards}<p class="note"><a href="${hub.path}/stealth">Back to the game</a></p></div>`, { nav: "hub", script });
+  const fxRows = SFX.map((q) => `<div class="mt-fx"><div><b>${q[1]}</b><span>${q[2]}</span></div><button class="btn" type="button" data-o="${q[0]}">Now</button><button class="btn" type="button" data-n="${q[0]}">New</button></div>`).join("");
+  const script = MUSIC_JS + SFX_JS + OLD_SFX_JS + `var FA=null,FK=0,FT=0;function fa(){if(!FA){var A=window.AudioContext||window.webkitAudioContext;FA=new A()}if(FA.state==='suspended')FA.resume();return FA}document.querySelectorAll('[data-o]').forEach(function(b){b.addEventListener('click',function(){OSfx(fa(),b.getAttribute('data-o'))})});document.querySelectorAll('[data-n]').forEach(function(b){b.addEventListener('click',function(){var n=b.getAttribute('data-n'),now=Date.now();if(n==='key'){FK=now-FT<900?FK+1:0;FT=now}HSfx(fa(),n,FK)})});var M=new HMusic(),T=${j(TUNES)};document.getElementById('mtshh').addEventListener('click',function(){document.querySelectorAll('[data-t]').forEach(function(q){q.textContent='Play'});M.shh()});document.querySelectorAll('[data-t]').forEach(function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-t'),on=M.playing()===id;M.stop();document.querySelectorAll('[data-t]').forEach(function(q){q.textContent='Play'});if(!on){M.start(T.filter(function(q){return q.id===id})[0]);b.textContent='Stop'}})});`;
+  return page("Hoodini music test", `<style>.mt{max-width:640px;margin:0 auto;padding:18px 16px 40px}.mt h1{font-size:22px;margin:0 0 6px}.mt-card{border:2px solid #1b1b2a;border-radius:14px;padding:14px 16px;margin:14px 0;background:#fff;color:#1b1b2a}.mt-card h2,.mt-card p{color:#1b1b2a}.mt-card h2{font-size:17px;margin:0 0 4px}.mt-card p{margin:0 0 10px;font-size:14px}.mt .btn{min-width:110px}.mt-fx{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #ddd}.mt-fx:first-of-type{border-top:0}.mt-fx div{flex:1;min-width:0}.mt-fx b{display:block;font-size:15px}.mt-fx span{display:block;font-size:13px;opacity:.8}.mt .mt-fx .btn{min-width:64px;padding-left:10px;padding-right:10px}</style>
+<div class="mt"><h1>Hoodini: music test</h1><p class="note">Hoodini’s theme, one version for each level. Each loops until you press Stop. All seven are in the game. Turn your sound on.</p><div class="mt-card"><h2>The shh on its own</h2><p>Made in code, so it is a hiss shaped to sound like a person, not a recording.</p><button class="btn" type="button" id="mtshh">Hear it</button></div>${cards}<div class="mt-card" id="fx"><h2>Sound effects</h2><p>Now is what the game plays today. New is the replacement, which is not in the game yet. Tap both and tell me which ones to keep.</p>${fxRows}</div><p class="note"><a href="${hub.path}/stealth">Back to the game</a></p></div>`, { nav: "hub", script });
 }
