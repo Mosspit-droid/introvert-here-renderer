@@ -1,0 +1,93 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1080px;overflow:hidden;background:#000;font-family:Montserrat,sans-serif;color:#f1ece0}
+.s{position:absolute;inset:0;opacity:0;overflow:hidden}
+.full{position:absolute;left:0;top:0;width:1080px;height:1080px;transform-origin:50% 55%}
+.cap{position:absolute;left:0;right:0;bottom:56px;text-align:center;font-weight:700;font-size:46px;letter-spacing:.06em;text-transform:uppercase;color:#f1ece0;text-shadow:0 2px 22px rgba(0,0,0,.9),0 0 4px rgba(0,0,0,.8)}
+/* recreated daily page */
+#sB{background:#2e2e30}
+.pg{position:absolute;left:60px;top:150px;width:960px;height:820px;background:#211f1c;border:2px solid #3b3935;border-radius:22px;overflow:hidden}
+.eyebrow{position:absolute;left:44px;top:38px;font-size:17px;font-weight:700;letter-spacing:.16em;color:#f2c81a}
+.h1{position:absolute;left:44px;top:66px;font-size:52px;font-weight:800;color:#f1ece0;letter-spacing:-.01em}
+.sub{position:absolute;left:46px;top:134px;font-size:19px;color:#9a948a}
+.box{position:absolute;border:1.5px solid #46433e;border-radius:12px;background:#282623}
+.lbl{position:absolute;left:16px;top:12px;font-size:19px;font-weight:700;color:#f1ece0}
+.lbl.y{color:#f2c81a}
+.line{position:absolute;left:16px;right:16px;height:1px;background:#3d3a35}
+.hr{position:absolute;left:16px;font-size:13px;color:#8d877c}
+.chk{position:absolute;left:16px;width:13px;height:13px;border:1.5px solid #8d877c;border-radius:2px}
+.ex{position:absolute;left:470px;top:640px;width:446px;height:130px;border:3px dashed #f2c81a;border-radius:14px;background:#211f1c}
+.ex .k{position:absolute;left:20px;top:16px;font-size:15px;font-weight:800;letter-spacing:.14em;color:#f2c81a}
+#ext{position:absolute;left:20px;right:18px;top:42px;font-size:27px;line-height:1.18;font-weight:800;color:#f1ece0}
+.top{position:absolute;left:60px;right:60px;top:52px;text-align:center;font-weight:800;font-size:50px;letter-spacing:.02em;color:#f1ece0}
+.top b{color:#f2c81a}
+#peek{position:absolute;width:300px;left:170px;top:1080px}
+/* end */
+#sD{background:#2e2e30}
+.t1{position:absolute;left:80px;top:250px;font-weight:800;font-size:112px;line-height:1.0;color:#f1ece0;letter-spacing:-.015em}
+.t1 i{font-style:normal;color:#f2c81a}
+.t2{position:absolute;left:84px;top:600px;font-size:36px;line-height:1.3;color:#b5afa4;font-weight:500}
+#shrug{position:absolute;width:330px;left:700px;top:430px}
+#logo{position:absolute;left:84px;top:900px;width:430px}
+</style></head><body>
+<div class="s" id="sA"><img class="full" id="iA" src="art/cover.jpg"></div>
+
+<div class="s" id="sB">
+  <div class="top" id="topcap">371 days. <b>371 excuses.</b></div>
+  <div class="pg" id="pg">
+    <div class="eyebrow" id="eb">WEEK 1 · MONDAY · DATE ________</div>
+    <div class="h1">Today, if we must.</div>
+    <div class="sub">One day at a time. Preferably indoors.</div>
+    <div class="box" style="left:44px;top:180px;width:400px;height:596px"><div class="lbl">Schedule</div><div id="sched"></div></div>
+    <div class="box" style="left:470px;top:180px;width:446px;height:120px"><div class="lbl">Top three</div><div class="hr" style="top:42px;font-size:14px">Realistically, one.</div><div class="line" style="top:80px"></div><div class="line" style="top:104px"></div></div>
+    <div class="box" style="left:470px;top:316px;width:446px;height:200px;background:#181714"><div class="lbl y">To do</div><div id="todo"></div></div>
+    <div class="box" style="left:470px;top:532px;width:446px;height:92px"><div class="lbl">Social battery</div><div class="lbl" style="left:auto;right:16px">Conversations survived</div><div id="bat"></div></div>
+    <div class="ex"><div class="k">TODAY’S EXCUSE</div><div id="ext"></div></div>
+  </div>
+  <img id="peek" src="art/hood-peek.png">
+</div>
+
+<div class="s" id="sC1"><img class="full" id="iC1" src="art/week.jpg"><div class="cap">Dark or light</div></div>
+<div class="s" id="sC2"><img class="full" id="iC2" src="art/prints.jpg"><div class="cap">Print it too</div></div>
+<div class="s" id="sC3"><img class="full" id="iC3" src="art/extras.jpg"></div>
+
+<div class="s" id="sD">
+  <div class="t1">The<br>Escape<br>Plan<i>.</i></div>
+  <div class="t2">A planner for people<br>who’d rather not.</div>
+  <img id="shrug" src="art/hood-shrug.png">
+  <img id="logo" src="art/logo-wide-trim.png">
+</div>
+<script>
+const $=id=>document.getElementById(id), c=x=>Math.max(0,Math.min(1,x)), e=x=>{x=c(x);return x*x*(3-2*x)};
+const win=(t,a,b,f=0.35)=>Math.min(e((t-a)/f),e((b-t)/f));
+// static page furniture
+let h='';['7am','8am','9am','10am','11am','12pm','1pm','2pm','3pm','4pm','5pm','6pm','7pm','8pm','9pm','10pm'].forEach((x,i)=>{const y=52+i*34;h+=`<div class="hr" style="top:${y}px">${x}</div><div class="line" style="top:${y+20}px"></div>`});$('sched').innerHTML=h;
+h='';for(let i=0;i<6;i++){const y=48+i*24;h+=`<div class="chk" style="top:${y}px"></div><div class="line" style="top:${y+18}px;left:40px"></div>`}$('todo').innerHTML=h;
+h='';for(let i=0;i<4;i++)h+=`<div class="chk" style="top:52px;left:${16+i*18}px;width:14px;height:20px"></div>`;for(let i=0;i<6;i++)h+=`<div class="chk" style="top:54px;left:${300+i*22}px;width:15px;height:15px"></div>`;$('bat').innerHTML=h;
+const EX=["The llama’s bridesmaids have pulled out.","The eels need untangling.","My butler’s been accidentally vacuum-packed.","The flamingo needs someone to hold her other leg.","The goat’s eaten my release papers.","My carer’s turned into a pumpkin.","The snowman’s got my car keys in his other coat.","I’m waiting for the mime to let me out.","The gnomes have dug a trench across the drive.","The octopus is using all the grab handles.","The ghost’s got my only suit on.","The jelly’s set around my ankles.","My diving bell’s been clamped.","The town crier’s still announcing my PIN.","The beaver’s built across the only exit.","The pigeon’s taken my lift pass to another mountain.","The hot tub’s developed an undertow.","The salt circle’s been reclassified as a roundabout.","The bull’s got my car in a headlock.","The locksmith’s locked himself in my trousers."];
+const DAYS=['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
+// flip schedule: fast then slowing, last change lands at ~6.9s
+const flips=[]; for(let i=1;i<EX.length;i++) flips.push(3.0+3.9*Math.pow(i/(EX.length-1),2.4));
+const N=EX.length;
+window.frame=t=>{ if(t<0)t=8.0;
+  $('sA').style.opacity=win(t,0,3.0,0.4); $('iA').style.transform=`scale(${1+0.22*e(t/3)})`;
+  $('sB').style.opacity=win(t,2.7,9.3,0.3);
+  let k=0; flips.forEach(f=>{if(t>=f)k++}); k=Math.min(k,N-1);
+  const idx=k===N-1?N-1:k; // final excuse last
+  $('ext').textContent=EX[idx];
+  const dayN=idx+15, wk=Math.floor(dayN/7)+1; $('eb').textContent=`WEEK ${wk} · ${DAYS[dayN%7]} · DATE ________`;
+  // page-flip flick on each change
+  let last=-9; flips.forEach(f=>{if(t>=f)last=f}); const fl=c((t-last)/0.06);
+  $('pg').style.transform=k<N-1?`translateY(${(1-fl)*-6}px)`:'none';
+  $('pg').style.filter=`brightness(${1+0.18*(1-fl)*(k<N-1?1:0)})`;
+  $('topcap').style.opacity=e((t-7.0)/0.4);
+  // Hoodini peeks up from the bottom edge after the last flip
+  const p=e((t-7.6)/0.7); $('peek').style.top=(1080-p*235)+'px';
+  [['sC1','iC1',9.2,10.5],['sC2','iC2',10.4,11.7],['sC3','iC3',11.6,12.9]].forEach(([s,i,a,b])=>{$(s).style.opacity=win(t,a,b,0.25);$(i).style.transform=`scale(${1.04+0.06*c((t-a)/(b-a))})`;});
+  $('sD').style.opacity=e((t-12.8)/0.4);
+  $('shrug').style.transform=`translateY(${(1-e((t-13.3)/0.5))*40}px)`; $('shrug').style.opacity=e((t-13.3)/0.4);
+  $('logo').style.opacity=e((t-13.7)/0.4);
+};
+frame(-1);
+</script></body></html>

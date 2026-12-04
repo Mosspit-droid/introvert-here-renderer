@@ -1,0 +1,35 @@
+<!doctype html><html><head><style>html,body{margin:0;background:transparent}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const S=1024; const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true}); r.setSize(S,S); r.setClearColor(0x000000,0); r.localClippingEnabled=true;
+r.outputColorSpace=THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene=new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff,0x444444,0.55));
+const key=new THREE.DirectionalLight(0xffffff,1.5); key.position.set(-3,2,3); scene.add(key);
+const rim=new THREE.DirectionalLight(0xffffff,0.35); rim.position.set(3,1,-1); scene.add(rim);
+const wallClip=new THREE.Plane(new THREE.Vector3(0,0,1),0); const slabClip=new THREE.Plane(new THREE.Vector3(0,0,-1),0.006);
+let cam;
+window.ready=false;
+new GLTFLoader().load('axe.glb',g=>{ const m=g.scene; const b=new THREE.Box3().setFromObject(m); const c=b.getCenter(new THREE.Vector3()); m.position.sub(c);
+  m.traverse(o=>{ if(o.isMesh){ o.geometry.computeVertexNormals(); const map=o.material.map; if(map) map.colorSpace=THREE.SRGBColorSpace;
+       const grad=new THREE.DataTexture(new Uint8Array([90,90,90,255, 170,170,170,255, 255,255,255,255]),3,1); grad.minFilter=grad.magFilter=THREE.NearestFilter; grad.needsUpdate=true;
+       const pos=o.geometry.attributes.position, n=pos.count, col=new Float32Array(n*3);
+       const v=new THREE.Vector3(); o.updateWorldMatrix(true,false);
+       for(let i=0;i<n;i++){ v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld).sub(c);
+         const steel=(v.z<-0.2 && Math.abs(v.x)>0.03); col[i*3]=steel?1:0; col[i*3+1]=steel?0:1; col[i*3+2]=0; }
+       o.geometry.setAttribute('color',new THREE.BufferAttribute(col,3));
+       const mats={ tex:new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}),
+                    cls:new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}),
+                    tone:new THREE.MeshToonMaterial({gradientMap:grad,color:0xffffff,side:THREE.DoubleSide}) };
+       o.userData.mats=mats; o.material=mats[window.MODE||'tone']; }});
+  const head=new THREE.Group(); head.add(m); m.position.z+=0.5;   // head end (-z) at the group origin
+  const piv=new THREE.Group(); piv.add(head); scene.add(piv); window.piv=piv; window.head=head; window.ready=true; });
+// params: fov, camera distance, axe yaw/pitch (deg), how deep the head sits (z of head centre), x/y offset of the slot in world units
+window.shot=(p)=>{ cam=new THREE.PerspectiveCamera(p.fov,1,0.01,100); cam.position.set(p.cx||0,p.cy||0,p.D); cam.lookAt(p.cx||0,p.cy||0,0);
+  head.rotation.set(0,0,0); head.matrixAutoUpdate=false;
+  head.matrix.makeBasis(new THREE.Vector3(0,0,-1),new THREE.Vector3(1,0,0),new THREE.Vector3(0,-1,0));   // edge into the wall, haft hanging down, blades edge-on to camera
+  piv.rotation.set(THREE.MathUtils.degToRad(p.pitch),THREE.MathUtils.degToRad(p.yaw),0,'YXZ');
+  piv.position.set(p.x,p.y,p.depth);
+  scene.traverse(o=>{ if(o.isMesh){ o.material=o.userData.mats[p.mode||'tone']; o.material.clippingPlanes=p.slab?[wallClip,slabClip]:(p.noclip?[]:[wallClip]); o.material.needsUpdate=true; }});
+  r.render(scene,cam); };
+</script></body></html>
