@@ -293,6 +293,19 @@ fh_ = cutbox2(key("hero-sit.png"), 2000, 667, [(130, 440, 120, 625), (540, 920, 
 save("hero-sit", strip([centred_b(f, 1.5 * PPT / fh_[0].shape[0], 280, 240) for f in fh_]), w=280, h=240, ax=140, base=236, n=4)
 sheet_("train-things", cutbox2(key2("train-things.png"), 1774, 887, [(35, 460, 70, 470), (520, 910, 30, 475), (1020, 1285, 30, 465), (1410, 1715, 30, 470), (25, 440, 575, 845), (455, 990, 550, 845), (1020, 1335, 615, 800), (1360, 1750, 550, 860)]),
        [250, 230, 340, 340, 250, 150, 80, 340], ["seats", "trolley", "toilet", "slidedoor", "window", "rack", "ticket", "exit"])
+# His own street (Barry, 4 Dec).
+# home-people: four neighbours, quiet / chatting: dressing gown 0-1, recycling 2-3, torch 4-5, coat over pyjamas 6-7
+pairs_("home-people", key2("home-people.png"), [(90, 330), (425, 740), (810, 1090), (1170, 1480)], [(15, 500), (520, 1005)], [2.0, 2.0, 2.05, 2.0], ref=0)
+# home-chaser: the neighbour who comes at you. standing 0, pointing 1, stride 2, mid-step 3, out of breath 4, waving goodbye 5
+fc_ = cutbox2(key2("home-chaser.png"), 2000, 667, [(25, 290, 50, 605), (335, 658, 50, 605), (658, 1005, 50, 605), (1050, 1310, 50, 605), (1345, 1660, 50, 605), (1685, 1970, 50, 605)])
+save("home-chaser", strip([centred_b(f, 2.1 * PPT / fc_[0].shape[0], 520, 300) for f in fc_]), w=520, h=300, ax=260, base=296, n=6)
+# home-cat: walking 0-1, sitting 2, purring 3, being fussed 4, asleep 5 (all at one scale)
+kc2_ = key2("home-cat.png"); fct_ = cutbox2(kc2_, 2000, 667, [(15, 330, 110, 500), (365, 700, 110, 500), (735, 960, 110, 500), (1005, 1230, 110, 500), (1255, 1670, 110, 500), (1680, 1990, 110, 500)]); csc_ = .92 * PPT / (320 * kc2_.shape[0] / 667)
+save("home-cat", strip([centred_b(f, csc_, 260, 160) for f in fct_]), w=260, h=160, ax=130, base=156, n=6)
+sheet_("home-houses", cutbox2(key2("home-houses.png"), 2000, 667, [(20, 490, 50, 635), (520, 985, 50, 635), (1018, 1485, 50, 635), (1515, 1985, 50, 635)]), [520, 520, 520, 520], ["h0", "h1", "h2", "h3"])
+sheet_("home-things", cutbox2(key2("home-things.png"), 1774, 887, [(20, 430, 175, 350), (465, 920, 140, 360), (955, 1340, 70, 385), (1490, 1630, 25, 405), (80, 365, 470, 850), (510, 795, 470, 850), (900, 1145, 555, 790), (1225, 1740, 550, 810)]),
+       [200, 230, 300, 480, 400, 400, 150, 260], ["hedge", "car", "skip", "lamp", "door", "dooropen", "seclight", "wall"])
+ie_ = Image.open(os.path.join(SRC, "home-ending.png")).convert("RGBA"); save("home-ending", ie_.resize((1100, round(1100 * ie_.height / ie_.width)), Image.LANCZOS))
 # More park people (Barry, 3 Dec), in pairs quiet / talking so the same aunt is not everywhere.
 # park-relatives: cousin 0-1, great-aunt 2-3, dad with tongs 4-5, niece 6-7.  park-band: tuba 0-1, trumpet 2-3, trombone 4-5, drum 6-7 (playing / calling).
 # park-goers: jogger 0-1, old man with bread 2-3, mum with a pushchair 4-5, man in a deckchair 6-7.
