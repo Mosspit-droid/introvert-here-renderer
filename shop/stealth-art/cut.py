@@ -303,7 +303,19 @@ save("home-chaser", strip([centred_b(f, 2.1 * PPT / fc_[0].shape[0], 520, 300) f
 kc2_ = key2("home-cat.png"); fct_ = cutbox2(kc2_, 2000, 667, [(15, 330, 110, 500), (365, 700, 110, 500), (735, 960, 110, 500), (1005, 1230, 110, 500), (1255, 1670, 110, 500), (1680, 1990, 110, 500)]); csc_ = .92 * PPT / (320 * kc2_.shape[0] / 667)
 save("home-cat", strip([centred_b(f, csc_, 260, 160) for f in fct_]), w=260, h=160, ax=130, base=156, n=6)
 sheet_("home-houses", cutbox2(key2("home-houses.png"), 2000, 667, [(20, 490, 50, 635), (520, 985, 50, 635), (1018, 1485, 50, 635), (1515, 1985, 50, 635)]), [520, 520, 520, 520], ["h0", "h1", "h2", "h3"])
-sheet_("home-things", cutbox2(key2("home-things.png"), 1774, 887, [(20, 430, 175, 350), (465, 920, 140, 360), (955, 1340, 70, 385), (1490, 1630, 25, 405), (80, 365, 470, 850), (510, 795, 470, 850), (900, 1145, 555, 790), (1225, 1740, 550, 810)]),
+def nohalo_(f):
+    # the street lamp came with a flat yellow disc behind its head (Barry, 4 Dec: take it off). Yellow that joins up with the outside goes; the glass, shut in by the black frame, stays.
+    f = f.copy(); r, g, b, al = [f[..., k].astype(int) for k in range(4)]; yel = (al > 40) & (r > 110) & (g > r * .7) & (b < r * .62); out = al <= 40
+    def grow(m): n = m.copy(); n[1:] |= m[:-1]; n[:-1] |= m[1:]; n[:, 1:] |= m[:, :-1]; n[:, :-1] |= m[:, 1:]; return n
+    reach = out.copy(); reach[0] = reach[-1] = True; reach[:, 0] = reach[:, -1] = True; reach &= (yel | out)
+    while True:
+        nx = grow(reach) & (yel | out)
+        if (nx == reach).all(): break
+        reach = nx
+    gone = reach & yel; gone = grow(grow(gone)) & (yel | ((al > 0) & (g > 90) & (b < g * .75)))
+    f[gone, 3] = 0; return f
+ht_ = cutbox2(key2("home-things.png"), 1774, 887, [(20, 430, 175, 350), (465, 920, 140, 360), (955, 1340, 70, 385), (1490, 1630, 25, 405), (80, 365, 470, 850), (510, 795, 470, 850), (900, 1145, 555, 790), (1225, 1740, 550, 810)]); ht_[3] = nohalo_(ht_[3])
+sheet_("home-things", ht_,
        [200, 230, 300, 480, 400, 400, 150, 260], ["hedge", "car", "skip", "lamp", "door", "dooropen", "seclight", "wall"])
 # Four more of the street (Barry, 4 Dec). The figures overlap on the sheets, so each is lifted out as its own joined-up shape rather than by a box.
 def lift_(k_, cuts):
