@@ -503,9 +503,9 @@ function trainStep(dt){var R=S.tr||(S.tr={k:0,stop:0,tn:8,cars:L.trolleys.map(fu
   if(!S.seenTr&&Math.abs(P.x-c.x)<11){S.seenTr=true;info('THE TROLLEY','It fills the aisle and you cannot jump it. Be sat in a seat, or by the toilet, when it comes past.')}
   if(!safe&&P.inv<=0&&Math.abs(P.x-c.x)<1.25){say('Anything from the trolley?',c.x,MH-2-2.7);hurt('W',c.x)}})}
 function homeStep(dt){var H=S.hm||(S.hm={lt:0}),CT=L.cat,gy=MH-2;H.lt+=dt;
- if(!S.seenNb){var nb=people.filter(function(q){return q.k==='C'&&Math.abs(q.x-P.x)<12})[0];if(nb){S.seenNb=true;info('A NEIGHBOUR','Hood Up does not fool them: they know the hoodie. Jump them when they come at you, or stand still behind something.')}}
- (L.lights||[]).forEach(function(q){var on=((H.lt+q.ph)%4.4)<2.5;q.on=on;if(!S.seenLt&&Math.abs(P.x-q.x0)<9){S.seenLt=true;info('SECURITY LIGHTS','They click on and off. Walk through one while it is on and the neighbour comes to the door. Wait for the dark.')}
-  if(on&&!P.hid&&P.inv<=0&&P.x>q.x0&&P.x<q.x1&&P.y>gy-2.6){q.in=(q.in||0)+dt;if(q.in>.3){q.in=0;say(pick(L.lines.light),(q.x0+q.x1)/2,gy-3.6);hurt('P',(q.x0+q.x1)/2)}}else q.in=0});
+ if(!S.seenNb){var nb=people.filter(function(q){return q.k==='C'&&Math.abs(q.x-P.x)<12})[0];if(nb){S.seenNb=true;info('A NEIGHBOUR','They point, then they come at you. Hood Up, jump them, or stand still behind something.')}}
+ (L.lights||[]).forEach(function(q){var on=((H.lt+q.ph)%4.4)<2.5;q.on=on;if(!S.seenLt&&Math.abs(P.x-q.x0)<9){S.seenLt=true;info('SECURITY LIGHTS','They click on and off. Walk through one while it is on and the neighbour comes to the door. Wait for the dark, or go through with your hood up.')}
+  if(on&&!P.hid&&!P.hood&&!(P.phones>0)&&P.inv<=0&&P.x>q.x0&&P.x<q.x1&&P.y>gy-2.6){q.in=(q.in||0)+dt;if(q.in>.3){q.in=0;say(pick(L.lines.light),(q.x0+q.x1)/2,gy-3.6);hurt('P',(q.x0+q.x1)/2)}}else q.in=0});
  var C=S.cat;if(!C){if(P.x>CT.at)C=S.cat={x:Math.min(MW-10,P.x+17),st:'come',f:-1,t:0};else return}
  var go=function(tx,sp){var d=tx-C.x;C.mv=Math.abs(d)>.12;if(C.mv){C.f=d<0?-1:1;C.x+=Math.max(-sp*dt,Math.min(sp*dt,d))}return !C.mv};
  if(C.st==='come'){if(go(P.x+.9,5.5)||Math.abs(C.x-P.x)<1.1){C.st='with';sfx('power');say('Mrrp.',C.x,gy-1.1);info('THE CAT','She has come to meet you. Stand still with her and your battery slowly refills. She will also go and get fussed by the neighbours, which keeps them busy.')}}
@@ -668,7 +668,7 @@ function update(dt){if(S.mode!=='play'&&S.mode!=='ready')return;if(look)return;i
  var unseen=P.hid||P.ride||P.laneT>0||P.hood||P.phones>0||P.baby>0||!!P.slide||P.spinT>0||P.fling>0||isDark(zoneAt(P.x,P.y-.5));   // nobody can get at you on a spinning roundabout, or while it flings you
  people.forEach(function(p){p.t+=dt;
   var near=Math.abs(P.y-p.y)<2.2&&Math.abs(P.x-p.x)<7,brol=S.wet>.5&&(p.k==='P'||p.k==='W');if(brol&&p.k==='P')p.f=1;
-  var un=(p.k==='C'&&L.torch)?(P.hood||P.phones>0):L.home?(P.hid||P.phones>0):unseen;
+  var un=(p.k==='C'&&L.torch)?(P.hood||P.phones>0):unseen;
   if(p.k==='C'&&party&&isDark(zoneAt(p.x,p.y-.5))){p.run=0;p.rest=0;p.wind=0;p.lost=true;var gx=p.x+p.f*.5;if(solid(Math.floor(gx),Math.floor(p.y-.5))||tile(Math.floor(gx),Math.floor(p.y-.5))==='w'||!solid(Math.floor(gx),Math.floor(p.y+.1)))p.f=-p.f;else p.x+=p.f*.55*dt}
   else if(p.k==='C'){p.lost=false;if(p.rest>0)p.rest-=dt;else if(p.run>0){p.run-=dt;if(p.run<=0)p.rest=L.chaseRest||2.2}else if(near&&!un&&S.mode==='play'){p.run=L.chaseRun||3.1;p.wind=L.chaseWind||.55;p.f=P.x<p.x?-1:1;say(L.chaseCall||pick(L.lines.C),p.x,p.y-2.5);if(L.chaseCall&&!S.seenC){S.seenC=true;info('THE HOST HAS SPOTTED YOU','He points first, then runs. Jump him, or stand still behind a curtain.')}}
    if(p.wind>0)p.wind-=dt;else if(p.run>0){if(!un)p.f=P.x<p.x?-1:1;var cx2=p.x+p.f*.5;if(!(solid(Math.floor(cx2),Math.floor(p.y-.5))||tile(Math.floor(cx2),Math.floor(p.y-.5))==='w'||!solid(Math.floor(cx2),Math.floor(p.y+.1))))p.x+=p.f*(L.chaseSpeed||3.7)*dt}}
@@ -1138,7 +1138,7 @@ const TRAIN = { name: "The Train Home", out: "the train", theme: "train", lost: 
   ann: ["We apologise for the delay. This is due to a delay.", "The buffet is closed. It was never open.", "Please keep your belongings, and your feelings, to yourself.", "This is the Quiet Coach. That is not a suggestion."] };
 
 // Level 7, his own street (Barry, 3 Dec): the finale. A street at night, built on the high street's workings. New here:
-// the neighbours (C) know the hoodie, so Hood Up does not hide him from anyone; he has to jump them or stand still behind something (h).
+// the neighbours (C) point and come at him; Hood Up works as everywhere else (Barry, 4 Dec: players rely on it), and so does standing still behind something (h).
 // Security lights sweep on and off outside some houses. His cat comes to meet him: she refills the battery while he stands still with
 // her, and goes to be fussed by the group round the skip, which keeps them busy. Home is the front door at the far end.
 // Stand-ins: the houses, hiding places, lights, cat and ending are drawn in code; the people are borrowed from the high street.
@@ -1161,10 +1161,10 @@ const HOME = { name: "His Own Street", out: "the street", theme: "street", home:
   hides: { 12: "hedge", 27: "postbox", 40: "car", 58: "bins", 82: "hedge", 94: "hedge", 126: "bins", 154: "hedge", 166: "bins" },
   lights: [{ x0: 74, x1: 79, ph: 0 }, { x0: 86, x1: 91, ph: 1.4 }, { x0: 98, x1: 103, ph: 2.8 }, { x0: 159, x1: 164, ph: .7 }], skip: { x: 136.5 },
   cat: { at: 114, fuss: [{ x: 136.5, x0: 134, x1: 140 }] },
-  hideInfo: ["A HIDING PLACE", "Stand still behind it and nobody can see you. Round here that is the only thing that works: they all know the hoodie."],
-  intro: "Two hundred yards from his own front door. Everybody on this street knows him by name, and by hoodie. Hood Up will not fool them.",
+  hideInfo: ["A HIDING PLACE", "Stand still behind it and nobody can see you. It does not use up your hood."],
+  intro: "Two hundred yards from his own front door. Everybody on this street knows him by name.",
   signs: [],
-  lines: { P: ["Evening! Is that you under there?", "You’re back late!", "Did you get our card?", "We must have you round."], C: ["Is that YOU under there?", "I’d know that hoodie anywhere!", "Just the man! Quick word.", "Have you SEEN the skip?"], light: ["Who’s that? Oh, it’s YOU!", "Thought it was a fox. Hello!", "Evening! Bins are tomorrow, you know."], pit: ["You fell off the kerb."] } };
+  lines: { P: ["Evening!", "You’re back late!", "Did you get our card?", "We must have you round."], C: ["There he is!", "Just the man! Quick word.", "Have you SEEN the skip?", "You’re back late!"], light: ["Who’s that? Oh, it’s YOU!", "Thought it was a fox. Hello!", "Evening! Bins are tomorrow, you know."], pit: ["You fell off the kerb."] } };
 
 // LIVE_LEVELS: how many levels the real site shows (Barry, 27 Nov, the day before launch: the office and the high street are finished;
 // the house party, the park and the supermarket still have stand-in art and have only been played by Barry). The preview shows them all.
