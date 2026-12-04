@@ -344,6 +344,8 @@ street_("home-jogger", [0, 350, 706, 1115, 1458, 1810, 2172], 1.95)
 street_("home-lead", [0, 340, 665, 1097, 1458, 1800, 2172], 2.2)
 # home-gate: next door at the gate. leaning with his tea 0, mid-sentence 1, arms wide 2 (all facing left), crouched to the cat 3, walking off 4 (facing right)
 street_("home-gate", [0, 405, 755, 1276, 1722, 2172], 2.05, ref=1, n=5)
+# street-builders (Barry, 4 Dec): the two on the scaffolding. A with his tea 0, sipping 1, shouting 2; B bored 3, leaning 4, waving 5
+street_("street-builders", [0, 345, 665, 1015, 1290, 1645, 2000], 1.95)
 # party-queue2 (Barry, 4 Dec): two more for the bathroom queue, him quiet 0 / talking 1, her quiet 2 / talking 3. party-sing: the singalong, lighter 0, singing 1, tambourine 2, sat clapping 3.
 pq_ = cutbox2(key2("party-queue2.png"), 1536, 1024, [(80, 310, 20, 500), (430, 720, 20, 500), (800, 1060, 20, 500), (1150, 1470, 20, 500), (60, 350, 520, 1015), (430, 670, 520, 1015), (760, 1070, 520, 1015), (1150, 1470, 560, 1015)])
 save("party-queue2", strip([centred_b(f, 2.1 * PPT / pq_[0].shape[0], 440, 290) for f in pq_[:4]]), w=440, h=290, ax=220, base=286, n=4)
