@@ -148,16 +148,16 @@ function highStreet() {
   row(31, 33, G, "P"); row(39, 48, G, "P");
   // 2. The market: a bench up to the canopies and the umbrella (straight after the bus: Barry, 28 Nov), a busker, an old school friend, headphones, a hen party too tightly packed to hop
   [9, 10, 11, 12, 14, 15, 16].forEach(shop);
-  put(55, G, "K"); row(57, 58, G, "="); put(57, 11, "u"); put(61, G, "T"); put(65, 10, "N"); put(67, G, "w"); put(73, G, "C"); put(82, G, "H"); put(84, G, "F"); row(88, 95, G, "P"); put(99, G, "K");
+  put(55, G, "K"); row(57, 58, G, "="); put(57, 11, "u"); put(61, G, "T"); put(67, G, "w"); put(73, G, "C"); put(82, G, "H"); put(84, G, "F"); row(88, 95, G, "P"); put(99, G, "K");
   // 3. The scaffolding: too low to jump under, with a busker playing along it (Hood Up), or climb over the top. Then walkers and a post box.
   row(104, 112, 15, "#"); put(108, 13, "N"); put(116, G, "T"); [19, 20, 22].forEach(shop);
-  put(119, G, "w"); put(123, G, "W"); put(127, G, "w"); put(130, G, "F"); put(130, G - 1, "F"); put(135, 10, "N"); put(138, G, "m");
+  put(119, G, "w"); put(123, G, "W"); put(127, G, "w"); put(130, G, "F"); put(130, G - 1, "F"); put(138, G, "m");
   // 4. The canopies: an umbrella, and gaps where a shop is missing. People underneath, and a bin back up after each gap.
   [24, 26, 28, 29, 31].forEach(shop);
-  put(141, G, "K"); put(143, G, "F"); put(152, G, "P"); put(153, G, "P"); put(155, G, "F"); put(162, G, "K"); put(164, G, "T"); put(167, G, "F");
+  put(141, G, "K"); put(143, G, "F"); put(152, G, "P"); put(153, G, "P"); put(155, G, "F"); put(171, 10, "N"); put(162, G, "K"); put(164, G, "T"); put(167, G, "F");
   put(170, G, "w"); put(174, G, "W"); put(178, G, "w"); row(181, 183, G, "P"); put(185, G, "F");
   // 5. The park gate: a dog walker, a bench, a busker, the gate
-  put(203, G, "P"); put(204, G, "G"); row(210, 211, G, "="); put(219, G, "T"); put(226, G, "D");
+  put(203, G, "P"); put(204, G, "G"); row(210, 211, G, "="); put(211, 14, "N"); put(219, G, "T"); put(226, G, "D");
   // Keys where he actually goes: one over each canopy, two in each hop between neighbouring canopies, a line across each long gap, and the rest along the pavement
   const key = (x, y) => { if (g[y][x] === ".") g[y][x] = "e"; };
   shops.forEach((i) => { key(6 * i + 3, 11); key(6 * i + 3, 8); if (shops.includes(i + 1)) { } else if (shops.some((k) => k > i && k <= i + 2)) [7, 9, 11].forEach((d) => key(6 * i + d, 8)); });
