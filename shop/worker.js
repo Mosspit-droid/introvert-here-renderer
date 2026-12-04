@@ -1105,9 +1105,11 @@ function shopPage(cat, only, type, n, R) {
   const list = cat.designs.filter((d) => !only || d.coll === only);
   const types = cat.garmentOrder.filter((t) => list.some((d) => d.garments[t]));
   const kinds = `<nav class="tabs kinds"><a href="${link(only, null)}" class="${type ? "" : "on"}">Everything</a>${types.map((t) => `<a href="${link(only, t)}" class="${type === t ? "on" : ""}">${TYPE_PLURAL[t]}</a>`).join("")}</nav>`;
-  const items = mixedItems(cat, list, type ? [type] : types), total = items.length;
+  // The .xsu tiles lead the full list, and count towards each batch of 24, so the rows always come out full (Barry, 4 Dec)
+  const dc = !only && !type ? Object.keys(DIGITAL).filter(dShown).length : 0;
+  const items = mixedItems(cat, list, type ? [type] : types), total = items.length + dc;
   n = Math.min(total, Math.max(SHOP_BATCH, Math.ceil((parseInt(n, 10) || 0) / SHOP_BATCH) * SHOP_BATCH));
-  const tiles = items.map((it, k) => (k < n ? tileHtml(it) : tileHtml(it).replace('<a class="tile"', '<a class="tile later" hidden'))).join("");
+  const tiles = items.map((it, k) => (k < n - dc ? tileHtml(it) : tileHtml(it).replace('<a class="tile"', '<a class="tile later" hidden'))).join("");
   const moreHref = (m) => link(only, type) + (only || type ? "&" : "?") + "n=" + m;
   // Bottom of the list (Barry, 21 Nov): on the right, the logo's three-dot window is the "Show more" button (an
   // ellipsis means there's more); on the left, "Retreat" takes you back up to the top. When everything is showing,
