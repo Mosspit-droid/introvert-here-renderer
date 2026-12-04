@@ -22,10 +22,10 @@ def save(im):
     global n; im.convert('RGB').save(f'{OUT}/%05d.png' % n); n += 1
 
 # 1. title (1.8 s)
-for k in range(int(1.8 * FPS)):
+for k in range(int(2.6 * FPS)):
     t = k / FPS; im = Image.new('RGBA', (W, H), BG + (255,))
-    z = 1 + 0.03 * t / 1.8; a2 = tv.resize((int(W * z), int(H * z)), Image.LANCZOS); im.paste(a2, (int((W - W * z) / 2), int((H - H * z) / 2)))
-    text(im, 'Hoodini has\na game now.', 1240, 92, alpha=int(255 * e((t - 0.3) / 0.4))); save(im)
+    z = 1 + 0.03 * t / 2.6; a2 = tv.resize((int(W * z), int(H * z)), Image.LANCZOS); im.paste(a2, (int((W - W * z) / 2), int((H - H * z) / 2)))
+    text(im, 'What lengths would\nyou go to to avoid\nconversation?', 1210, 84, alpha=int(255 * e((t - 0.3) / 0.4))); save(im)
 
 # 2. one continuous run, crop follows Hoodini (smoothed)
 A, B = int(1.0 * FPS), int(19.6 * FPS)
