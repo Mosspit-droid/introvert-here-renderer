@@ -200,59 +200,62 @@ function houseParty() {
   // stairs. The loft: the other introverts, then the host calls speeches and it is a dash to the window.
   // 28 Nov, second go: upstairs is a landing (the queue, and the loft stairs doubling back over the stairwell), then the spare room,
   // then the dark coat bedroom at the far end, where the umbrella is. So the bedrooms are a there-and-back trip, like the kitchen.
-  const W = 120, H = 29, G = 26, F1 = 17, F2 = 8, g = Array.from({ length: H }, () => Array(W).fill("."));
+  // 4 Dec (Barry): "It's the scale. Everything's enormous." Rooms are now five squares high, not seven, with a one-square floor
+  // between storeys; the staircase and ladder are six squares, not nine; the furniture sits closer together because he cannot
+  // jump as far under a low ceiling.
+  const W = 120, H = 20, G = 17, F1 = 11, F2 = 5, g = Array.from({ length: H }, () => Array(W).fill("."));
   const put = (x, y, c) => { g[y][x] = c; }, row = (x0, x1, y, c) => { for (let x = x0; x <= x1; x++) put(x, y, c); }, box = (x0, x1, y0, y1, c) => { for (let y = y0; y <= y1; y++) row(x0, x1, y, c); };
-  box(0, W - 1, 27, 28, "#"); box(0, 0, 0, 28, "#"); box(W - 1, W - 1, 0, 28, "#");
-  row(15, 93, 0, "#"); box(15, 15, 0, 24, "#"); box(93, 93, 0, 26, "#"); put(93, 7, "."); put(93, 8, ".");
-  box(16, 92, 18, 19, "#"); box(54, 62, 18, 19, "."); box(16, 92, 9, 10, "#"); box(17, 17, 9, 10, "."); put(17, 9, "="); box(63, 63, 11, 17, "#");
-  box(29, 29, 11, 15, "#"); box(41, 41, 11, 15, "#"); put(93, 25, "."); put(93, 26, ".");   // proper rooms upstairs, with doorways; and a back door from the garden so you can go round again
+  box(0, W - 1, G + 1, G + 2, "#"); box(0, 0, 0, H - 1, "#"); box(W - 1, W - 1, 0, H - 1, "#");
+  row(15, 93, 0, "#"); box(15, 15, 0, G - 2, "#"); box(93, 93, 0, G, "#"); put(93, F2 - 1, "."); put(93, F2, ".");
+  row(16, 92, F1 + 1, "#"); row(54, 59, F1 + 1, "."); row(16, 92, F2 + 1, "#"); put(17, F2 + 1, "="); box(63, 63, F2 + 2, F1, "#");
+  box(29, 29, F2 + 2, F1 - 2, "#"); box(41, 41, F2 + 2, F1 - 2, "#"); put(93, G - 1, "."); put(93, G, ".");
   put(2, G, "S");
-  put(26, G, "w"); put(38, G, "A"); put(50, G, "w"); row(28, 29, 25, "="); row(32, 35, 25, "="); row(39, 41, 25, "="); row(45, 46, 24, "=");
-  put(55, G, "K"); put(57, 20, "Y"); put(58, 21, "Y");
-  put(66, G, "f"); put(78, G, "P"); put(82, G, "P"); put(83, G, "P"); put(85, 24, "N"); put(88, G, "t");
-  put(49, F1, "P"); put(48, F1, "P"); put(44, F1, "P"); put(43, F1, "P"); put(39, F1, "K"); put(36, 14, "N"); put(36, F1, "P"); put(32, F1, "T");
-  put(26, F1, "L"); put(17, 12, "u");   // the umbrella hangs on the ladder itself, so nobody reaches the loft without it
-  put(42, F2, "F"); put(54, F2, "F"); put(55, F2, "F"); put(55, F2 - 1, "F"); put(66, F2, "F"); put(78, F2, "F"); put(79, F2, "F"); put(79, F2 - 1, "F"); put(85, F2, "F"); put(84, 5, "N");
+  put(26, G, "w"); put(37, G, "A"); put(50, G, "w"); row(28, 29, G - 1, "="); row(32, 35, G - 1, "="); row(38, 40, G - 1, "="); row(43, 44, G - 1, "=");
+  put(55, G, "K"); put(57, 14, "Y"); put(58, 15, "Y");
+  put(66, G, "f"); put(78, G, "P"); put(82, G, "P"); put(83, G, "P"); put(85, G - 2, "N"); put(88, G, "t");
+  put(49, F1, "P"); put(48, F1, "P"); put(44, F1, "P"); put(43, F1, "P"); put(39, F1, "K"); put(36, F1 - 3, "N"); put(36, F1, "P"); put(32, F1, "T");
+  put(26, F1, "L"); put(17, F1 - 2, "u");
+  put(42, F2, "F"); put(54, F2, "F"); put(55, F2, "F"); put(55, F2 - 1, "F"); put(66, F2, "F"); put(78, F2, "F"); put(79, F2, "F"); put(79, F2 - 1, "F"); put(85, F2, "F"); put(84, F2 - 3, "N");
   put(105, G, "P"); put(106, G, "P"); put(114, G, "D");
   // Keys laid out the way coins are in the old platformers (Barry, 3 Dec): short straight runs along the floor, an arc over each
   // thing you jump, a row on top of each thing you stand on, a line up the stairs and the ladder, and the zig-zag on the float down.
   // Never on the floor behind furniture or people, where they cannot be seen.
   const key = (x, y) => { if (g[y][x] !== ".") throw new Error("key on " + g[y][x] + " at " + x + "," + y); g[y][x] = "e"; };
   const run = (x0, x1, y) => { for (let x = x0; x <= x1; x++) key(x, y); }, arc = (x0, x1, y) => { for (let x = x0; x <= x1; x++) key(x, x === x0 || x === x1 ? y : y - 1); };
-  run(6, 8, G); run(19, 20, G);                                                             // the path and the hall
-  run(28, 29, 23); arc(30, 31, 22); run(32, 35, 23); arc(36, 38, 23); run(39, 41, 23); arc(42, 44, 23); run(45, 46, 22);   // across the furniture
-  [[61, 24], [60, 23], [59, 22], [56, 19], [55, 18]].forEach((q) => key(q[0], q[1]));       // up the stairs
-  arc(70, 73, 24); run(75, 76, G); run(86, 87, G);                          // the kitchen: over the island, either side of the huddle
-  run(45, 47, F1); run(50, 53, F1); key(42, F1);                                                         // over each pair in the bathroom queue
-  key(37, 15); key(35, 15);                                                // the spare room: either side of the sign, over the guitar man
-  run(19, 24, F1);                                                         // the coat bedroom: over the first switch, and the bounce off the bed
-  [16, 14, 11, 10].forEach((y) => key(17, y));                                              // up the ladder
-  run(33, 35, F2); run(47, 49, F2); arc(54, 56, 5); run(60, 62, F2); run(71, 73, F2); arc(78, 80, 5); run(88, 91, F2);   // the loft: runs between the boxes, arcs over the tall stacks
-  [[96, 11], [98, 12], [100, 13], [102, 14], [100, 16], [98, 17], [96, 18], [98, 20], [100, 21], [102, 22], [100, 24]].forEach((q) => key(q[0], q[1]));   // the float down
-  run(97, 99, G); arc(104, 107, 24); run(109, 111, G);                                      // the garden
+  run(6, 8, G); run(11, 12, G); run(18, 21, G);
+  run(28, 29, G - 3); run(30, 31, G - 4); run(32, 35, G - 3); run(36, 37, G - 4); run(38, 40, G - 3); run(41, 42, G - 4); run(43, 44, G - 3);
+  [[62, 17], [61, 17], [59, 16], [56, 13], [55, 12]].forEach((q) => key(q[0], q[1]));
+  arc(70, 73, G - 2); run(75, 76, G); run(86, 87, G);
+  run(45, 47, F1); run(50, 53, F1); key(42, F1);
+  key(37, F1 - 2); key(35, F1 - 2);
+  run(19, 24, F1);
+  [10, 8, 7].forEach((y) => key(17, y));
+  run(33, 35, F2); run(47, 49, F2); arc(54, 56, F2 - 3); run(60, 62, F2); run(71, 73, F2); arc(78, 80, F2 - 3); run(88, 91, F2);
+  [[96, 8], [98, 9], [100, 10], [102, 11], [100, 12], [98, 13], [96, 14], [98, 15], [100, 16]].forEach((q) => key(q[0], q[1]));
+  run(97, 99, G); arc(104, 107, G - 2); run(109, 112, G);
   const total = g.reduce((n, r) => n + r.filter((c) => c === "e").length, 0); if (total !== 100) throw new Error("house party has " + total + " keys");
   return g.map((r) => r.join(""));
 }
 const NIGHT = { wall: "#2b3555", dado: "#232b47", rail: "#1b2238", kinds: [], out: true };
 const PARTY_ZONES = [
-  { ...NIGHT, x0: 0, x1: 15, y0: 0, y1: 27, name: "The Front Door" },
-  { x0: 15, x1: 25, y0: 20, y1: 27, name: "The Hall", wall: "#f1dcc3", dado: "#dcb48c", rail: "#b98a5a", kinds: [] },
-  { x0: 25, x1: 52, y0: 20, y1: 27, name: "The Living Room", wall: "#fbe1cf", dado: "#f0b99a", rail: "#cf8a66", kinds: [] },
-  { x0: 52, x1: 63, y0: 11, y1: 27, name: "The Stairs", wall: "#f1dcc3", dado: "#dcb48c", rail: "#b98a5a", kinds: [] },
-  { x0: 63, x1: 94, y0: 20, y1: 27, name: "The Kitchen", wall: "#e3eedf", dado: "#bcd5b4", rail: "#8fb184", kinds: [5, 6, 8, 7, 5] },
-  { x0: 63, x1: 94, y0: 11, y1: 18, name: "The Box Room", wall: "#f1dcc3", dado: "#dcb48c", rail: "#b98a5a", kinds: [] },
-  { x0: 41, x1: 54, y0: 11, y1: 18, name: "The Landing", wall: "#f1dcc3", dado: "#dcb48c", rail: "#b98a5a", kinds: [] },
-  { x0: 29, x1: 41, y0: 11, y1: 18, name: "The Spare Room", wall: "#fbe1cf", dado: "#f0b99a", rail: "#cf8a66", kinds: [] },
-  { x0: 15, x1: 29, y0: 11, y1: 18, name: "The Coat Bedroom", wall: "#e6dcef", dado: "#c9b6dc", rail: "#9f84b8", kinds: [], dark: true },
-  { x0: 15, x1: 94, y0: 0, y1: 9, name: "The Loft", wall: "#d9cdb8", dado: "#bfae90", rail: "#96855f", kinds: [9, 10, 11, 9] },
-  { ...NIGHT, x0: 94, x1: 120, y0: 0, y1: 27, name: "The Garden", kinds: [12, 14, 13] },
+  { ...NIGHT, x0: 0, x1: 15, y0: 0, y1: 18, name: "The Front Door" },
+  { x0: 15, x1: 25, y0: 13, y1: 18, name: "The Hall", wall: "#f1dcc3", dado: "#dcb48c", rail: "#b98a5a", kinds: [] },
+  { x0: 25, x1: 52, y0: 13, y1: 18, name: "The Living Room", wall: "#fbe1cf", dado: "#f0b99a", rail: "#cf8a66", kinds: [] },
+  { x0: 52, x1: 63, y0: 7, y1: 18, name: "The Stairs", wall: "#f1dcc3", dado: "#dcb48c", rail: "#b98a5a", kinds: [] },
+  { x0: 63, x1: 94, y0: 13, y1: 18, name: "The Kitchen", wall: "#e3eedf", dado: "#bcd5b4", rail: "#8fb184", kinds: [5, 6, 8, 7, 5] },
+  { x0: 63, x1: 94, y0: 7, y1: 12, name: "The Box Room", wall: "#f1dcc3", dado: "#dcb48c", rail: "#b98a5a", kinds: [] },
+  { x0: 41, x1: 54, y0: 7, y1: 12, name: "The Landing", wall: "#f1dcc3", dado: "#dcb48c", rail: "#b98a5a", kinds: [] },
+  { x0: 29, x1: 41, y0: 7, y1: 12, name: "The Spare Room", wall: "#fbe1cf", dado: "#f0b99a", rail: "#cf8a66", kinds: [] },
+  { x0: 15, x1: 29, y0: 7, y1: 12, name: "The Coat Bedroom", wall: "#e6dcef", dado: "#c9b6dc", rail: "#9f84b8", kinds: [], dark: true },
+  { x0: 15, x1: 94, y0: 0, y1: 6, name: "The Loft", wall: "#d9cdb8", dado: "#bfae90", rail: "#96855f", kinds: [9, 10, 11, 9] },
+  { ...NIGHT, x0: 94, x1: 120, y0: 0, y1: 18, name: "The Garden", kinds: [12, 14, 13] },
 ];
-const PARTY = { name: "The House Party", fc: "#e0457b", tag: "He was told it would be a quiet one.", out: "the house party", theme: "party", toll: { item: "BOX OF TISSUES", got: "Somebody on the stairs needs these.", name: "THE CRYING CORNER", block: "They will not let you past without a box of tissues. Try the kitchen.", done: "TISSUES DELIVERED", doneB: "They are hugging it out. On you go." }, lost: "The party has broken him.", talkEvery: 1.6, chaseSpeed: 3.4, chaseWind: 1, chaseRun: 3.2, chaseRest: 3.2, chaseCall: "THERE he is!", reach: true, walkSpeed: 2.6, fallMax: 12, need: 40, map: houseParty(), zones: PARTY_ZONES, upstairs: null,
-  stairs: [{ x0: 63, y0: 27, x1: 54, y1: 18 }], ladder: { x: 17.5, y0: 18, y1: 9 }, doors: [29, 41], loo: { x: 51.5, y: 18 }, decor: [{ k: 3, x: 29.9, y: 18 }, { k: 4, x: 33.4, y: 18 }],
-  host: { x: 20.5, y: 27 }, argue: { x0: 68.5, x1: 74.5, a: 69.7, b: 73.3, y: 27 }, couple: { x: 27.9, y: 18, x0: 16, x1: 29.2, zone: "The Coat Bedroom" }, loft: { hi: 19.5, go: 33, hatch: 17.5, win: 92.5, speed: 6.8, y: 9, sit: [21.5, 25.5, 29.5] },
-  furn: [{ k: "armchair", x0: 28, x1: 29, y: 25 }, { k: "sofa", x0: 32, x1: 35, y: 25 }, { k: "sideboard", x0: 39, x1: 41, y: 25 }, { k: "bookcase", x0: 45, x1: 46, y: 24 }, { k: "island", x0: 71, x1: 72, y: 26 }],
+const PARTY = { name: "The House Party", fc: "#e0457b", tag: "He was told it would be a quiet one.", out: "the house party", theme: "party", toll: { item: "BOX OF TISSUES", got: "Somebody on the stairs needs these.", name: "THE CRYING CORNER", block: "They will not let you past without a box of tissues. Try the kitchen.", done: "TISSUES DELIVERED", doneB: "They are hugging it out. On you go." }, lost: "The party has broken him.", talkEvery: 1.6, chaseSpeed: 3.4, chaseWind: 1, chaseRun: 3.2, chaseRest: 3.2, chaseCall: "THERE he is!", reach: true, walkSpeed: 2.6, fallMax: 8, need: 40, map: houseParty(), zones: PARTY_ZONES, upstairs: null,
+  stairs: [{ x0: 60, y0: 18, x1: 54, y1: 12 }], ladder: { x: 17.5, y0: 12, y1: 6 }, doors: [29, 41], loo: { x: 51.5, y: 12 }, decor: [{ k: 3, x: 29.9, y: 12 }, { k: 4, x: 33.4, y: 12 }],
+  host: { x: 20.5, y: 18 }, argue: { x0: 68.5, x1: 74.5, a: 69.7, b: 73.3, y: 18 }, couple: { x: 27.9, y: 12, x0: 16, x1: 29.2, zone: "The Coat Bedroom" }, loft: { hi: 19.5, go: 33, hatch: 17.5, win: 92.5, speed: 6.8, y: 6, sit: [21.5, 25.5, 29.5] },
+  furn: [{ k: "armchair", x0: 28, x1: 29, y: 16 }, { k: "sofa", x0: 32, x1: 35, y: 16 }, { k: "sideboard", x0: 38, x1: 40, y: 16 }, { k: "bookcase", x0: 43, x1: 44, y: 16 }, { k: "island", x0: 71, x1: 72, y: 17 }],
   intro: "Hoodini cut through the park and found himself at a party he had said he was definitely coming to. The only way home is through the house.",
-  signs: [{ x: 37, y: 21.3, t: "THE FLOOR IS CONGA" }],
+  signs: [{ x: 48.5, y: 13.9, t: "THE FLOOR IS CONGA" }],
   lines: { P: ["There you are!", "Have you met everyone?", "We were JUST talking about you."], W: ["Come and dance!", "Get in the circle!", "One more song!"], T: ["Tell him!", "Tell HER!", "You’re on my side, aren’t you?"], C: ["You MADE it!", "You’re not LEAVING?", "Stay for the speeches!", "There’s cake at midnight!"], shield: ["Sorry, just taking this through."], A: ["CONGA!", "Get on the end!", "Da da da da da, HEY!"], reach: ["Have a drink!", "Try this, it’s lethal.", "Hold this a sec."], bite: ["Ooh, is that a sausage roll?", "Don’t mind if I do.", "Are those the mini quiches?"], Y: ["He said he needed SPACE.", "You’re a good listener, aren’t you?", "Sit down. It’s a long story.", "You’re so much better than him. I KNOW."], Yok: ["Thank you. You’re SO lovely."], sulk: ["Hmph.", "FINE.", "Whatever."], couple: ["Oh! Hi! We were just…", "Do you MIND?", "Turn it OFF!"], speech: ["THERE you all are! SPEECHES!", "Speech! Speech!", "Everybody downstairs!"], pit: ["You fell into a conversation about house prices."] } };
 
 // Level 5, the supermarket (Barry, 25 Nov, second go). Five aisles on ONE floor, drawn front to back: you see your own aisle and
@@ -455,7 +458,7 @@ function reset(){lit={};people=[];items=[];bubbles=[];says=[];pops=[];var sx=2,s
  if(train){var tn7=0,tt7=0,TP=[0,4,2,6,4,0,6,2,0,6];people.forEach(function(p){if(p.k==='P'){if(Math.abs(p.x-115.5)<.1){p.ps='train-loud';p.skin=4}else{p.ps='train-people';p.skin=TP[tn7++%TP.length]}}if(p.k==='T'){p.sheet='train-loud';p.base=(tt7++%2)*2}if(p.k==='Y')p.fixed=true})}
  if(family){var pn7=0,bn7=0,PK=[['park-relatives',0],['park-goers',2],['park-relatives',4],['park-goers',0],['park-relatives',2],['park-goers',4],['park-relatives',6],['park-goers',6],[null,4],[null,6]];people.forEach(function(p){if(p.k!=='P')return;if(L.band&&Math.abs(p.x-L.band.x)<6&&p.y<MH-3){p.ps='park-band';p.bs=[2,6][bn7++%2];p.fixed=true;p.f=p.x<L.band.x?-1:1}else{var q7=PK[pn7++%PK.length];p.ps=q7[0];p.sk7=q7[1]}})}
  if(family)people.forEach(function(p){if(p.k==='P')p.skin=p.bs!=null?p.bs:p.sk7!=null?p.sk7:[4,6][p.i%2];if(p.k==='X')p.f=-1;if(p.k==='Q'||p.k==='V'||p.k==='M'||p.k==='Z')p.fixed=true});
- if(party){var st=0,tk=0;people.forEach(function(p){if(p.k==='P')p.skin=p.y<MH-2.5?4:[6,4][st++%2];if(p.k==='T'){p.sheet='street-people';p.base=2}});if(L.host){var qn7=0,gn7=0;people.forEach(function(p){if(p.k!=='P')return;if(Math.abs(p.y-18)<.1&&p.x>41){var q7=[['party-upstairs',0],['party-guests',2],['party-upstairs',2],['party-guests',4]][qn7++%4];p.ps=q7[0];p.skin=q7[1];p.fixed=true;p.f=1;p.bg=true}else{var g7=gn7++;if(g7%2===0){p.ps='party-guests';p.skin=[0,4,2,6][(g7>>1)%4]}else p.skin=[4,6][(g7>>1)%2]}});queue7=people.filter(function(p){return p.bg});people=people.filter(function(p){return !p.bg})}else queue7=[]}else queue7=[];
+ if(party){var st=0,tk=0;people.forEach(function(p){if(p.k==='P')p.skin=p.y<MH-2.5?4:[6,4][st++%2];if(p.k==='T'){p.sheet='street-people';p.base=2}});if(L.host){var qn7=0,gn7=0;people.forEach(function(p){if(p.k!=='P')return;if(Math.abs(p.y-L.loo.y)<.1&&p.x>41){var q7=[['party-upstairs',0],['party-guests',2],['party-upstairs',2],['party-guests',4]][qn7++%4];p.ps=q7[0];p.skin=q7[1];p.fixed=true;p.f=1;p.bg=true}else{var g7=gn7++;if(g7%2===0){p.ps='party-guests';p.skin=[0,4,2,6][(g7>>1)%4]}else p.skin=[4,6][(g7>>1)%2]}});queue7=people.filter(function(p){return p.bg});people=people.filter(function(p){return !p.bg})}else queue7=[]}else queue7=[];
  P={x:sx+.5,y:sy+1,vx:0,vy:0,f:1,ground:true,coy:0,hood:false,hoodT:HOODMAX,cool:0,inv:0,phones:0,fast:0,shield:false,plate:false,tissues:false,baby:0,balloons:false,lift:2.5,bn:0,jT:9,jk:false,slide:null,fling:0,spinT:0,seeT:0,brolly:false,on:null,walkT:0,safe:[sx+.5,sy+1],wave:0};
  S={mode:'ready',batt:1,tea:0,notes:0,keys:0,keyT:items.filter(function(q){return q.k==='e'}).length,t:0,hits:0,cp:null,tries:0,log:[],flats:0};keys={};btn={};stick=null;jumpQ=0;look=null;lookX=lookY=0}
 // Battery flat with a quiet room behind you: carry on from there with a full battery (what you collected stays collected).
@@ -472,9 +475,9 @@ function partyStep(dt,unseen){var A=S.act||(S.act={ht:1.2,at:0,ct:0,lt:0}),H=L.h
  if(!sulk){A.sayT=(A.sayT||0)-dt;if(A.sayT<=0&&Math.abs(P.x-(G2.a+G2.b)/2)<13&&Math.abs(P.y-G2.y)<4){A.sayT=.95;A.who=!A.who;say(pick(['It was YOUR mother!','I said SEVEN o’clock!','You ALWAYS do this!','Don’t you DARE!','In front of EVERYONE?','Oh, HERE we go.']),A.who?G2.a:G2.b,G2.y-2.7)}
   if(!unseen&&P.x>G2.a+.45&&P.x<G2.b-.45&&P.y>G2.y-2.4&&P.y<=G2.y+.1&&P.inv<=0){say(pick(L.lines.T),(G2.a+G2.b)/2,G2.y-3.3);var pl7=P.plate;P.plate=false;hurt('T',P.x<(G2.a+G2.b)/2?G2.b:G2.a);P.plate=pl7}}
  else if(!A.wasSulk)say(pick(L.lines.sulk),G2.a,G2.y-2.7);A.wasSulk=sulk;
- var inC=P.x>C2.x0&&P.x<C2.x1&&P.y>C2.y-6.5&&P.y<=C2.y+.1,on=!!lit[C2.zone];if(on&&inC){A.ct-=dt;if(A.ct<=0&&P.inv<=0){say(L.lines.couple[A.cn?1+(A.cn%2):0],C2.x,C2.y-2.8);if(!A.cn)S.batt=Math.max(.02,S.batt-.1);A.cn=(A.cn||0)+1;A.ct=2.8;hurt('P',P.x<C2.x?C2.x+1:C2.x-1)}}else A.ct=.35;
- if(!S.seenCpl&&P.x<34&&P.y>C2.y-6.5&&P.y<=C2.y+.1){S.seenCpl=true;info('THE COAT BEDROOM','Somebody is in there, and they are busy. Do not touch the light switch. Hop over the little red light by the door.')}
- if(P.plate&&P.ground&&P.y<19.5){P.plate=false;info('THE PLATE IS EMPTY','You ate the last sausage roll on the way up the stairs.')}
+ var inC=P.x>C2.x0&&P.x<C2.x1&&P.y>C2.y-4.9&&P.y<=C2.y+.1,on=!!lit[C2.zone];if(on&&inC){A.ct-=dt;if(A.ct<=0&&P.inv<=0){say(L.lines.couple[A.cn?1+(A.cn%2):0],C2.x,C2.y-2.8);if(!A.cn)S.batt=Math.max(.02,S.batt-.1);A.cn=(A.cn||0)+1;A.ct=2.8;hurt('P',P.x<C2.x?C2.x+1:C2.x-1)}}else A.ct=.35;
+ if(!S.seenCpl&&P.x<34&&P.y>C2.y-4.9&&P.y<=C2.y+.1){S.seenCpl=true;info('THE COAT BEDROOM','Somebody is in there, and they are busy. Do not touch the light switch. Hop over the little red light by the door.')}
+ if(P.plate&&P.ground&&P.y<L.loo.y+1.5){P.plate=false;info('THE PLATE IS EMPTY','You ate the last sausage roll on the way up the stairs.')}
  A.fl=(A.fl||0)+dt;if(A.fl>11){A.fl=0;if(Math.abs(P.y-L.loo.y)<1.5&&P.x>40&&P.x<60){hiss(.7,.12,600);say('FLUSH',L.loo.x,L.loo.y-3.3)}}
  var LD=L.ladder;if(!S.seenLad&&Math.abs(P.x-LD.x)<2.6&&Math.abs(P.y-LD.y0)<.2){S.seenLad=true;info('THE LOFT LADDER','Stand on the ladder and hold A to climb.')}
  var inLoft=P.y<=F2.y+.1&&P.x>16&&P.x<93;if(inLoft&&!A.hi&&P.x>F2.hi){A.hi=true;say('…',F2.sit[1],F2.y-2.2);info('THE OTHER INTROVERTS','Three people sat in silence on their phones. They nod. You nod. Nobody speaks. It is lovely.')}
@@ -886,7 +889,7 @@ function partyDraw(x0,x1){var c=cx,k=1/PPT,A=S.act||{},H=L.host,G2=L.argue,C2=L.
  (L.decor||[]).forEach(function(d){if(d.x>x0-5&&d.x<x1+2)backdrop(d.x,d.y,d.k,null,'party-decor')});if(L.loo.x>x0-3&&L.loo.x<x1+3)thing('engaged',L.loo.x,L.loo.y+.02,null,false,'party-things');
  (L.furn||[]).forEach(function(f){if(f.x1<x0-2||f.x0>x1+2)return;var w=f.x1-f.x0+1,x=f.x0,y=f.y,h=fy-y;
   if(f.k==='island'){var ih=h/.58,iw=artH('party-furn','island',ih);art2('party-furn','island',x+w/2-iw/2,fy-ih,iw,ih)}else{var ex=f.k==='bookcase'?.1:.22;art2('party-furn',f.k,x-ex,y-.03,w+ex*2,h+.05)}});
- (L.stairs||[]).forEach(function(st,si7){if(si7===0&&IMG['party-stairs']&&IMG['party-stairs'].naturalWidth){var SA=ART['party-stairs'],tw=SA.sw/111,th=SA.sh/97.5;if(st.x1-.8+tw>x0&&st.x1-.8<x1)c.drawImage(IMG['party-stairs'],st.x1-.8,st.y0-1147/97.5,tw,th);return}var xa=Math.min(st.x0,st.x1),xb=Math.max(st.x0,st.x1);if(xb<x0-1||xa>x1+1)return;var up=st.x1>st.x0?1:-1,n=Math.abs(st.x1-st.x0);
+ (L.stairs||[]).forEach(function(st,si7){if(si7===0&&IMG['party-stairs']&&IMG['party-stairs'].naturalWidth){var SA=ART['party-stairs'],tw=SA.sw/166.5,th=SA.sh/146.25;if(st.x1-.53+tw>x0&&st.x1-.53<x1)c.drawImage(IMG['party-stairs'],st.x1-.53,st.y0-1147/146.25,tw,th);return}var xa=Math.min(st.x0,st.x1),xb=Math.max(st.x0,st.x1);if(xb<x0-1||xa>x1+1)return;var up=st.x1>st.x0?1:-1,n=Math.abs(st.x1-st.x0);
   c.fillStyle='#e9dcc6';c.beginPath();c.moveTo(st.x0,st.y0);for(var i=0;i<n;i++){var sx=st.x0+up*(i+.5),sy=st.y0-i;c.lineTo(sx,sy);c.lineTo(sx,sy-1);}c.lineTo(st.x1,st.y1);c.lineTo(st.x1,st.y0);c.closePath();c.fill();ink(.08);
   c.fillStyle='#b9793a';for(i=0;i<n;i++){var tx=st.x0+up*(i+.5),ty=st.y0-i-1;rr(Math.min(tx,tx+up)-.04,ty-.02,1.08,.16,.04);c.fill();ink(.05)}
   c.strokeStyle='#8a5a2b';c.lineWidth=.14;c.lineCap='round';c.beginPath();c.moveTo(st.x0+up*.3,st.y0-1.5);c.lineTo(st.x1,st.y1-1.5);c.stroke();c.lineWidth=.07;for(i=0;i<=n;i+=1.5){var px=st.x0+up*(i+.3),py=Math.min(st.y0,st.y0-i+.2);c.beginPath();c.moveTo(px,py);c.lineTo(px,st.y0-i-1.2);c.stroke()}c.lineCap='butt';
@@ -964,7 +967,7 @@ function draw(){var c=cx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#20222b';c
   else if(t==='K'){var gy2=party&&y>MH-4;if(gy2&&L.stairs){c.fillStyle='#f6efe0';rr(x-.25,y-1.15,1.5,2.17,.06);c.fill();ink(.08);c.strokeStyle=INK;c.lineWidth=.04;c.strokeRect(x-.08,y-.98,1.16,.9);c.strokeRect(x-.08,y+.05,1.16,.8);c.fillStyle=YEL;c.beginPath();c.arc(x+1.02,y,.08,0,6.2832);c.fill();ink(.04);c.fillStyle=INK;c.font='800 .2px Montserrat,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('CUPBOARD',x+.5,y-1.38)}else if(party&&L.host){var ww=artH('party-furn','wardrobe',2.8);art2('party-furn','wardrobe',x+.5-ww/2,y-1.78,ww,2.8)}else if(train){var tw8=artH('train-things','toilet',2.95);art2('train-things','toilet',x+.5-tw8/2,y-1.93,tw8,2.95)}else if(party)thing(gy2?'cupboard':'engaged',x+(gy2?-.6:.5),y+1.02,null,false,'party-things');else if(shop&&L.laneY)thing('tins',x+.5,y+1.02,2.9,false,'shop-things');else if(shop)thing('staff',x+.5,y+1.02,null,false,'shop-things');else thing('quiet',x+.5,y+1.02);if(S.cp&&S.cp[0]===x+.5){c.fillStyle='#3fd16a';c.beginPath();c.arc(x+.5,y-(gy2?.2:1.6),.16,0,6.2832);c.fill();ink(.06)}}
   else if(t==='k'){var on=S.cp&&S.cp[0]===x+.5;c.fillStyle='#3d5a8c';rr(x-.1,y-1.1,1.2,2.1,.08);c.fill();ink();c.fillStyle=on?'#ffe9a8':'#5b7db8';rr(x+.02,y-.98,.96,1.98,.05);c.fill();ink(.05);c.fillStyle=INK;c.font='800 .2px Montserrat,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('QUIET',x+.5,y-.5);c.fillText('ROOM',x+.5,y-.25);c.fillStyle=on?'#3fa76a':'#d23b3b';c.beginPath();c.arc(x+.5,y+.25,.12,0,6.2832);c.fill();ink(.05)}
   else if(t==='#'&&L.laneY){var isFloor=y>=MH-2||x===0||x===MW-1||L.laneY.indexOf(y)>=0;if(isFloor){c.fillStyle='#ddd6c8';c.fillRect(x,y,1.01,1.01)}else{c.fillStyle='#b3202a';c.fillRect(x+.44,y,.12,1.01);if(L.laneY.indexOf(y+1)>=0||(y%3===0&&L.laneY.indexOf(y)<0)){c.fillStyle='rgba(27,27,42,.18)';c.beginPath();c.ellipse(x+.5,y+1,.3,.08,0,0,6.2832);c.fill();c.fillStyle='#c9ccd3';rr(x+.42,y+.1,.16,.9,.05);c.fill();ink(.05);c.fillStyle='#8d939c';c.beginPath();c.ellipse(x+.5,y+.98,.24,.07,0,0,6.2832);c.fill();ink(.04);c.fillStyle=YEL;c.beginPath();c.arc(x+.5,y+.1,.13,0,6.2832);c.fill();ink(.04)}}}
-  else if(t==='#'&&party&&L.doors&&L.doors.indexOf(x)>=0&&y>10&&y<16){c.fillStyle='#efe3cf';c.fillRect(x+.3,y,.4,1.01);c.fillStyle=INK;c.fillRect(x+.28,y,.05,1.01);c.fillRect(x+.67,y,.05,1.01);if(y===15){c.fillStyle='#8a5a2b';rr(x+.14,y+.86,.72,.16,.04);c.fill();ink(.06)}}
+  else if(t==='#'&&party&&L.doors&&L.doors.indexOf(x)>=0&&y>L.ladder.y1&&y<L.ladder.y0-2){c.fillStyle='#efe3cf';c.fillRect(x+.3,y,.4,1.01);c.fillStyle=INK;c.fillRect(x+.28,y,.05,1.01);c.fillRect(x+.67,y,.05,1.01);if(y===15){c.fillStyle='#8a5a2b';rr(x+.14,y+.86,.72,.16,.04);c.fill();ink(.06)}}
   else if(t==='#'){var under=tile(x,y+1)!=='#'&&y<MH-1;if(under){c.fillStyle=INK;c.fillRect(x,y+.97,1.01,.07)}var topRow=tile(x,y-1)!=='#',th=TH,sn=L.stone;if(family&&sn&&x>=sn[0]&&x<=sn[1]&&y>=sn[2]&&y<=sn[3])th={a:'#c9ccd3',b:'#aeb2bb',c:'#e4e6ea'};c.fillStyle=topRow?th.a:th.b;c.fillRect(x,y,1.01,1.01);if(under){c.fillStyle=INK;c.fillRect(x,y+.96,1.01,.08)}if(topRow){c.fillStyle=th.c;c.fillRect(x,y,1.01,.16);c.fillStyle=INK;c.fillRect(x,y-.04,1.01,.08)}
    if(!solid(x-1,y)&&x>0){c.fillStyle=INK;c.fillRect(x-.04,y,.08,1.01)}if(!solid(x+1,y)&&x<MW-1){c.fillStyle=INK;c.fillRect(x+.96,y,.08,1.01)}}
   else if(t==='F'){c.fillStyle='#9fb2d1';rr(x+.03,y+.03,.94,.97,.05);c.fill();ink();c.fillStyle='#7f93b5';rr(x+.14,y+.16,.72,.3,.04);c.fill();ink(.05);rr(x+.14,y+.58,.72,.3,.04);c.fill();ink(.05);c.fillStyle=INK;c.fillRect(x+.4,y+.28,.2,.06);c.fillRect(x+.4,y+.7,.2,.06)}
@@ -1020,7 +1023,7 @@ function draw(){var c=cx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#20222b';c
   c.beginPath();c.ellipse(nx-.2,ny+.2,.15,.11,-.4,0,6.2832);c.fill();c.stroke();c.beginPath();c.ellipse(nx+.22,ny+.12,.15,.11,-.4,0,6.2832);c.fill();c.stroke();
   c.lineWidth=.07;c.beginPath();c.moveTo(nx-.07,ny+.18);c.lineTo(nx-.07,ny-.3);c.moveTo(nx+.35,ny+.1);c.lineTo(nx+.35,ny-.38);c.stroke();c.lineWidth=.13;c.beginPath();c.moveTo(nx-.07,ny-.28);c.lineTo(nx+.35,ny-.36);c.stroke()});
  // dark rooms: you cannot see the floor, and nobody can see you. The light switches and Hoodini stay visible.
- if(party)L.zones.forEach(function(z){if(!isDark(z)||z.x1<x0||z.x0>x1)return;c.fillStyle='rgba(10,10,22,.9)';c.fillRect(z.x0,z.y0,z.x1-z.x0,z.y1-z.y0);c.fillStyle='rgba(10,10,22,.96)';c.fillRect(z.x0,z.y1,z.x1-z.x0,2);if(L.couple&&L.couple.zone===z.name){couple(.3);ladderDraw(.45);for(var lx7=Math.floor(z.x0);lx7<z.x1;lx7++)for(var ly7=Math.floor(z.y0);ly7<z.y1;ly7++)if(tile(lx7,ly7)==='L'){var lg7=c.createRadialGradient(lx7+.5,ly7+.4,0,lx7+.5,ly7+.4,.7);lg7.addColorStop(0,'rgba(255,60,60,.8)');lg7.addColorStop(1,'rgba(255,60,60,0)');c.fillStyle=lg7;c.fillRect(lx7-.3,ly7-.4,1.6,1.6);c.fillStyle='#ff5a5a';c.beginPath();c.arc(lx7+.5,ly7+.4,.1+(calm?0:Math.sin(T*5)*.02),0,6.2832);c.fill()}}
+ if(party)L.zones.forEach(function(z){if(!isDark(z)||z.x1<x0||z.x0>x1)return;c.fillStyle='rgba(10,10,22,.9)';c.fillRect(z.x0,z.y0,z.x1-z.x0,z.y1-z.y0);c.fillStyle='rgba(10,10,22,.96)';c.fillRect(z.x0,z.y1,z.x1-z.x0,1);if(L.couple&&L.couple.zone===z.name){couple(.3);ladderDraw(.45);for(var lx7=Math.floor(z.x0);lx7<z.x1;lx7++)for(var ly7=Math.floor(z.y0);ly7<z.y1;ly7++)if(tile(lx7,ly7)==='L'){var lg7=c.createRadialGradient(lx7+.5,ly7+.4,0,lx7+.5,ly7+.4,.7);lg7.addColorStop(0,'rgba(255,60,60,.8)');lg7.addColorStop(1,'rgba(255,60,60,0)');c.fillStyle=lg7;c.fillRect(lx7-.3,ly7-.4,1.6,1.6);c.fillStyle='#ff5a5a';c.beginPath();c.arc(lx7+.5,ly7+.4,.1+(calm?0:Math.sin(T*5)*.02),0,6.2832);c.fill()}}
   for(var ly=z.y0;ly<z.y1;ly++)for(var lx=Math.max(z.x0,x0);lx<Math.min(z.x1,x1);lx++)if(tile(lx,ly)==='L'){var gl=c.createRadialGradient(lx+.5,ly+.3,0,lx+.5,ly+.3,1.1);gl.addColorStop(0,'rgba(250,208,12,.8)');gl.addColorStop(1,'rgba(250,208,12,0)');c.fillStyle=gl;c.fillRect(lx-.7,ly-.9,2.4,2.4);thing('switch',lx+.5,ly+.72,null,false,'party-things')}});
  if(party)people.forEach(function(q){if(q.k!=='C'||!q.lost||q.x<x0||q.x>x1)return;c.globalAlpha=.55;person(q);c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.ellipse(q.x,q.y-2.45,.3,.24,0,0,6.2832);c.fill();ink(.06);c.fillStyle=INK;c.font='800 .34px Montserrat,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('?',q.x,q.y-2.43)});
  if(L.torch)people.forEach(function(q){if(q.k!=='C'||!isDark(zoneAt(q.x,q.y-.5)))return;var tg=c.createLinearGradient(q.x,0,q.x+q.f*5,0);tg.addColorStop(0,'rgba(255,240,170,.55)');tg.addColorStop(1,'rgba(255,240,170,0)');c.fillStyle=tg;c.beginPath();c.moveTo(q.x+q.f*.3,q.y-1.1);c.lineTo(q.x+q.f*5,q.y-2.4);c.lineTo(q.x+q.f*5,q.y+.05);c.closePath();c.fill();person(q)});
