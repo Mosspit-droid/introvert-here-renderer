@@ -1218,7 +1218,8 @@ const HOME = { name: "The Home Run", fc: "#f2f0ea", tag: "So close. The neighbou
 
 // LIVE_LEVELS: how many levels the real site shows (Barry, 27 Nov, the day before launch: the office and the high street are finished;
 // the house party, the park and the supermarket still have stand-in art and have only been played by Barry). The preview shows them all.
-const LIVE_LEVELS = 2, LIVE_SOON = "That’s all for now. The house party is next, and he is dreading it.";
+const LIVE_LEVELS = 7,   // launched in full, 4 Dec (Barry: "launch it")
+   LIVE_SOON = "That’s all for now. The house party is next, and he is dreading it.";
 export function platformPage(page, hub, v, presents, preview, origin) {
   const ALL = [LEVEL, STREET, PARTY, FAMILY, SHOP, TRAIN, HOME], shown = preview ? ALL : ALL.slice(0, LIVE_LEVELS), soon = shown.length < ALL.length ? LIVE_SOON : "He is home. That is the whole day.";
   const j = (x) => JSON.stringify(x).replace(/</g, "\\u003c");

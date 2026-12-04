@@ -5,12 +5,15 @@ Nothing gets posted without his OK.
 
 ## The site
 
+- **Update 28 Nov:** the site launched on 28 Nov, and there's now a **US shop** at introverthere.com/us (dollar prices,
+  printed in the US, free US delivery, order by 10 Dec for Christmas). Fine to mention to US followers. A **Canadian shop** (introverthere.com/ca, CA$, order by 8 Dec) went live the same day, then **Australia** (/au, order by 7 Dec) and **New Zealand** (/nz, order by 4 Dec). Prices show as plain $ in each.
+
 - **introverthere.com**, launching **Monday 30 November**. Until then the domain isn't live and the only copy is a
   private preview: don't post the preview link.
 - Two halves: **the Shop** (all the Etsy designs, cheaper than Etsy, plus some designs out on the site before Etsy) and
   **the Escape Room** (a hub for introverts). Front-page strap: "Everything you need to be left the hell alone."
 - Escape Room contents (all at introverthere.com/uk/escape-room/...): a warning gate ("Abandon hope…"), a cosy room
-  you tap around in, **Look Busy** (fake busy phone screen), **the Excuse Generator** (40 absurd excuses, very
+  you tap around in, **Look Busy** (fake busy phone screen), **the Excuse Generator** (371 absurd excuses, very
   shareable), **Spot the Introvert** (find the hidden introvert in a painting; 26 paintings in different art styles, 5 a game;
   has a Share button), **Vote on the next gag** (5% code for voting), **Escape From Aunt Doris** (paper/online escape room, 19 puzzles, Part
   One free, £4.99 to unlock; also a printable booklet for Etsy later, not yet listed).
