@@ -18,5 +18,7 @@ second argument to make just one range, e.g. `shhh` or `exclusive`.
 - The EXCLUSIVE. and IN PERSON. figures (`fig-ex.png`, `fig-ip.png`) are centred between the inside edge of
   the frame (EXCLUSIVE.: of the white border) and the N.
 - The same four logos are in Canva, Z001_IH_SH_DESIGN_ASSETS pages 9–12.
+- Black Introvert Here logos (`introvert-here-wide-black.png`, `introvert-here-stacked-black.png`) are the white ones with every
+  white pixel turned black. In Canva: Z001_IH_SH_DESIGN_ASSETS pages 27–28 (white background) and folder 001A - INTROVERT HERE....
 
 Find Your Range graphic (2000 x 2000 square, six ranges in a 2 x 3 grid): `node find-your-range/build.js find-your-range`. Wording lives at the top of build.js.
