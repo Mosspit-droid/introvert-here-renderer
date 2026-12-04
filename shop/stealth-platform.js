@@ -31,6 +31,16 @@ const HERO_NAME = "Hoodini";            // Barry's name for the introvert (21 No
 // They are scattered automatically over everywhere Hoodini can reach on foot (a rough model of his jump, chairs and
 // bouncy castles), every third one up at jump height, and never on top of a person. Wide gaps only count as crossable when they are
 // real drops (a pit, water), because each of those has a swing, a bus or balloons over it.
+// The Home Run's curtain-twitcher windows, and a pass that moves any key sitting in front of one down out of the way,
+// so no key is hidden behind a curtain (Barry, 4 Dec). The window sums match twWin() in the game code.
+const HOME_TWITCH = [{ x: 22, ph: 0 }, { x: 62, ph: 3.1 }, { x: 113, ph: 6 }, { x: 131, ph: 1.7 }, { x: 173, ph: 4.4 }];
+function offWindows(map, wins) {
+  const g = map.map((r) => r.split("")), H = g.length, HW = 5.3, HH = HW * 585 / 468, gy = H - 2;
+  wins.forEach((q) => { const x0 = Math.floor(q.x / HW) * HW + HW * .197 - .15, x1 = x0 + HW * .178 + .3, y0 = gy - HH + HH * .345 - .15, y1 = y0 + HH * .158 + .3;
+    for (let y = Math.floor(y0 - .93); y <= Math.floor(y1 - .07); y++) for (let x = Math.floor(x0 - .93); x <= Math.floor(x1 - .07); x++) {
+      if (!g[y] || g[y][x] !== "e") continue; const to = [Math.floor(y1 - .07) + 1, Math.floor(y1 - .07) + 2].find((r) => g[r] && g[r][x] === "."); if (to != null) { g[y][x] = "."; g[to][x] = "e"; } } });
+  return g.map((r) => r.join(""));
+}
 function keyed(map, n = 100, seeds = [], opts = {}) {
   const H = map.length, W = map[0].length, g = map.map((r) => r.replace(/o/g, ".").split(""));   // no more cups of tea: the keys top up the battery now (Barry, 23 Nov)
   const T = (x, y) => (y >= H ? "." : y < 0 || x < 0 || x >= W ? "#" : g[y][x]), sol = (c) => c === "#" || c === "F", floor = (c) => sol(c) || c === "=" || c === "B";
@@ -994,7 +1004,7 @@ function draw(){var c=cx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#20222b';c
  items.forEach(function(it){if(it.got||it.x<x0||it.x>x1)return;if(it.k==='g'){var gn=L.list[L.laneY.indexOf(Math.round(it.y+.5))]||'?',gb=it.y-.1+(calm?0:Math.sin(T*3+it.x)*.08),gg=c.createRadialGradient(it.x,gb,0,it.x,gb,1.2);gg.addColorStop(0,'rgba(250,208,12,.8)');gg.addColorStop(1,'rgba(250,208,12,0)');c.fillStyle=gg;c.beginPath();c.arc(it.x,gb,1.2,0,6.2832);c.fill();c.save();c.translate(it.x,gb);c.rotate(((Math.round(it.x)*7)%5-2)*.045);var pw=1.75,ph=1.15;c.fillStyle='rgba(27,27,42,.2)';c.fillRect(-pw/2+.06,-ph/2+.08,pw,ph);c.fillStyle='#fffbe6';c.beginPath();c.moveTo(-pw/2,-ph/2);c.lineTo(pw/2,-ph/2);c.lineTo(pw/2,ph/2-.06);for(var tz=0;tz<8;tz++)c.lineTo(pw/2-(tz+.5)*pw/8,ph/2-(tz%2?.02:.1));c.lineTo(-pw/2,ph/2-.05);c.closePath();c.fill();c.strokeStyle=INK;c.lineWidth=.05;c.stroke();
    c.strokeStyle='rgba(80,140,220,.5)';c.lineWidth=.025;[-.22,.08,.36].forEach(function(ly){c.beginPath();c.moveTo(-pw/2+.06,ly);c.lineTo(pw/2-.06,ly);c.stroke()});c.strokeStyle='rgba(224,48,58,.55)';c.beginPath();c.moveTo(-pw/2+.26,-ph/2+.04);c.lineTo(-pw/2+.26,ph/2-.1);c.stroke();
    c.fillStyle='rgba(250,208,12,.75)';c.save();c.translate(0,-ph/2);c.rotate(-.12);c.fillRect(-.28,-.1,.56,.2);c.restore();c.fillStyle='#1f3a8a';c.font='700 .62px Caveat,"Segoe Print","Bradley Hand",cursive';c.textAlign='center';c.textBaseline='middle';var gt=gn.charAt(0)+gn.slice(1).toLowerCase();c.fillText(gt,.1,.02,pw-.4);var gw=Math.min(pw-.4,c.measureText(gt).width);c.strokeStyle='#1f3a8a';c.lineWidth=.04;c.beginPath();c.moveTo(.1-gw/2,.3);c.quadraticCurveTo(.1,.36,.1+gw/2,.27);c.stroke();c.restore();return}
-  if(it.k==='e'){var kb=it.y+(calm?0:Math.sin(T*3+it.x*.6)*.05),KA=ART.key,kim=IMG.key,kfr=calm?0:Math.floor(T/.13)%4,ksz=.86;if(kim&&kim.naturalWidth)c.drawImage(kim,kfr*KA.w,0,KA.w,KA.h,it.x-ksz/2,kb-ksz/2,ksz,ksz);return}
+  if(it.k==='e')return;
   var up=it.k!=='o',by=it.y+(calm?0:Math.sin(T*(up?4:3)+it.x)*(up?.14:.06));
   if(up){var pu=calm?.5:.5+.5*Math.sin(T*5+it.x),hg=c.createRadialGradient(it.x,by,0,it.x,by,.75+pu*.2);hg.addColorStop(0,'rgba(250,208,12,.75)');hg.addColorStop(1,'rgba(250,208,12,0)');c.fillStyle=hg;c.beginPath();c.arc(it.x,by,1,0,6.2832);c.fill();
    if(!calm)for(var sp=0;sp<4;sp++){var sa=T*2.2+sp*1.571+it.x,sx2=it.x+Math.cos(sa)*.62,sy2=by+Math.sin(sa)*.62;c.fillStyle='#fff';c.beginPath();c.moveTo(sx2,sy2-.12);c.lineTo(sx2+.04,sy2-.04);c.lineTo(sx2+.12,sy2);c.lineTo(sx2+.04,sy2+.04);c.lineTo(sx2,sy2+.12);c.lineTo(sx2-.04,sy2+.04);c.lineTo(sx2-.12,sy2);c.lineTo(sx2-.04,sy2-.04);c.closePath();c.fill();ink(.035)}}
@@ -1035,6 +1045,8 @@ function draw(){var c=cx;c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#20222b';c
   var wob=calm?0:Math.sin(T*9+b.x)*.07,nx=b.x,ny=b.y+wob;c.fillStyle='#7a2fd6';c.strokeStyle=INK;c.lineWidth=.06;
   c.beginPath();c.ellipse(nx-.2,ny+.2,.15,.11,-.4,0,6.2832);c.fill();c.stroke();c.beginPath();c.ellipse(nx+.22,ny+.12,.15,.11,-.4,0,6.2832);c.fill();c.stroke();
   c.lineWidth=.07;c.beginPath();c.moveTo(nx-.07,ny+.18);c.lineTo(nx-.07,ny-.3);c.moveTo(nx+.35,ny+.1);c.lineTo(nx+.35,ny-.38);c.stroke();c.lineWidth=.13;c.beginPath();c.moveTo(nx-.07,ny-.28);c.lineTo(nx+.35,ny-.36);c.stroke()});
+ // the keys go on last of all, so nothing in the scene (people, furniture, curtains) can hide one (Barry, 4 Dec)
+ items.forEach(function(it){if(it.k!=='e'||it.got||it.x<x0||it.x>x1)return;var kb=it.y+(calm?0:Math.sin(T*3+it.x*.6)*.05),KA=ART.key,kim=IMG.key,kfr=calm?0:Math.floor(T/.13)%4,ksz=.86;if(kim&&kim.naturalWidth)c.drawImage(kim,kfr*KA.w,0,KA.w,KA.h,it.x-ksz/2,kb-ksz/2,ksz,ksz)});
  // dark rooms: you cannot see the floor, and nobody can see you. The light switches and Hoodini stay visible.
  if(party)L.zones.forEach(function(z){if(!isDark(z)||z.x1<x0||z.x0>x1)return;c.fillStyle='rgba(10,10,22,.9)';c.fillRect(z.x0,z.y0,z.x1-z.x0,z.y1-z.y0);c.fillStyle='rgba(10,10,22,.96)';c.fillRect(z.x0,z.y1,z.x1-z.x0,1);if(L.couple&&L.couple.zone===z.name){couple(.3);ladderDraw(.45);for(var lx7=Math.floor(z.x0);lx7<z.x1;lx7++)for(var ly7=Math.floor(z.y0);ly7<z.y1;ly7++)if(tile(lx7,ly7)==='L'){var lg7=c.createRadialGradient(lx7+.5,ly7+.4,0,lx7+.5,ly7+.4,.7);lg7.addColorStop(0,'rgba(255,60,60,.8)');lg7.addColorStop(1,'rgba(255,60,60,0)');c.fillStyle=lg7;c.fillRect(lx7-.3,ly7-.4,1.6,1.6);c.fillStyle='#ff5a5a';c.beginPath();c.arc(lx7+.5,ly7+.4,.1+(calm?0:Math.sin(T*5)*.02),0,6.2832);c.fill()}}
   for(var ly=z.y0;ly<z.y1;ly++)for(var lx=Math.max(z.x0,x0);lx<Math.min(z.x1,x1);lx++)if(tile(lx,ly)==='L'){var gl=c.createRadialGradient(lx+.5,ly+.3,0,lx+.5,ly+.3,1.1);gl.addColorStop(0,'rgba(250,208,12,.8)');gl.addColorStop(1,'rgba(250,208,12,0)');c.fillStyle=gl;c.fillRect(lx-.7,ly-.9,2.4,2.4);thing('switch',lx+.5,ly+.72,null,false,'party-things')}});
@@ -1136,7 +1148,7 @@ $('pgday').addEventListener('click',day);$('pgday2').addEventListener('click',da
 $('pgcb').addEventListener('click',function(){if(S.mode==='paused'){S.mode=S.pm;$('pgcard').hidden=true;cv.focus();return}$('pgcard').hidden=true;if(S.mode==='lost')again();else if(S.mode==='won')load(LI<LV.length-1?LI+1:LI);else reset()});
 addEventListener('resize',lay);var askLv=parseInt((/[?&]level=(\d+)/.exec(location.search)||[])[1]||'0',10);if(askLv>1)unlock(Math.min(LV.length,askLv)-1);var lastLv=0;try{lastLv=parseInt(localStorage.getItem('ih_hoodini_last')||'0',10)||0}catch(e){}startLv=askLv>0?askLv-1:Math.min(lastLv,unlocked());load(startLv,true);lay();requestAnimationFrame(loop);
 // Hooks for the automatic play-tests.
-window.__pg={win:function(){win()},S:function(){return S},P:function(){return P},people:function(){return people},items:function(){return items},bubbles:function(){return bubbles},map:MAP,level:function(){return LI},load:load,movers:function(){return movers},bikes:function(){return bikes},tiles:function(){return MAP},ready:function(){return ready},
+window.__pg={win:function(){win()},img:function(){return IMG},view:function(){return {cam:cam,camY:camY,u:u,sy:sceneY,W:W,H:H}},S:function(){return S},P:function(){return P},people:function(){return people},items:function(){return items},bubbles:function(){return bubbles},map:MAP,level:function(){return LI},load:load,movers:function(){return movers},bikes:function(){return bikes},tiles:function(){return MAP},ready:function(){return ready},
  look:function(){return [look,lookX,lookY,cam,camY]},sayTest:function(t,x,y){say(t,x,y)},press:function(n,on){if(n==='l'||n==='r'){stick=on?{id:-1,x0:0,y0:0,v:n==='r'?1:-1}:(stick&&stick.v===(n==='r'?1:-1)?null:stick);return}if(on){btn[n]=1;if(n==='a')jumpQ=.12}else delete btn[n]},restart:function(){reset()},music:function(){return [MUS?MUS.playing():null,typeof HMusic,!!AC,muted,titleOn]},step:function(n){for(var i=0;i<n;i++)update(1/60)}};
 })();`;
 
@@ -1193,10 +1205,10 @@ function homeStreet() {
   return g.map((r) => r.join(""));
 }
 const HZ = { wall: "#141a33", dado: "#141a33", rail: "#141a33", tones: ["#2b3555", "#232b47", "#1b2238"], kinds: [], win: false, night: true };
-const HOME = { name: "The Home Run", fc: "#f2f0ea", tag: "So close. The neighbours are out.", out: "the street", theme: "street", home: true, lost: "So close. He could see his own front door.", talkEvery: 2.4, chaseSpeed: 3.7, chaseWind: .9, chaseRun: 2.6, chaseRest: 3.2, walkSpeed: 2.2, need: 40, map: keyed(homeStreet(), 100, [], { unbusy: "h", pre: [[32, 15], [33, 14], [34, 15], [112, 15], [113, 14], [114, 15]] }), upstairs: null,
+const HOME = { name: "The Home Run", fc: "#f2f0ea", tag: "So close. The neighbours are out.", out: "the street", theme: "street", home: true, lost: "So close. He could see his own front door.", talkEvery: 2.4, chaseSpeed: 3.7, chaseWind: .9, chaseRun: 2.6, chaseRest: 3.2, walkSpeed: 2.2, need: 40, map: offWindows(keyed(homeStreet(), 100, [], { unbusy: "h", pre: [[32, 15], [33, 14], [34, 15], [112, 15], [113, 14], [114, 15]] }), HOME_TWITCH), upstairs: null,
   zones: [{ ...HZ, x0: 0, x1: 34, name: "The Corner" }, { ...HZ, x0: 34, x1: 70, name: "The Chatty End" }, { ...HZ, x0: 70, x1: 112, name: "Neighbourhood Watch" }, { ...HZ, x0: 112, x1: 148, name: "The Skip" }, { ...HZ, x0: 148, x1: 200, name: "Next Door" }],
   hides: { 12: "hedge", 27: "postbox", 40: "car", 58: "bins", 82: "hedge", 94: "hedge", 106: "bins", 126: "bins", 142: "hedge", 154: "hedge", 166: "bins", 176: "hedge" },
-  watch: { x0: 9, x1: 182, at: 96, speed: 2.5, beam: 4.4 }, gate: { x: 186.5 }, twitch: [{ x: 22, ph: 0 }, { x: 62, ph: 3.1 }, { x: 113, ph: 6 }, { x: 131, ph: 1.7 }, { x: 173, ph: 4.4 }],
+  watch: { x0: 9, x1: 182, at: 96, speed: 2.5, beam: 4.4 }, gate: { x: 186.5 }, twitch: HOME_TWITCH,
   lights: [{ x0: 74, x1: 79, ph: 0, lx: 76.85 }, { x0: 85, x1: 90, ph: 1.4, lx: 87.45 }, { x0: 96, x1: 101, ph: 2.8, lx: 98.05 }, { x0: 159, x1: 164, ph: .7, lx: 161.65 }], skip: { x: 136.5 },
   cat: { at: 120, fuss: [{ x: 137, x0: 134, x1: 140 }] },
   hideInfo: ["A HIDING PLACE", "Stand still behind it and nobody can see you. It does not use up your hood."],
