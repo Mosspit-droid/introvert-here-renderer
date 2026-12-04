@@ -344,6 +344,10 @@ street_("home-jogger", [0, 350, 706, 1115, 1458, 1810, 2172], 1.95)
 street_("home-lead", [0, 340, 665, 1097, 1458, 1800, 2172], 2.2)
 # home-gate: next door at the gate. leaning with his tea 0, mid-sentence 1, arms wide 2 (all facing left), crouched to the cat 3, walking off 4 (facing right)
 street_("home-gate", [0, 405, 755, 1276, 1722, 2172], 2.05, ref=1, n=5)
+# party-queue2 (Barry, 4 Dec): two more for the bathroom queue, him quiet 0 / talking 1, her quiet 2 / talking 3. party-sing: the singalong, lighter 0, singing 1, tambourine 2, sat clapping 3.
+pq_ = cutbox2(key2("party-queue2.png"), 1536, 1024, [(80, 310, 20, 500), (430, 720, 20, 500), (800, 1060, 20, 500), (1150, 1470, 20, 500), (60, 350, 520, 1015), (430, 670, 520, 1015), (760, 1070, 520, 1015), (1150, 1470, 560, 1015)])
+save("party-queue2", strip([centred_b(f, 2.1 * PPT / pq_[0].shape[0], 440, 290) for f in pq_[:4]]), w=440, h=290, ax=220, base=286, n=4)
+save("party-sing", strip([cellm(f, 2.05 * PPT / pq_[5].shape[0], 440, 290, 220, 286) for f in pq_[4:]]), w=440, h=290, ax=220, base=286, n=4)
 # Fussing the cat (Barry, 4 Dec). hero-pet: hand at cat height 0-3 (reach, stroke, palm up, sat cross-legged), hand at the ground 4-7 (the same four).
 fp_ = cutbox2(key("hero-pet.png"), 2000, 667, [(85, 480, 150, 585), (560, 1000, 150, 585), (1040, 1455, 150, 585), (1530, 1935, 150, 585)]) + cutbox2(key("hero-pet-low.png"), 2000, 667, [(85, 480, 150, 585), (560, 1000, 150, 585), (1040, 1455, 150, 585), (1530, 1935, 150, 585)])
 save("hero-pet", strip([cellm(f, 1.02 * PPT / fp_[0].shape[0], 320, 200, 120, 196) for f in fp_]), w=320, h=200, ax=120, base=196, n=8)
