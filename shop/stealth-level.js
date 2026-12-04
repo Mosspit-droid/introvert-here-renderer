@@ -250,7 +250,7 @@ window.__sg={L:L,S:function(){return S},P:function(){return P},PC:function(){ret
 
 export function levelPage(page, hub, v) {
   const j = (x) => JSON.stringify(x).replace(/</g, "\\u003c");
-  const script = CLIENT.replace("__LEVEL__", () => j(LEVEL)).replace("__ART__", () => j(ART)).replace("__PPH__", () => String(PPH)).replace("__FILLER__", () => j(FILLER)).replace("__FAILS__", () => j(FAILS)).replace("__SRC__", () => j(hub.path + "/stealth?v=" + v + "&a="));
+  const script = CLIENT.replace("__LEVEL__", () => j(LEVEL)).replace("__ART__", () => j(ART)).replace("__PPH__", () => String(PPH)).replace("__FILLER__", () => j(FILLER)).replace("__FAILS__", () => j(FAILS)).replace("__SRC__", () => j(hub.path + "/hoodini?v=" + v + "&a="));
   return page(TITLE, `<style>${CSS}</style><div class="sg" id="sg">
 <canvas id="sgc" tabindex="0" role="img" aria-label="A side-on view of a long office corridor. Use the on-screen stick to creep or walk, and the Jump and Crouch buttons. On a keyboard: arrow keys to walk, Shift to creep, Space to jump, down arrow to crouch."></canvas>
 <div class="hud"><span class="bat" id="sgb" role="img" aria-label="Social battery: 3 of 3"><i></i><i></i><i></i></span></div>
@@ -264,5 +264,5 @@ export function levelPage(page, hub, v) {
 <p class="go"><button class="btn" id="sggo" type="button">Sneak out</button><a href="${hub.path}">Back to the room</a></p></div>
 <div id="sgend" hidden><p class="pre">Introvert Here…</p><h2 id="sgch"></h2><p id="sgcp"></p><p class="sm" id="sgcs"></p>
 <p class="go"><button class="btn" id="sgcb" type="button">Go again</button><a href="${hub.path}">Back to the room</a></p></div>
-</div></div></div>`, { nav: "hub", body: "stealth", desc: "A stealth game for introverts: get down the corridor without being drawn into a conversation.", script });
+</div></div></div>`, { nav: "hub", body: "stealth", desc: "A game for introverts: get down the corridor without being drawn into a conversation.", script });
 }
