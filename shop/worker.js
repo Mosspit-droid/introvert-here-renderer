@@ -72,7 +72,7 @@ const SITE = "https://introverthere.com";
 const BOT_RE = /bot|crawl|spider|slurp|google|bing|yandex|baidu|applebot|petalsearch|ahrefs|semrush|mj12|dotbot|bytespider|gptbot|claude|perplexity|meta-external|amazon|scrapy|httpclient|okhttp|axios|node-fetch|bingpreview|facebookexternalhit|embedly|quora link|whatsapp|telegram|discord|preview|headless|lighthouse|pingdom|uptime|curl|wget|python|go-http|java\//i;
 // Big data-centre networks (Google, Microsoft, Amazon, Cloudflare Workers, DigitalOcean, OVH, Hetzner, Linode, Oracle,
 // Alibaba, Tencent): visits from these are crawlers and scanners, not people (Barry, 30 Nov: US crawler counted as visitors).
-const DC_ASN = new Set([15169, 396982, 19527, 36040, 8075, 8068, 16509, 14618, 13335, 14061, 16276, 24940, 63949, 31898, 45102, 132203, 20473, 9009, 51167]);
+const DC_ASN = new Set([15169, 396982, 19527, 36040, 8075, 8068, 16509, 14618, 13335, 14061, 16276, 24940, 63949, 31898, 45102, 132203, 20473, 9009, 51167, 208137]);   // 208137: a Dutch hosting network that scraped 590 pages in an hour, 4 Dec
 // Website visitors (Barry via the app thread, 30 Nov): one data point per HTML page view in Workers Analytics Engine
 // (no cookies, nothing stored about the person). blobs: path, country, referrer host, device, bot, status, network (ASN).
 function countView(request, env, res, path) {
