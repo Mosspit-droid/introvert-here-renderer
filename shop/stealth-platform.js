@@ -1172,7 +1172,7 @@ function homeStreet() {
   return g.map((r) => r.join(""));
 }
 const HZ = { wall: "#141a33", dado: "#141a33", rail: "#141a33", tones: ["#2b3555", "#232b47", "#1b2238"], kinds: [], win: false, night: true };
-const HOME = { name: "His Own Street", fc: "#f2f0ea", tag: "So close. The neighbours are out.", out: "the street", theme: "street", home: true, lost: "So close. He could see his own front door.", talkEvery: 2.4, chaseSpeed: 3.7, chaseWind: .9, chaseRun: 2.6, chaseRest: 3.2, walkSpeed: 2.2, need: 40, map: keyed(homeStreet(), 100, [], { unbusy: "h", pre: [[32, 15], [33, 14], [34, 15], [112, 15], [113, 14], [114, 15]] }), upstairs: null,
+const HOME = { name: "The Home Run", fc: "#f2f0ea", tag: "So close. The neighbours are out.", out: "the street", theme: "street", home: true, lost: "So close. He could see his own front door.", talkEvery: 2.4, chaseSpeed: 3.7, chaseWind: .9, chaseRun: 2.6, chaseRest: 3.2, walkSpeed: 2.2, need: 40, map: keyed(homeStreet(), 100, [], { unbusy: "h", pre: [[32, 15], [33, 14], [34, 15], [112, 15], [113, 14], [114, 15]] }), upstairs: null,
   zones: [{ ...HZ, x0: 0, x1: 34, name: "The Corner" }, { ...HZ, x0: 34, x1: 70, name: "The Chatty End" }, { ...HZ, x0: 70, x1: 112, name: "Neighbourhood Watch" }, { ...HZ, x0: 112, x1: 148, name: "The Skip" }, { ...HZ, x0: 148, x1: 200, name: "Next Door" }],
   hides: { 12: "hedge", 27: "postbox", 40: "car", 58: "bins", 82: "hedge", 94: "hedge", 106: "bins", 126: "bins", 142: "hedge", 154: "hedge", 166: "bins", 176: "hedge" },
   watch: { x0: 9, x1: 182, at: 96, speed: 2.5, beam: 4.4 }, gate: { x: 186.5 }, twitch: [{ x: 22, ph: 0 }, { x: 62, ph: 3.1 }, { x: 113, ph: 6 }, { x: 131, ph: 1.7 }, { x: 173, ph: 4.4 }],
