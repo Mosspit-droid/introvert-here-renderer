@@ -1,0 +1,244 @@
+{
+ "flow": [
+  {
+   "id": 1,
+   "mapper": {
+    "qs": [],
+    "url": "/v1.0/drives/b!ndnYRjl_sE21BKMMz_r6PMo1voTJfixLpQRKuPki-i9EoHVOO8R9TbWVCCuU0ua6/items/01R3POCZGVFIVC2ML2V5E2W63R4ZN5PT3T?$select=id,parentReference",
+    "method": "GET",
+    "headers": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ]
+   },
+   "module": "microsoft-excel:makeApiCall",
+   "version": 2,
+   "metadata": {
+    "designer": {
+     "x": 300,
+     "y": 0
+    }
+   },
+   "parameters": {
+    "__IMTCONN__": 10467846
+   }
+  },
+  {
+   "id": 2,
+   "mapper": {
+    "qs": [],
+    "url": "/v1.0/drives/b!ndnYRjl_sE21BKMMz_r6PMo1voTJfixLpQRKuPki-i9EoHVOO8R9TbWVCCuU0ua6/items/{{1.body.parentReference.id}}:/APP_BACKUPS?$select=id,name",
+    "method": "GET",
+    "headers": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ]
+   },
+   "module": "microsoft-excel:makeApiCall",
+   "version": 2,
+   "metadata": {
+    "designer": {
+     "x": 600,
+     "y": 0
+    }
+   },
+   "parameters": {
+    "__IMTCONN__": 10467846
+   }
+  },
+  {
+   "id": 3,
+   "mapper": {
+    "url": "https://mosspit-approvals.mosspit.workers.dev/api/backup-info",
+    "method": "get",
+    "headers": [
+     {
+      "name": "X-Ingest-Secret",
+      "value": "<SECRET>"
+     }
+    ],
+    "timeout": 40,
+    "shareCookies": false,
+    "parseResponse": true,
+    "allowRedirects": true,
+    "stopOnHttpError": true,
+    "requestCompressedContent": true
+   },
+   "module": "http:MakeRequest",
+   "version": 4,
+   "metadata": {
+    "designer": {
+     "x": 900,
+     "y": 0
+    }
+   },
+   "parameters": {
+    "authenticationType": "noAuth"
+   }
+  },
+  {
+   "id": 8,
+   "mapper": null,
+   "module": "builtin:BasicRouter",
+   "routes": [
+    {
+     "flow": [
+      {
+       "id": 4,
+       "filter": {
+        "name": "Data backup is ready",
+        "conditions": [
+         [
+          {
+           "a": "{{3.data.dataReady}}",
+           "b": "true",
+           "o": "boolean:equal"
+          }
+         ]
+        ]
+       },
+       "mapper": {
+        "url": "https://mosspit-approvals.mosspit.workers.dev/api/backup-file?which=data",
+        "headers": [
+         {
+          "name": "X-Ingest-Secret",
+          "value": "<SECRET>"
+         }
+        ],
+        "shareCookies": false,
+        "queryParameters": [],
+        "stopOnHttpError": true
+       },
+       "module": "http:DownloadFile",
+       "version": 4,
+       "metadata": {
+        "designer": {
+         "x": 1500,
+         "y": -150
+        }
+       },
+       "parameters": {
+        "authenticationType": "noAuth"
+       }
+      },
+      {
+       "id": 5,
+       "mapper": {
+        "data": "{{4.data}}",
+        "drive": "b!ndnYRjl_sE21BKMMz_r6PMo1voTJfixLpQRKuPki-i9EoHVOO8R9TbWVCCuU0ua6",
+        "enter": "id",
+        "folder": "{{2.body.id}}",
+        "select": "my",
+        "select1": "yes",
+        "filename": "APP_DATA_{{3.data.date}}.jsonl",
+        "conflictBehavior": "replace"
+       },
+       "module": "onedrive:uploadAFile",
+       "version": 2,
+       "metadata": {
+        "designer": {
+         "x": 1800,
+         "y": -150
+        }
+       },
+       "parameters": {
+        "__IMTCONN__": 10467846
+       }
+      }
+     ]
+    },
+    {
+     "flow": [
+      {
+       "id": 6,
+       "filter": {
+        "name": "Code has changed",
+        "conditions": [
+         [
+          {
+           "a": "{{3.data.codeNew}}",
+           "b": "true",
+           "o": "boolean:equal"
+          }
+         ]
+        ]
+       },
+       "mapper": {
+        "url": "https://mosspit-approvals.mosspit.workers.dev/api/backup-file?which=code",
+        "headers": [
+         {
+          "name": "X-Ingest-Secret",
+          "value": "<SECRET>"
+         }
+        ],
+        "shareCookies": false,
+        "queryParameters": [],
+        "stopOnHttpError": true
+       },
+       "module": "http:DownloadFile",
+       "version": 4,
+       "metadata": {
+        "designer": {
+         "x": 1500,
+         "y": 150
+        }
+       },
+       "parameters": {
+        "authenticationType": "noAuth"
+       }
+      },
+      {
+       "id": 7,
+       "mapper": {
+        "data": "{{6.data}}",
+        "drive": "b!ndnYRjl_sE21BKMMz_r6PMo1voTJfixLpQRKuPki-i9EoHVOO8R9TbWVCCuU0ua6",
+        "enter": "id",
+        "folder": "{{2.body.id}}",
+        "select": "my",
+        "select1": "yes",
+        "filename": "{{3.data.codeName}}",
+        "conflictBehavior": "replace"
+       },
+       "module": "onedrive:uploadAFile",
+       "version": 2,
+       "metadata": {
+        "designer": {
+         "x": 1800,
+         "y": 150
+        }
+       },
+       "parameters": {
+        "__IMTCONN__": 10467846
+       }
+      }
+     ]
+    }
+   ],
+   "version": 1,
+   "metadata": {
+    "designer": {
+     "x": 1200,
+     "y": 0
+    }
+   }
+  }
+ ],
+ "name": "Introvert Here: Maintenance \u2014 Nightly app + code backup (OneDrive)",
+ "metadata": {
+  "instant": false,
+  "version": 1,
+  "scenario": {
+   "dlq": false,
+   "dataloss": false,
+   "maxErrors": 3,
+   "autoCommit": true,
+   "roundtrips": 1,
+   "sequential": false,
+   "confidential": true
+  }
+ }
+}

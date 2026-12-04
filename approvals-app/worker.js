@@ -38,9 +38,31 @@ export default {
     ctx.waitUntil(remakeNudge(env).catch(() => {}));
     ctx.waitUntil(draftWatch(env).catch(() => {}));
     ctx.waitUntil(ipOrderWatch(env).catch(() => {}));
+    ctx.waitUntil(shopIpTick(env).catch(() => {}));
+    ctx.waitUntil(shopPhotoTick(env).catch(() => {}));
+    ctx.waitUntil(siteBuildTick(env).catch(() => {}));
+    ctx.waitUntil(coreSettingsTick(env).catch(() => {}));
+    ctx.waitUntil(mlWatchTick(env).catch(() => {}));
+    ctx.waitUntil(socStatusTick(env).catch(() => {}));
+    ctx.waitUntil(refundWatchTick(env).catch(() => {}));
+    ctx.waitUntil(renderCloudTick(env).catch(() => {}).then(() => renderForwardTick(env)).catch(() => {}));   // one after the other: both rewrite the queue
+    ctx.waitUntil(appBackupTick(env).catch(() => {}));
+    ctx.waitUntil(falCheck(env, false).catch(() => {}));
+    ctx.waitUntil(siteViewsCheck(env, false).catch(() => {}));
+    ctx.waitUntil(socialStatsTick(env, false).catch(() => {}));
+    ctx.waitUntil(siteAheadTick(env).catch(() => {}));
+    ctx.waitUntil(pendingTagSaves(env).catch(() => {}));
+    ctx.waitUntil(titleTestTick(env).catch(() => {}));
+    ctx.waitUntil(shopVideoTick(env).catch(() => {}));
+    ctx.waitUntil(videoRemakeTick(env).catch(() => {}));
+    ctx.waitUntil(imgFetchTick(env).catch(() => {}));
+    ctx.waitUntil(ordersFlush(env).catch(() => {}));
+    ctx.waitUntil(shopOrdersLog(env).catch(() => {}));
     ctx.waitUntil(ipWeeklyTick(env).catch(() => {}));
+    ctx.waitUntil(ipReleaseTick(env).catch(() => {}));
     ctx.waitUntil(coreRefreshTick(env).catch(() => {}));
     ctx.waitUntil(githubCheck(env).catch(() => {}));
+    ctx.waitUntil(socialTick(env).catch(() => {}));
     ctx.waitUntil(exTick(env).catch(() => {}));
     ctx.waitUntil(copyWatchTick(env).catch(() => {}));
     ctx.waitUntil(headlinesGet(env, false).catch(() => {}));
@@ -57,6 +79,20 @@ export default {
       if (pathname === "/api/pending" && method === "POST") return await ingest(request, env, ctx, url);
       if (pathname === "/api/alert" && method === "POST") return await alert(request, env, ctx, url);
       if (pathname === "/api/lock" && method === "POST") return await lockOp(request, env);
+      if (pathname === "/api/site-built" && method === "POST") return await siteBuilt(request, env);
+      if (pathname === "/api/social-pack" && method === "POST") return await socPackIn(request, env);
+      if (pathname === "/api/render-request" && method === "POST") return await renderRequest(request, env);
+      if (pathname === "/api/render-queue" && method === "GET") return await renderQueueGet(request, env, url);
+      if (pathname === "/api/render-done" && method === "POST") return await renderDone(request, env, url);
+      if (pathname === "/api/backup-info" && method === "GET") return await backupInfo(request, env, url);
+      if (pathname === "/api/backup-file" && method === "GET") return await backupFile(request, env, url);
+      if (pathname === "/api/social-media" && method === "POST") return await socMediaIn(request, env, url);
+      if (pathname.startsWith("/sm/") && (method === "GET" || method === "HEAD")) return await socMediaOut(request, env, pathname.slice(4));
+      if (pathname === "/api/tool-result" && method === "POST") {   // results from Make helper scenarios whose own outputs don't come back (Pinterest tool, 25 Nov)
+        if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
+        const d = await readBody(request), ref = str(d.ref).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60); if (!ref) return json({ error: "no ref" }, 400);
+        await env.PENDING.put("tool-result:" + ref, JSON.stringify({ at: Date.now(), status: str(d.status), body: String(d.body || "").slice(0, 900000) }), { expirationTtl: 86400 });
+        return json({ ok: true }); }
       if (pathname === "/api/template-result" && method === "POST") return await templateResult(request, env);
       if (pathname === "/api/ip-print-result" && method === "POST") return await ipPrintResult(request, env);
       if (pathname === "/api/photo-job" && method === "GET") return checkSecret(request, env) ? json((await env.PENDING.get("photo-job", "json")) || {}) : json({ error: "bad secret" }, 403);
@@ -70,6 +106,21 @@ export default {
       if (pathname === "/api/amend-sync" && method === "POST") return await amendSync(request, env);
       if (pathname === "/api/ip-images-result" && method === "POST") return await ipImagesResult(request, env);
       if (pathname === "/api/mockup-preview-result" && method === "POST") return await mockupPreviewResult(request, env);
+      // Social stats from Make 8710118 (Barry, 20 Nov): Instagram + Facebook followers and latest posts.
+      if (pathname === "/api/social-result" && method === "POST") {
+        if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
+        const d = await readBody(request); let o = {}; try { o = JSON.parse(str(d.json) || "{}"); } catch (e) { return json({ error: "bad json" }, 400); }
+        const num = (v) => (v === "" || v == null ? null : Number(v));
+        const rec = { at: Date.now(), igFollowers: num(o.igFollowers), igPosts: num(o.igPosts), fbFans: num(o.fbFans), fbFollowers: num(o.fbFollowers),
+          ig: (Array.isArray(o.ig) ? o.ig : []).slice(0, 15).map((x) => ({ at: str(x.at), likes: Number(x.likes) || 0, comments: Number(x.comments) || 0, url: str(x.url), text: str(x.caption).slice(0, 120), type: str(x.type) })),
+          fb: (Array.isArray(o.fb) ? o.fb : []).slice(0, 10).map((x) => ({ at: str(x.at), reactions: Number(x.reactions) || 0, url: str(x.url), text: str(x.text).slice(0, 120) })) };
+        await env.PENDING.put("social", JSON.stringify(rec));
+        const H = (await env.PENDING.get("social-hist", "json")) || {}, day = new Date().toISOString().slice(0, 10);
+        H[day] = { ig: rec.igFollowers, fb: rec.fbFollowers != null ? rec.fbFollowers : rec.fbFans };
+        const keep = Object.keys(H).sort().slice(-120), H2 = {}; keep.forEach((k) => { H2[k] = H[k]; });
+        await env.PENDING.put("social-hist", JSON.stringify(H2));
+        return json({ ok: true });
+      }
       // Builder breadcrumbs (Barry, 19 Nov: find where runs stall). Make posts a step name; the app keeps the last 300.
       if (pathname === "/api/trace" && method === "POST") {
         if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
@@ -105,6 +156,8 @@ export default {
       if (pathname === "/links.webmanifest") return linksManifest();
       if (pathname === "/api/links-sync" && method === "POST") return await linksSync(request, env);
       { const m = /^\/mcp\/([A-Za-z0-9_-]{16,})\/?$/.exec(pathname); if (m) return await todoMcp(request, env, m[1]); }
+      { const m = /^\/gpt-mcp\/([A-Za-z0-9_-]{16,})\/?$/.exec(pathname); if (m) return await gptMcp(request, env, m[1], url); }
+      { const m = /^\/gpt-api\/([A-Za-z0-9_-]{16,})(?:\/([a-z]+))?\/?$/.exec(pathname); if (m) return await gptApi(request, env, m[1], m[2], url); }
       { const m = /^\/todo-api\/([A-Za-z0-9_-]{16,})(?:\/(done))?\/?$/.exec(pathname); if (m) return await todoExtApi(request, env, m[1], m[2]); }
       if (pathname === "/login" && method === "POST") return await login(request, env);
       if (pathname === "/logout") return logout();
@@ -170,6 +223,11 @@ export default {
       if (pathname === "/tags" && method === "GET") {
         return authed ? await tagsPage(env) : redirect("/");
       }
+      if (pathname === "/newsletter" && method === "GET") return authed ? await newsletterPage(env) : redirect("/");
+      if (pathname === "/social" && method === "GET") return authed ? await socialPage(env) : redirect("/");
+      if (pathname === "/quiz" && method === "GET") return authed ? quizPage() : redirect("/");
+      if (pathname === "/chatgpt" && method === "GET") return authed ? await gptPage(env, url.origin) : redirect("/");
+      if (pathname === "/api/gpt-key" && method === "POST") return authed ? json(await gptKeyNew(env)) : json({ error: "log in" }, 401);
       if (pathname === "/gags" && method === "GET") {
         return authed ? await gagsPage(env) : redirect("/");
       }
@@ -219,7 +277,16 @@ export default {
       if (pathname === "/api/spell" && method === "POST") return await spell(request, env);
       if (pathname === "/api/pricing-save" && method === "POST") return await pricingSave(request, env);
       if (pathname === "/api/shop-keys" && method === "POST") return await shopKeys(request, env);
-      if (pathname === "/api/shop-catalog-check" && method === "POST") { try { return json(await shopCatalogRun(env, { force: true })); } catch (e) { return json({ ok: false, error: String(e.message || e).slice(0, 200) }, 500); } }
+      if (pathname === "/api/quiz" && method === "GET") return json(await quizData(env));
+      if (pathname === "/api/quiz-verdict" && method === "POST") { try { return json(await quizVerdict(env, await request.json().catch(() => ({})))); } catch (e) { return json({ error: String(e.message || e).slice(0, 300) }, 400); } }
+      if (pathname === "/api/social-approve" && method === "POST") { try { const d = await request.json().catch(() => ({})); return json(await socApprove(env, String(d.id || ""), d)); } catch (e) { return json({ error: String(e.message || e).slice(0, 400) }, 400); } }
+      if (pathname === "/api/social-action" && method === "POST") { try { return json(await socAction(env, await request.json().catch(() => ({})))); } catch (e) { return json({ error: String(e.message || e).slice(0, 400) }, 400); } }
+      if (pathname === "/api/nl-save" && method === "POST") { try { return json(await nlSave(env, await request.json().catch(() => ({})))); } catch (e) { return json({ error: String(e.message || e).slice(0, 300) }, 400); } }
+      if (pathname === "/api/nl-fresh" && method === "POST") { await env.PENDING.put("nl-draft", JSON.stringify(nlFresh(await nlSources(env)))); return json({ ok: true }); }
+      if (pathname === "/api/nl-test" && method === "POST") { try { return json(await nlTestSend(env, await request.json().catch(() => ({})))); } catch (e) { return json({ error: String(e.message || e).slice(0, 300) }, 400); } }
+      if (pathname === "/api/site-prices" && method === "POST") { try { return json(await sitePricesSave(env, await request.json().catch(() => ({})))); } catch (e) { return json({ error: String(e.message || e).slice(0, 200) }, 400); } }
+      if (pathname === "/api/site-build" && method === "POST") { try { return json(await siteBuildQueue(env, (await request.json().catch(() => ({}))).codes)); } catch (e) { return json({ error: String(e.message || e).slice(0, 200) }, 400); } }
+      if (pathname === "/api/shop-catalog-check" && method === "POST") { try { await spKick(env); return json(await shopCatalogRun(env, { force: true })); } catch (e) { return json({ ok: false, error: String(e.message || e).slice(0, 200) }, 500); } }
       if (pathname === "/api/shop-order-send" && method === "POST") return await shopOrderSend(request, env);
       if (pathname === "/api/tool-run" && method === "POST") return await toolRun(request, env);
       if (pathname === "/api/threads-save" && method === "POST") return await threadsSave(request, env);
@@ -293,7 +360,8 @@ async function lockOp(request, env) {
     await env.PENDING.put(key, JSON.stringify({ id, at: now }));
     // Gags finished in the last 10 minutes ("ID:MODE"), so a stale read of Core can't make the next run redo one.
     const done = ((await env.PENDING.get(key + ":done", "json")) || []).filter((x) => now - x.at < 10 * 60e3);
-    return json({ ok: true, recent: done.map((x) => x.job).join(",") });
+    const site = name === "builder" ? await siteBuildNext(env) : "";
+    return json({ ok: true, recent: done.map((x) => x.job).join(","), site });
   }
   if (action === "pass" || action === "free") {
     if (cur && (cur.id === id || !id)) await env.PENDING.put(key, JSON.stringify({ ...cur, passed: true, at: now }));
@@ -332,7 +400,12 @@ async function ingest(request, env, ctx, url) {
   // A newer render for the same row replaces the older one (its code is the live one).
   // Remember if this listing's earlier video was already posted to social, so a re-approval can skip posting again.
   const prior = items[row];
-  const postedBefore = !!(prior && (prior.postedBefore || (prior.status === "approved" && prior.result && prior.result.ok)));
+  let postedBefore = !!(prior && (prior.postedBefore || (prior.status === "approved" && prior.result && prior.result.ok)));
+  // A listing that's already live was posted when it first went live (25 Nov: the old record had been cleared, so a
+  // remade video defaulted to posting again). Remakes started by the app are always replacements.
+  if (!postedBefore) { const pc = str(data.product), am = await env.PENDING.get("amend", "json"), g = am && (am.gags || []).find((x) => x.id === pc.slice(0, 8));
+    const remakes = (await env.PENDING.get("video-remake", "json")) || {};
+    if ((g && (g.live || []).includes(pc.slice(9))) || (remakes.sent || []).includes(pc)) postedBefore = true; }
   items[row] = {
     postedBefore,
     row,
@@ -352,6 +425,7 @@ async function ingest(request, env, ctx, url) {
 
   const item = items[row];
   ctx.waitUntil(notify(env, url.origin, item.product + " is ready for review", item.title || "A new video is waiting for your approval.", "clapper"));
+  await scKick(env).catch(() => {}); await spKick(env).catch(() => {});   // a listing was built: the site follows (catalogue, photos)
   return json({ ok: true, hasVideo });
 }
 
@@ -359,7 +433,7 @@ async function alert(request, env, ctx, url) {
   if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
   const data = await readBody(request);
   const title = str(data.title) || "Make warning";
-  if (str(data.source) === "Pricing" && /^Prices updated/.test(title)) { const R = (await env.PENDING.get("reprice-status", "json")) || {}; R.doneAt = Date.now(); R.title = title; R.body = str(data.body); await env.PENDING.put("reprice-status", JSON.stringify(R)); }
+  if (str(data.source) === "Pricing" && /^Prices updated/.test(title)) { await scKick(env).catch(() => {}); const R = (await env.PENDING.get("reprice-status", "json")) || {}; R.doneAt = Date.now(); R.title = title; R.body = str(data.body); await env.PENDING.put("reprice-status", JSON.stringify(R)); }
   const alerts = await loadAlerts(env);
   alerts.unshift({
     id: crypto.randomUUID(),
@@ -561,6 +635,8 @@ async function mark(request, env) {
 
 // Approve from the app: calls the same Make approval link the old Approve button opened, then marks the item approved.
 async function approveItem(request, env) {
+  // The listing goes live a few minutes after approval (Make): have the site catalogue look again in 10 minutes (23 Nov).
+  try { const S = (await env.PENDING.get(SC.state, "json")) || {}; S.kickAt = Date.now() + 10 * 60e3; await env.PENDING.put(SC.state, JSON.stringify(S)); } catch (e) {}
   const data = await readBody(request);
   const items = await loadItems(env);
   const item = items[str(data.row)];
@@ -803,7 +879,7 @@ const STYLE = `
 :root{--wall:#0b0b0a;--card:rgba(13,13,12,.80);--card2:rgba(26,26,24,.86);--field:rgba(0,0,0,.38);--line:rgba(255,255,255,.13);--frame:#f2f0eb;
   --text:#f2f0eb;--muted:#a7a399;--dim:#6f6c65;--accent:#f2f0eb;
   --go:#7cc39a;--go-text:#08160e;--warn:#e8907f;--warn-bg:rgba(150,50,40,.26);--ok:#8fd0ab;--ok-bg:rgba(60,140,95,.2);--info:#a8c3e6;
-  --ih:#f2f0eb;--sh:#a8cea8;--pc:#d6473e;--os:#c9a434;
+  --ih:#f2f0eb;--ip:#8fb3d9;--ex:#e0b36a;--sh:#a8cea8;--pc:#d6473e;--os:#c9a434;
   --display:"Montserrat",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
   --r:18px;--bgimg:url(/assets/bg-ih.jpg);color-scheme:dark}
 body[data-coll=SH]{--accent:var(--sh);--bgimg:url(/assets/bg-sh.jpg)}
@@ -912,15 +988,17 @@ input[type=password]{width:100%;min-height:52px;padding:0 14px;font:17px var(--b
 .tiles .tile.tall{grid-row:span 2}
 .quickbar{display:flex;align-items:center;gap:16px;padding:18px 20px;margin:0 0 12px;border-radius:var(--r);background:var(--accent);color:#141413;text-decoration:none;border:2px solid var(--accent);transition:transform .15s}
 .quickbar:hover{transform:translateY(-2px)}
+.quickbar.site{background:var(--card);color:var(--text);border-color:rgba(242,240,235,.5)}.quickbar.site .st{color:var(--muted)}.quickbar.site .ic{background:var(--accent);color:#141413}.quickbar.site .qgo{background:var(--accent);color:#141413}
 .quickbar .ic{width:48px;height:48px;border-radius:13px;background:#141413;color:var(--accent);display:grid;place-items:center;flex:none}.quickbar .ic svg{width:28px;height:28px}
 .quickbar .nm{display:block;font:800 16px var(--display);letter-spacing:.08em;text-transform:uppercase}
 .quickbar .st{display:block;font-size:13px;margin-top:3px;color:#2b2a27}
 .quickbar .qgo{margin-left:auto;font:800 13px var(--display);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;padding:10px 16px;border-radius:99px;background:#141413;color:var(--accent)}
-@media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"cal gags" "stats gags" "appr list" "ord list" "cred tags" "set links"}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"cal gags" "stats soc" "appr list" "ord news" "cred tags" "set links" "quiz ."}
   /* Phone (Barry, 14 Nov): the tiles he uses most sit in the right-hand column, under his right thumb. */
   .tiles [data-tile="/gags"]{grid-area:gags}.tiles [data-tile="/listings"]{grid-area:list}.tiles [data-tile="/tags"]{grid-area:tags}
   .tiles [data-tile="/calendar"]{grid-area:cal}.tiles [data-tile="/stats"]{grid-area:stats}.tiles [data-tile="/approvals"]{grid-area:appr}
   .tiles [data-tile="/orders"]{grid-area:ord}.tiles [data-tile="/credits"]{grid-area:cred}.tiles [data-tile="/settings"]{grid-area:set}.tiles [data-tile="/links"]{grid-area:links}
+  .tiles [data-tile="/social"]{grid-area:soc}.tiles [data-tile="/newsletter"]{grid-area:news}.tiles [data-tile="/quiz"]{grid-area:quiz}
   .tiles [data-tile="/settings"].primary:not(.hot){background:var(--card);border-color:rgba(242,240,235,.5)}.tiles [data-tile="/settings"] .dots{display:none}
   .tiles [data-tile="/links"]:not(.hot){background:#3a3a36;border-color:rgba(242,240,235,.7)}}
 .tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px;min-height:150px;border-radius:var(--r);border:2px solid rgba(242,240,235,.5);background:var(--card);color:var(--text);text-decoration:none;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .15s,transform .15s}
@@ -944,7 +1022,7 @@ input[type=password]{width:100%;min-height:52px;padding:0 14px;font:17px var(--b
 @media (max-width:640px){.ranges{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ranges .rng{padding:12px;gap:9px}.ranges .rng .row{font-size:12px;padding-top:8px}.ranges .rng .row b{font-size:12px}.ranges .rlbtn{top:6px;right:6px;min-height:28px;padding:0 9px;font-size:10px}.ranges .rng img{max-width:70%}}
 .rng{padding:16px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:12px;text-decoration:none;color:var(--text);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .rng{position:relative}.rlbtn{position:absolute;top:10px;right:10px;min-height:34px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:rgba(0,0,0,.45);color:var(--text);font:800 11px var(--display);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;z-index:2}
-.rng img{width:100%;max-width:240px;height:auto;display:block}
+.rng img{width:100%;max-width:240px;height:auto;display:block;margin-bottom:auto}
 .rng .row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
 .rng .row b{color:var(--text);font:700 13px var(--display);letter-spacing:.04em}
 .rng .row b.low{color:var(--warn)}
@@ -1061,11 +1139,13 @@ const ICONS = `<svg width="0" height="0" style="position:absolute" aria-hidden="
 <symbol id="i-cal" viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="22" rx="4" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M4 13h24M11 3.5v5M21 3.5v5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="9" y="17" width="5" height="4.5" rx="1.2" fill="currentColor"/></symbol>
 <symbol id="i-check" viewBox="0 0 32 32"><path d="M7 16.5l6 6L25 10" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-person" viewBox="0 0 32 32"><circle cx="16" cy="6" r="4" fill="currentColor"/><rect x="11.5" y="11.5" width="9" height="11" rx="3" fill="currentColor"/><rect x="11.5" y="18" width="3.8" height="12" rx="1.9" fill="currentColor"/><rect x="16.7" y="18" width="3.8" height="12" rx="1.9" fill="currentColor"/></symbol>
+<symbol id="i-megaphone" viewBox="0 0 32 32"><path d="M5 13v6h4l11 6V7L9 13H5z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M24 12.5a5 5 0 0 1 0 7M10 19.5l2 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="i-mail" viewBox="0 0 32 32"><rect x="4" y="7" width="24" height="18" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M5.5 9.5l10.5 8 10.5-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </defs></svg>`;
 const icon = (id, cls = "") => `<svg${cls ? ` class="${cls}"` : ""}><use href="#i-${id}"/></svg>`;
 
 const NAV_TABS = [["/", "home", "Home"], ["/approvals", "approve", "Approve"], ["/gags", "gags", "Gags"], ["/listings", "update", "Listings"]];
-const NAV_MORE = [["/today", "home", "Today"], ["/calendar", "cal", "Calendar"], ["/health", "check", "Weekly check"], ["/settings", "tools", "Settings"], ["/reviews", "stats", "Reviews"], ["/quiet", "search", "Quiet listings"], ["/copywatch", "search", "Copy watch"], ["/todo", "todo", "To-do"], ["/tags", "tags", "Tags"], ["/orders", "orders", "Orders"], ["/stats", "stats", "Stats"], ["/credits", "credits", "Credits"], ["/check", "check", "Check for problems"], ["/links", "links", "Links"], ["/alerts", "bell", "Alerts"]];
+const NAV_MORE = [["/today", "home", "Today"], ["/calendar", "cal", "Calendar"], ["/health", "check", "Weekly check"], ["/settings", "tools", "Settings"], ["/reviews", "stats", "Reviews"], ["/quiet", "search", "Quiet listings"], ["/copywatch", "search", "Copy watch"], ["/todo", "todo", "To-do"], ["/tags", "tags", "Tags"], ["/orders", "orders", "Orders"], ["/newsletter", "mail", "Newsletter"], ["/social", "megaphone", "Social"], ["/quiz", "todo", "Quiz"], ["/chatgpt", "links", "ChatGPT access"], ["/stats", "stats", "Stats"], ["/credits", "credits", "Credits"], ["/check", "check", "Check for problems"], ["/links", "links", "Links"], ["/alerts", "bell", "Alerts"]];
 
 function shell(body, manifestUrl = "/manifest.webmanifest") {
   const tabs = NAV_TABS.map(([href, ic, label]) => `<a href="${href}" data-tab="${href}">${icon(ic)}${label}</a>`).join("");
@@ -1458,6 +1538,21 @@ async function creditsCheck(env, force) {
   }
   const scenarios = sc.j.scenarios.map((s) => ({ id: s.id, name: String(s.name || "").replace(/^(Introvert Here|Mosspit Studios):\s*/, ""), active: !!s.isActive, paused: !!s.isPaused,
     dlq: Number(s.dlqCount) || 0, credits: 0, d7: 0 }));
+  // A key scenario switched off (Make does this after an error, 22 Nov: a stray empty message stopped Video finish for
+  // 16 hours): alert once per time it goes off, straight away rather than in the daily check.
+  try {
+    const KEY = ["7896436", "7696096", "7687522", "7783647", "8448188", "8451335", "8438720", "8438719"];
+    const was = (await env.PENDING.get("off-alerted", "json")) || [], off = scenarios.filter((x) => KEY.includes(String(x.id)) && !x.active).map((x) => String(x.id));
+    const fresh = off.filter((id) => !was.includes(id));
+    if (fresh.length) {
+      const alerts = await loadAlerts(env);
+      for (const id of fresh) { const P = plainScenario({ id }); alerts.unshift({ id: crypto.randomUUID(), at: Date.now(), source: "app", link: MAKE_TEAM_URL + "/scenarios/" + id,
+        title: P[0] + " is switched off in Make", body: whatPart(P) + " While it's off, " + P[2] + ". Make usually switches a scenario off after an error. Ask Claude to look, or switch it back on in Make." }); }
+      await saveAlerts(env, alerts);
+      await notify(env, "", "Make: " + fresh.map((id) => plainScenario({ id })[0]).join(", ") + " switched off", "Something stopped it. Check Alerts.", "warning");
+    }
+    if (fresh.length || off.length !== was.length) await env.PENDING.put("off-alerted", JSON.stringify(off));
+  } catch (e) {}
   // Organisation: plan, extras, reset date (needs organizations:read). Raw numbers kept so the maths can be checked.
   let org = null;
   const o = await makeGet(token, `/organizations/${MAKE_ORG}`);
@@ -1480,6 +1575,12 @@ async function creditsCheck(env, force) {
     if (k >= startKey) scenarios[i].credits += c;
     if (Date.now() - Date.parse(k) < 7 * 864e5) scenarios[i].d7 += c; }); });
   const scenUsed = scenarios.reduce((a, s) => a + s.credits, 0);
+  // Bought extras only count for the month they were bought in: clear them when Make's month resets (Barry, 20 Nov).
+  if (Number(settings.extras) > 0 && settings.extrasPeriod && settings.extrasPeriod !== startKey) {
+    const was = settings.extras; settings.extras = 0; settings.extrasPeriod = startKey;
+    await env.PENDING.put("credits-settings", JSON.stringify(settings));
+    await notify(env, "", "Make credits reset", "New month: the " + was.toLocaleString("en-GB") + " extra credits are cleared. Back to your plan's allowance.", "information_source");
+  }
   const extras = Number(settings.extras) || 0;
   const limit = (Number(settings.allowance) || 0) + extras;
   const used = scenUsed + (Number(settings.otherUsed) || 0);
@@ -1490,6 +1591,10 @@ async function creditsCheck(env, force) {
   return out;
 }
 
+function creditsPeriodStart(resetDay) {   // the current Make month's first day, as creditsCheck works it out
+  const reset = nextResetDate(resetDay, ""); const start = reset ? new Date(Date.UTC(reset.getUTCFullYear(), reset.getUTCMonth() - 1, reset.getUTCDate())) : new Date(Date.now() - 30 * 864e5);
+  return start.toISOString().slice(0, 10);
+}
 // Cloudflare Workers Paid ($5/month, from 12 Nov 2026): included each month: KV writes/deletes/lists 1M each,
 // KV reads 10M, Worker requests 10M. Counted month to date (resets on the 1st, UTC).
 const CF_LIMITS = { write: 1000000, delete: 1000000, list: 1000000, read: 10000000, requests: 10000000 };
@@ -1568,12 +1673,19 @@ async function creditsKey(request, env) {
     if (!t || t.error) { await env.SECRETS.delete("cf_token"); return json({ error: "Cloudflare didn't accept that token. Make sure it has Account Analytics: Read. " + ((t && t.error) || "") }, 400); }
     saved.push("Cloudflare token");
   }
+  const fk = str(d.fal_key).replace(/\s+/g, "");
+  if (fk) {
+    if (fk.length < 20) return json({ error: "That doesn't look like a fal.ai key (a long code, usually with a colon in the middle)." }, 400);
+    await env.SECRETS.put("fal_key", fk); const f = await falCheck(env, true);
+    if (!f || f.error) { await env.SECRETS.delete("fal_key"); return json({ error: "fal.ai didn't accept that key. Make it with the Billing preset. " + ((f && f.error) || "") }, 400); }
+    saved.push("fal.ai key");
+  }
   const s = (await env.PENDING.get("credits-settings", "json")) || {};
   for (const k of ["claudePlan", "claudeCost", "claudeRenew", "gptPlan", "gptCost", "gptRenew", "makeCost"]) {
     if (d[k] !== undefined && String(d[k]) !== String(s[k] || "")) { s[k] = str(d[k]).slice(0, 40); saved.push(k.replace(/^claude/, "Claude ").replace(/^gpt/, "ChatGPT ").replace(/^make/, "Make ").toLowerCase()); }
   }
   if (d.allowance !== undefined && d.allowance !== "") { const n = Number(String(d.allowance).replace(/[, ]/g, "")); if (!(n > 0)) return json({ error: "Monthly allowance should be a number." }, 400); s.allowance = n; saved.push("allowance"); }
-  if (d.extras !== undefined) { const n = Number(String(d.extras || 0).replace(/[, ]/g, "")); if (!(n >= 0)) return json({ error: "Extra credits should be a number." }, 400); if (n !== (s.extras || 0)) { s.extras = n; saved.push("extra credits"); } }
+  if (d.extras !== undefined) { const n = Number(String(d.extras || 0).replace(/[, ]/g, "")); if (!(n >= 0)) return json({ error: "Extra credits should be a number." }, 400); if (n !== (s.extras || 0)) { s.extras = n; s.extrasPeriod = creditsPeriodStart(s.resetDay); saved.push("extra credits"); } }
   if (d.resetDay !== undefined && d.resetDay !== "") { const n = Number(d.resetDay); if (!(n >= 1 && n <= 31)) return json({ error: "Reset day should be 1 to 31." }, 400); s.resetDay = n; saved.push("reset day"); }
   await env.PENDING.put("credits-settings", JSON.stringify(s));
   if (!saved.length) return json({ error: "Nothing to save." }, 400);
@@ -1646,13 +1758,17 @@ ${lock && lock.length ? `<div class="card small"><b>Builder lock:</b> stopped ${
   // Video renders run on GitHub's free minutes, which are unlimited only while the renderer repo is public (Barry, 18 Nov).
   const gh = await env.PENDING.get("github-check", "json");
   const ghCard = `<div class="card${gh && gh.private ? " warnc" : ""}"><div class="lbl2">GitHub (makes the videos) · free</div>${!gh ? `<p class="small">Checking… it's checked every 6 hours.</p>` : gh.private ? `<p class="bad"><b>The renderer repo is private, so video renders now use your 2,000 free minutes a month.</b> When they run out, videos stop. Make it public again: github.com/${GH_REPO} → Settings → Change visibility.</p>` : gh.error ? `<p class="small">Couldn't check GitHub (${esc(gh.error)}). Checked ${esc(when(gh.at))}.</p>` : `<p class="small">The renderer repo is public, so video renders are free and unlimited. Checked ${esc(when(gh.at))}.</p>`}</div>`;
-  body += cfCard + ghCard + aiCards + costCard;
+  const falKey = env.SECRETS && (await env.SECRETS.get("fal_key"));
+  const fal = await env.PENDING.get("fal-credits", "json");
+  body += cfCard + falCard(fal, !!falKey, n0) + aiCards + costCard;
   const settingsCard = `<details class="card" ${tok ? "" : "open"}><summary class="lbl2" style="cursor:pointer">Settings</summary>
 <p class="small">Monthly credits = your plan's credits (Make → Subscription → Current plan). Add any extras you buy in the extra-credits box; set it back to 0 after the reset.</p>
 <p class="small">Make token: <b>${tok ? "saved ✓ (…" + esc(tok.slice(-4)) + ")" : "not saved yet"}</b>. To make one: Make → your profile picture → Profile → <b>API access</b> → Add token. Name it <i>Approvals app</i>, tick <b>scenarios:read</b>, <b>scenarios:run</b> and <b>organizations:read</b>, then paste it here. (scenarios:run lets the app start the copy watch, the reviews check and List it now.) It's stored privately and never shown again.</p>
 <div class="kf"><input id="mt" placeholder="Make API token" autocomplete="off" spellcheck="false"><input id="al" inputmode="numeric" placeholder="Monthly credits, e.g. 40000" value="${esc(s.allowance || "")}"><input id="rd" inputmode="numeric" placeholder="Reset day of month, e.g. 4" value="${esc(s.resetDay || "")}"><input id="ex" inputmode="numeric" placeholder="Extra credits bought this month (0 if none)" value="${esc(s.extras || "")}"><input id="mc" placeholder="Make monthly cost, e.g. $34.12" value="${esc(s.makeCost || "")}">
 <p class="small" style="flex-basis:100%;margin:10px 0 0"><b>Cloudflare:</b> token ${cfTok ? "saved ✓" : "not saved yet"}. To make one: dash.cloudflare.com → your profile icon → My Profile → API Tokens → Create Token → Create Custom Token. Name it <i>Approvals app</i>. Permissions: Account → Account Analytics → Read. Continue → Create, then copy it here.</p>
 <input id="cft" placeholder="Cloudflare API token" autocomplete="off" spellcheck="false">
+<p class="small" style="flex-basis:100%;margin:10px 0 0"><b>fal.ai</b> (AI videos): key ${falKey ? "saved ✓" : "not saved yet"}. To make one: fal.ai → <b>API Keys</b> → <b>Add key</b>. Name it <i>Approvals app</i> and choose the <b>Billing</b> preset (read-only: it can see your balance but can't spend). Copy it here. It's only used to read your balance.</p>
+<input id="fk" placeholder="fal.ai key (Billing preset)" autocomplete="off" spellcheck="false">
 <p class="small" style="flex-basis:100%;margin:10px 0 0"><b>Claude and ChatGPT</b> (for the cards above):</p>
 <input id="cp" placeholder="Claude plan, e.g. Max" value="${esc(s.claudePlan || "")}"><input id="cc" placeholder="Claude cost, e.g. £90" value="${esc(s.claudeCost || "")}"><input id="cr2" inputmode="numeric" placeholder="Claude renews on day…" value="${esc(s.claudeRenew || "")}">
 <input id="gp" placeholder="ChatGPT plan, e.g. Plus" value="${esc(s.gptPlan || "")}"><input id="gc" placeholder="ChatGPT cost, e.g. £20" value="${esc(s.gptCost || "")}"><input id="gr" inputmode="numeric" placeholder="ChatGPT renews on day…" value="${esc(s.gptRenew || "")}"><button class="btn-main" id="ks" type="button">Save</button></div>
@@ -1680,7 +1796,7 @@ ${settingsCard}
 (function () {
   function go(url, b) { return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || "Couldn't do that"); return j; }); }); }
   document.getElementById("cr").onclick = function () { this.disabled = true; go("/api/credits-refresh").then(function () { location.reload(); }).catch(function (e) { toast(e.message, true); document.getElementById("cr").disabled = false; }); };
-  document.getElementById("ks").onclick = function () { var b = { make_token: document.getElementById("mt").value, allowance: document.getElementById("al").value, resetDay: document.getElementById("rd").value, extras: document.getElementById("ex").value, makeCost: document.getElementById("mc").value, cf_token: document.getElementById("cft").value,
+  document.getElementById("ks").onclick = function () { var b = { make_token: document.getElementById("mt").value, allowance: document.getElementById("al").value, resetDay: document.getElementById("rd").value, extras: document.getElementById("ex").value, makeCost: document.getElementById("mc").value, cf_token: document.getElementById("cft").value, fal_key: document.getElementById("fk").value,
       claudePlan: document.getElementById("cp").value, claudeCost: document.getElementById("cc").value, claudeRenew: document.getElementById("cr2").value, gptPlan: document.getElementById("gp").value, gptCost: document.getElementById("gc").value, gptRenew: document.getElementById("gr").value };
     go("/api/credits-key", b).then(function (j) { toast("Saved " + j.saved.join(", ")); setTimeout(function () { location.reload(); }, 700); }).catch(function (e) { toast(e.message, true); }); };
 })();
@@ -1784,6 +1900,8 @@ ${brandHeader("To-do")}
 
 // ---------- dashboard ----------
 const DASH_RANGES = [["IH", "INTROVERT HERE…", "Introvert Here", "--ih"], ["SH", "SHHH.", "SHHH.", "--sh"], ["PC", "PER CONTRACT", "Per Contract", "--pc"], ["OS", "OFF THE SHELF", "Off The Shelf", "--os"]];
+// All six range tiles show the same rows (Barry, 22 Nov), In Person before Exclusive. Exclusive has no schedule.
+const DASH_ALL = DASH_RANGES.concat([["IP", "IN PERSON", "In Person", "--ip"], ["EX", "EXCLUSIVE", "Exclusive", "--ex"]]);
 // Exclusive and In Person have no release schedule (they're listed when Barry chooses), so their dashboard cards show
 // counts instead of a runway bar (Barry, 18 Nov).
 async function adHocCards(env, gags, amend) {
@@ -1795,7 +1913,8 @@ async function adHocCards(env, gags, amend) {
     const live = (amend && amend.gags || []).filter((g) => g.id.startsWith(code + "-")).length;
     const tgt = Number((targets || {})[code]) || 0;
     const extra = (tgt ? `<div class="row"><span>Target</span><b>${tgt} · ${all.length >= tgt ? "reached ✓" : (tgt - all.length) + " to go"}</b></div><div class="rbar tbar"><i style="width:${Math.max(3, Math.min(100, Math.round(all.length / tgt * 100)))}%;background:var(--ok)"></i></div>` : "") +
-      (code === "IP" ? `<div class="row"><span>Not listed yet</span><b>${all.filter((g) => !ipListed.has(g.id)).length}</b></div>` : `<div class="row"><span>Listed</span><b>When news breaks</b></div>`);
+      (code === "IP" ? (() => { const dayName = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }), today = new Date().toISOString().slice(0, 10), ds = all.flatMap((g) => g.ds || []).filter(Boolean).sort(), nx = ds.find((d) => d >= today), until = ds[ds.length - 1];
+        return `<div class="row"><span>Not listed yet</span><b>${all.filter((g) => !ipListed.has(g.id)).length}</b></div>` + (nx ? `<div class="row"><span>Next release</span><b>${esc(dayName(nx))}</b></div>` : "") + (until ? `<div class="row"><span>Releases planned until</span><b>${esc(dayName(until))}</b></div>` : ""); })() : `<div class="row"><span>Listed</span><b>When news breaks</b></div>`);
     return `<a class="rng" href="/gags"><button class="rlbtn" type="button" data-rlist="${code}" data-name="${esc(name)}" aria-label="List ${esc(name)} gags">List</button><img src="/assets/brand-${code.toLowerCase()}-stacked.png" alt="${esc(name)}" loading="lazy">
 <div class="row"><span>Live gags</span><b>${live}</b></div>
 <div class="row"><span>Gags in Core</span><b>${all.length}</b></div>${extra}</a>`;
@@ -1828,6 +1947,11 @@ async function dashboardPage(env) {
   const needSig = (n, s) => n + "|" + String(s).replace(/<[^>]*>/g, "");
   const need = (cls, n, t, s, href) => !n || dismissed[t] === needSig(n, s) ? "" : `<a class="need ${cls}" href="${href}"><span class="big">${n}</span><span><span class="t">${t}</span><span class="s">${s}</span></span><button type="button" class="nread" data-k="${esc(t)}" data-sig="${esc(needSig(n, s))}">Read</button></a>`;
   // A tile turns red while its area needs attention, with the count as a badge (Barry, 14 Nov).
+  const socP = ((await env.PENDING.get(SOC_KEY, "json")) || { posts: [] }).posts;
+  const socWaiting = socP.filter((p) => p.status === "pending").length;
+  const socUp = socP.filter((p) => p.status === "scheduled" && Date.parse(p.at) > Date.now()).sort((a, b) => String(a.at).localeCompare(String(b.at)))[0];
+  const socNext = socUp ? new Date(socUp.at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : "";
+  const mls = await env.PENDING.get("ml-status", "json"); const nlSubs = mls && typeof mls.subscribers === "number" ? mls.subscribers : null;
   const tile = (href, ic, nm, st, primary, tall) => { const n = (typeof HOT === "object" && HOT[href]) || 0;
     return `<a class="tile${primary ? " primary" : ""}${tall ? " tall" : ""}${n ? " hot" : ""}" href="${href}" data-tile="${href}"><span class="ic">${icon(ic)}</span><span class="nm">${nm}</span><span class="st">${st}</span>${n ? `<span class="hotb">${n === true ? "!" : n}</span>` : primary ? '<span class="dots"><i></i><i></i><i></i></span>' : ""}</a>`; };
   const todayMs = Date.parse(((daily && daily.today) || new Date().toISOString().slice(0, 10)) + "T00:00:00Z");
@@ -1841,22 +1965,25 @@ async function dashboardPage(env) {
     return (daily && daily.runway || []).find((x) => x.collection === coll);
   };
   const targets = (await env.PENDING.get("gag-targets", "json")) || {};
-  const ranges = DASH_RANGES.map(([code, coll, name, colour]) => {
+  // Garments on the website ahead of their Etsy date (built for the site only), per range.
+  const early = {}; (((await env.PENDING.get(SC.cat, "json")) || {}).designs || []).forEach((d) => Object.values(d.garments || {}).forEach((g) => { if (g.siteOnly) early[d.id.slice(0, 2)] = (early[d.id.slice(0, 2)] || 0) + 1; }));
+  const ranges = DASH_ALL.map(([code, coll, name, colour]) => {
     const inCore = ((gags && gags.all) || []).filter((x) => x.id.startsWith(code + "-")).length, tgt = Number(targets[code]) || 0;
     const live = (amend && amend.gags || []).filter((g) => g.id.startsWith(code + "-")).length;
-    const r = runwayFor(code, coll);
+    const adhoc = code === "EX", r = adhoc ? null : runwayFor(code, coll);
     const left = r && r.lastDate ? Math.round((Date.parse(r.lastDate + "T00:00:00Z") - todayMs) / 864e5) : null;
     const pct = left === null ? 0 : Math.max(3, Math.min(100, Math.round(left / 28 * 100)));
     const slot = gags && gags.perCollection && gags.perCollection[coll] && gags.perCollection[coll].next;
-    const firstSlot = left === null && slot && slot.mode === "fill" && slot.dates && slot.dates[0] ? slot.dates[0] : "";
+    const firstSlot = !adhoc && left === null && slot && slot.mode === "fill" && slot.dates && slot.dates[0] ? slot.dates[0] : "";
     const low = (left !== null && left < 7) || !!firstSlot;
     return `<a class="rng" href="/gags"><button class="rlbtn" type="button" data-rlist="${code}" data-name="${esc(name)}" aria-label="List ${esc(name)} gags">List</button><img src="/assets/brand-${code.toLowerCase()}-stacked.png" alt="${esc(name)}" loading="lazy">
 <div class="rbar" title="Releases planned ahead (full = 4 weeks or more)"><i style="width:${pct}%;background:${low ? "var(--warn)" : `var(${colour})`}"></i></div>
 <div class="row"><span>Live gags</span><b>${live}</b></div>
 <div class="row"><span>Gags in Core</span><b>${inCore}</b></div>
-${tgt ? `<div class="row"><span>Target</span><b>${tgt} · ${inCore >= tgt ? "reached ✓" : (tgt - inCore) + " to go"}</b></div><div class="rbar tbar" title="Gags written towards your target"><i style="width:${Math.max(3, Math.min(100, Math.round(inCore / tgt * 100)))}%;background:var(--ok)"></i></div>` : `<div class="row"><span>Target</span><b style="color:var(--muted);font-weight:500">None set · set it in the gag tool</b></div><div class="rbar tbar"><i style="width:0"></i></div>`}
-${firstSlot ? `<div class="row"><span>No gags written yet</span><b class="low">First slot ${esc(dayName(firstSlot))}</b></div>` : `<div class="row"><span>Releases planned until</span><b class="${low ? "low" : ""}">${r && r.lastDate ? esc(dayName(r.lastDate)) : "Nothing planned"}</b></div>`}</a>`;
-  }).join("") + await adHocCards(env, gags, amend);
+<div class="row"><span>On the website early</span><b>${early[code] || 0}</b></div>
+${tgt ? `<div class="row"><span>Target</span><b>${tgt} · ${inCore >= tgt ? "reached ✓" : (tgt - inCore) + " to go"}</b></div><div class="rbar tbar" title="Gags written towards your target"><i style="width:${Math.max(3, Math.min(100, Math.round(inCore / tgt * 100)))}%;background:var(${colour})"></i></div>` : `<div class="row"><span>Target</span><b style="color:var(--muted);font-weight:500">None set · set it in the gag tool</b></div><div class="rbar tbar"><i style="width:0"></i></div>`}
+${firstSlot ? `<div class="row"><span>No gags written yet</span><b class="low">First slot ${esc(dayName(firstSlot))}</b></div>` : `<div class="row"><span>Releases planned until</span><b class="${low ? "low" : ""}">${adhoc ? "When news breaks" : r && r.lastDate ? esc(dayName(r.lastDate)) : "Nothing planned"}</b></div>`}</a>`;
+  }).join("");
   const tee = pricing && pricing.prices && pricing.prices["T-SHIRT"];
   // tags: gags releasing within a week whose tags aren't approved yet
   const in7 = new Date(todayMs + 7 * 864e5).toISOString().slice(0, 10);
@@ -1879,7 +2006,7 @@ ${firstSlot ? `<div class="row"><span>No gags written yet</span><b class="low">F
   <div class="tcell"><span class="tl">Items sold (Etsy)</span><b class="tbig">${stats && Array.isArray(stats.orders) ? stats.orders.filter((o) => !/cancel/i.test(String(o.status || ""))).reduce((n, o) => n + (Number(o.qty) || 0), 0) : "—"}</b></div>
   <a class="tcell tdcell" href="/todo"><span class="tl">To-do</span><b class="tbig">${todos.length}</b><span class="small">${todos.length ? esc(todos[0].text).slice(0, 50) : "Nothing on the list"}</span></a>
 </div>`;
-  const lowRanges = DASH_RANGES.filter(([code, coll]) => {
+  const lowRanges = DASH_ALL.filter(([code]) => code !== "EX").filter(([code, coll]) => {
     const r = runwayFor(code, coll);
     const left = r && r.lastDate ? Math.round((Date.parse(r.lastDate + "T00:00:00Z") - todayMs) / 864e5) : null;
     const slot = gags && gags.perCollection && gags.perCollection[coll] && gags.perCollection[coll].next;
@@ -1941,17 +2068,21 @@ need("warn", lowRanges.length, "Gags to write", esc(lowRanges.join(", ")) + (low
 ${todayStrip}
 <h2>Studio</h2>
 <a class="quickbar" href="/gags?now=1"><span class="ic">${icon("gags")}</span><span><span class="nm">List a gag now</span><span class="st">Write it and it's built straight away, outside the weekly schedule. It comes to Approvals before it goes live.</span></span><span class="qgo">Start ›</span></a>
+<a class="quickbar site" href="https://introverthere.com/uk" target="_blank" rel="noopener"><span class="ic">${icon("links")}</span><span><span class="nm">Your website</span><span class="st">introverthere.com · the live shop</span></span><span class="qgo">Open ›</span></a>
 <div class="tiles">
-  ${tile("/gags", "gags", "Gags", `<b>${gags && gags.all ? gags.all.length : "—"}</b> written${next ? " · next release " + esc(dayName(next.date)) : ""} · write, edit and check`, true, true)}
+  ${tile("/gags", "gags", "Gags", `<b>${gags && gags.all ? gags.all.length : "—"}</b> written${next ? " · next release " + esc(dayName(next.date)) : ""} · write, edit and check`, true)}
   ${tile("/calendar", "cal", "Calendar", next ? "Next release " + esc(dayName(next.date)) + " · sales dates and seasons" : "Releases, sales dates and seasons")}
   ${tile("/stats", "stats", "Stats", `<b>${views.toLocaleString("en-GB")}</b> listing views`)}
-  ${tile("/listings", "update", "Listings", `<b>${liveListings || "—"}</b> live · photos, titles, tags, prices, shipping`, true, true)}
+  ${tile("/listings", "update", "Listings", `<b>${liveListings || "—"}</b> live · photos, titles, tags, prices, shipping`, true)}
+  ${tile("/social", "megaphone", "Social", socWaiting ? `<b>${socWaiting} post${socWaiting === 1 ? "" : "s"}</b> waiting for you` : socNext ? "Next post " + esc(socNext) : "This week's posts to approve", true)}
   ${tile("/approvals", "approve", "Approvals", pending.length ? `<b>${pending.length} video${pending.length === 1 ? "" : "s"}</b> waiting · approve to go live and post` : "Nothing waiting · new videos appear here")}
   ${tile("/orders", "orders", "Orders", `<b>${toSend.length}</b> to send · ${(orders || []).length} in total`)}
+  ${tile("/newsletter", "mail", "Newsletter", nlSubs != null ? `<b>${nlSubs}</b> subscriber${nlSubs === 1 ? "" : "s"} · draft and test` : "Draft, preview and test", true)}
   ${tile("/tags", "tags", "Tags", tagsToApprove ? `<b>${tagsToApprove}</b> to approve` : "All approved", true)}
   ${tile("/credits", "credits", "Credits", credits && credits.used ? `<b>${Math.round(credits.used).toLocaleString("en-GB")}</b>${credits.limit ? " of " + Math.round(credits.limit).toLocaleString("en-GB") : ""} Make credits` : "Make credits used")}
   ${tile("/links", "links", "Links", "Key addresses")}
   ${tile("/settings", "tools", "Settings", "Tag system and product text", true)}
+  ${tile("/quiz", "todo", "Quiz", "No Conferring · proof questions")}
 </div>
 <h2 class="rngh">Ranges<button class="btn dsync" id="dashSync" type="button">${icon("sync")}Sync to Core</button></h2>
 <div class="ranges">${ranges}</div>
@@ -2299,6 +2430,7 @@ async function gagsSync(request, env) {
   data.receivedAt = Date.now();
   const moved = await env.PENDING.get("gag-rows-moved"); if (moved && Date.now() - Number(moved) > 150000) await env.PENDING.delete("gag-rows-moved");   // a sync read after the rows moved
   await env.PENDING.put("gags", JSON.stringify(data));
+  await shopUpcomingPut(env, data).catch(() => {});
   return json({ ok: true });
 }
 
@@ -2395,6 +2527,7 @@ async function gagClear(request, env) {
   a.text = ""; a.stem = ""; g.editable = g.editable.filter((x) => x.id !== id);
   await env.PENDING.put("gags", JSON.stringify(g));
   for (const k of [STARS_KEY, "season-locks"]) { const M = (await env.PENDING.get(k, "json")) || {}; if (M[id]) { delete M[id]; await env.PENDING.put(k, JSON.stringify(M)); } }
+  await gagFlagSet(env, id, { STARS: "", SEASON_LOCK: "" }).catch(() => {});
   await logSetting(env, "Deleted gag " + id + " (" + (e.stem || "") + ")", null);
   return json({ ok: true });
 }
@@ -2455,6 +2588,7 @@ async function gagTarget(request, env) {
   }
   if (n) t[pre] = n; else delete t[pre];
   await env.PENDING.put("gag-targets", JSON.stringify(t));
+  await coreSettingSet(env, "TARGET_" + pre, n || "").catch(() => {});   // Core's APP_SETTINGS is the record
   return json({ ok: true, targets: t, plan });
 }
 
@@ -2876,7 +3010,7 @@ async function gagSave(request, env) {
   }
   const res = await fetch(env.MAKE_GAG_HOOK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) return json({ error: "Make didn't accept the save (" + res.status + "). Nothing was written." }, 502);
-  if (str(d.season) && body.gagId) { const L = (await env.PENDING.get("season-locks", "json")) || {}; L[body.gagId] = str(d.season).slice(0, 40); await env.PENDING.put("season-locks", JSON.stringify(L)); }
+  if (str(d.season) && body.gagId) { const L = (await env.PENDING.get("season-locks", "json")) || {}; L[body.gagId] = str(d.season).slice(0, 40); await gagFlagSet(env, body.gagId, { SEASON_LOCK: L[body.gagId] }).catch(() => {}); await env.PENDING.put("season-locks", JSON.stringify(L)); }
   const saves = await loadSaves(env);
   saves.unshift({ ref: body.ref, action, gagId: body.gagId, stem: body.stem, text: body.text, status: "pending", at: Date.now() });
   await env.PENDING.put(SAVES_KEY, JSON.stringify(saves.slice(0, 50)));
@@ -3201,16 +3335,16 @@ const GAG_BOXES_SCRIPT = String.raw`(function () {
   // In Person (Barry, 18 Nov): its gags, newest first, each with List it (builds all four garments as Etsy drafts).
   window.ipGagsShow = function () {
     if (col.value !== "IN PERSON") return;
-    NW.innerHTML = '<div class="news"><b>Your In Person gags</b><div class="small" style="margin:4px 0 8px">Tap List it when you want one in the shop: the app makes all four garments as Etsy drafts (about 10 minutes) and their videos come to Approvals. Or tap Next to write a new one.</div><div id="ipL"><div class="small">Loading…</div></div></div>';
+    NW.innerHTML = '<div class="news"><b>Your In Person gags</b><div class="small" style="margin:4px 0 8px">Each garment goes on sale on its date (one every fortnight) and comes to Approvals as usual. Tap List it to bring a gag forward: the app makes its remaining garments as Etsy drafts now. Or tap Next to write a new one.</div><div id="ipL"><div class="small">Loading…</div></div></div>';
     fetch("/api/ip-gags").then(function (r) { return r.json(); }).then(function (j) {
       var L = document.getElementById("ipL"); if (!L) return;
       L.innerHTML = (j.gags || []).map(function (g) { return '<div class="ni" style="cursor:default"><b>' + esc(g.id) + (g.stem ? " · " + esc(g.stem) : "") + '</b><div class="small" style="white-space:pre-line">' + esc(g.text.replace(/\[NAME\]/gi, "[NAME]")) + '</div>' +
-        (g.listed ? '<span class="small">✓ Listed</span>' : g.building ? '<span class="small">Building now…</span>' : '<button type="button" class="btn" data-iplist="' + esc(g.id) + '">List it</button>') + "</div>"; }).join("") || '<div class="small">' + esc(j.error || "No In Person gags yet.") + "</div>";
+        (g.next && !g.listed && !g.building ? '<div class="small">' + g.listedN + ' of 4 listed · next on ' + new Date(g.next + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + '</div>' : "") + (g.listed ? '<span class="small">✓ Listed</span>' : g.building ? '<span class="small">Building now…</span>' : '<button type="button" class="btn" data-iplist="' + esc(g.id) + '">List it</button>') + "</div>"; }).join("") || '<div class="small">' + esc(j.error || "No In Person gags yet.") + "</div>";
     }).catch(function () { var L = document.getElementById("ipL"); if (L) L.innerHTML = '<div class="small">Couldn’t load them right now.</div>'; });
   };
   NW.addEventListener("click", function (e) {
     var b = e.target.closest("[data-iplist]"); if (!b) return; e.stopPropagation();
-    if (!confirm("List " + b.dataset.iplist + " now? The app makes all four garments as Etsy drafts; nothing goes live until you approve.")) return;
+    if (!confirm("List " + b.dataset.iplist + " now, ahead of its dates? The app makes its remaining garments as Etsy drafts; nothing goes live until you approve.")) return;
     b.disabled = true; b.textContent = "Starting…";
     fetch("/api/ip-list", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gagId: b.dataset.iplist }) }).then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
       .then(function (x) { if (x[0]) b.outerHTML = '<span class="small">Building now… you’ll get a notification when it’s done.</span>'; else { alert(x[1].error || "Couldn’t start it."); b.disabled = false; b.textContent = "List it"; } });
@@ -3669,7 +3803,7 @@ const GAG_WIZARD_SCRIPT = String.raw`(function () {
     else if (el("collection").value === "IN PERSON") {   // no schedule and no listing yet: write it, save it to Core (18 Nov)
       STEPS = ["Range", "Gag", "Title stem", "Category"]; document.querySelectorAll(".o-stars,.o-season,.o-dates,.o-garm").forEach(function (x) { x.dataset.st = "9"; });
       document.querySelector(".o-news").dataset.st = "1"; if (window.ipGagsShow) window.ipGagsShow();
-      DIDS.forEach(function (id) { el(id).value = ""; }); el("save").textContent = "Save to Core";
+      el("save").textContent = "Save to Core";
     }
     else { STEPS = BASE_STEPS; el("save").textContent = NOW ? "List it now" : Object.keys(NOWSET).length ? "Publish now" : "Save to Core"; }
     go(Math.min(cur, STEPS.length));
@@ -3875,7 +4009,11 @@ function slotInfo() {
   const c = $("collection").value, pc = G && G.perCollection[c];
   if (!c || !pc) { note(""); return; }
   const n = pc.next;
-  if (c === "IN PERSON") { note("New In Person gag " + n.id + ". It's saved to Core without dates; In Person gags are listed when personalised orders are ready, not on the weekly schedule.", "small"); setDates([]); return; }
+  if (c === "IN PERSON") {   // dated releases (20 Nov): a new gag takes the next free dated space
+    var dd = function (x) { return x ? new Date(x + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""; };
+    if (n.mode === "fill") { note("New In Person gag " + n.id + ". Its T-shirt goes on sale " + dd(n.dates[0]) + ", then one garment a fortnight (hoodie " + dd(n.dates[3]) + "). " + pc.emptyLeft + " dated space" + (pc.emptyLeft === 1 ? "" : "s") + " left.", "small"); setDates(n.dates); }
+    else { note("New In Person gag " + n.id + ". All the dated spaces are used, so it's saved without dates: use List it to put it in the shop.", "small"); setDates([]); }
+    return; }
   if (window.isMulti && window.isMulti()) { note("New " + (c === "EXCLUSIVE" ? "Exclusive" : c) + " gag " + n.id + ". Exclusive gags are made on demand, not on the weekly schedule.", "small"); setDates([]); return; }
   note(n.mode === "fill"
     ? "Fills prepared row " + n.id + " (" + pc.emptyLeft + " empty " + pc.prefix + " row" + (pc.emptyLeft === 1 ? "" : "s") + " left) \u2014 its dates are filled in below."
@@ -4142,18 +4280,28 @@ const BRAND_LINKS = [
   ["Etsy", "https://www.etsy.com/your/shops/me/dashboard", "#F1641E", '<path d="M9.5 6.5h13l.5 5h-1.6c-.6-2.2-1.4-3-3.6-3h-3.6v7h3.2c1.5 0 2-.6 2.3-2.2h1.5v6.3h-1.5c-.3-1.7-.8-2.3-2.3-2.3h-3.2v6.4c0 1.4.5 2 2.1 2h2.3c2 0 3.1-1 4-3.6h1.5l-.6 5.4H9.5v-1.4c1.6-.2 2-.6 2-2.2V10c0-1.6-.4-2-2-2.2z" fill="currentColor"/>'],
   ["Printify", "https://printify.com/app/store/products", "#39B75D", '<path d="M9 27V8.5c0-1.4 1.1-2.5 2.5-2.5H17a7.5 7.5 0 0 1 0 15h-3.6V27z" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"/>'],
   ["Canva", "https://www.canva.com/projects", "#7D2AE8", '<circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M20.5 12.2c-.7-1.4-2-2.2-3.6-2.2-3.2 0-5.4 2.8-5.4 6.2 0 3 1.8 5.3 4.6 5.3 1.9 0 3.4-.9 4.4-2.4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>'],
+  ["Cloudflare", "https://dash.cloudflare.com/82725ced954062d2cb0d30912fbd923c/workers-and-pages", "#F38020", '<path d="M9 23h15.5a4.5 4.5 0 0 0 .4-9 7 7 0 0 0-13.4-1.6A5.5 5.5 0 0 0 9 23z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>'],
   ["Make", "https://eu1.make.com/2110125/scenarios", "#6D00CC", '<rect x="5" y="8" width="4.6" height="17" rx="1.6" transform="skewX(-14)" fill="currentColor"/><rect x="13" y="8" width="4.6" height="17" rx="1.6" transform="skewX(-14)" fill="currentColor"/><rect x="21" y="8" width="4.6" height="17" rx="1.6" transform="skewX(-14)" fill="currentColor"/>'],
   ["Facebook", "https://www.facebook.com/1396268276895585", "#1877F2", '<circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M17.6 28.5V18h3.2l.5-3.6h-3.7v-2.3c0-1 .4-1.8 1.9-1.8h1.9V7.2a24 24 0 0 0-2.8-.2c-2.8 0-4.6 1.7-4.6 4.8v2.6h-3V18h3v10.5" fill="currentColor"/>'],
   ["Instagram", "https://www.instagram.com/introverthere.shop/", "#E1306C", '<rect x="4.5" y="4.5" width="23" height="23" rx="7" fill="none" stroke="currentColor" stroke-width="2.8"/><circle cx="16" cy="16" r="5.4" fill="none" stroke="currentColor" stroke-width="2.8"/><circle cx="22.6" cy="9.4" r="1.7" fill="currentColor"/>'],
   ["Pinterest", "https://www.pinterest.com/introverthereshop/", "#E60023", '<circle cx="16" cy="16" r="12.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M14.2 27.6l2.4-9.4M13.6 19.4c-1.4-.7-2-2.2-2-3.8 0-3 2.4-5.4 5.6-5.4 2.9 0 4.8 2 4.8 4.6 0 3.2-1.8 5.6-4.3 5.6-1.3 0-2.2-1-1.9-2.2l1-3.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["Stripe", "https://dashboard.stripe.com/payments", "#635BFF", '<path d="M21 11.2c-1.3-.8-3-1.3-4.7-1.3-2.4 0-4 1.1-4 2.9 0 4 8.6 2.6 8.6 7.6 0 2.5-2.2 4-5.3 4-2 0-4-.6-5.6-1.6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'],
+  ["Postiz", "https://platform.postiz.com/launches", "#7B4BFF", '<path d="M10 27V6h7.5a6.5 6.5 0 0 1 0 13H10" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>'],
+  ["MailerLite", "https://dashboard.mailerlite.com/", "#09C269", '<rect x="4" y="7" width="24" height="18" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M5.5 9.5l10.5 8 10.5-8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["fal.ai", "https://fal.ai/dashboard", "#A855F7", '<path d="M19 5.5c-3.5 0-5.5 1.8-5.5 5.5V27M9 14h11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>'],
+  ["TikTok", "https://www.tiktok.com/@introverthere.shop", "#25F4EE", '<path d="M18 5v15.5a4.5 4.5 0 1 1-4.5-4.5M18 5c.6 3.6 3 6 6.5 6.3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'],
+  ["YouTube", "https://www.youtube.com/@introverthereshop", "#FF0000", '<rect x="3.5" y="7.5" width="25" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M13.5 12v8l7-4z" fill="currentColor"/>'],
+  ["Threads", "https://www.threads.net/@introverthere.shop", "#d8d8d8", '<path d="M21.5 13.5c-.8-3-3-4.5-6-4.5-4 0-6.5 3-6.5 7.5S11.5 24 16 24c3.2 0 5.8-1.8 5.8-4.7 0-2.8-2.4-4.3-5.4-4.3-2.2 0-3.6 1.1-3.6 2.6s1.4 2.4 3 2.4c3.2 0 4.7-2.6 4.7-6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'],
+  ["Bluesky", "https://bsky.app/profile/introverthereshop.bsky.social", "#1185FE", '<path d="M16 15c-2-4-6.5-8-9-8-1.6 0-1.5 2.4-1 5 .6 3 3 4.6 6 4.2-3.6.8-4.5 3.2-2 5.4 3.4 3 5-1.2 6-4.6 1 3.4 2.6 7.6 6 4.6 2.5-2.2 1.6-4.6-2-5.4 3 .4 5.4-1.2 6-4.2.5-2.6.6-5-1-5-2.5 0-7 4-9 8z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>'],
 ];
 // App and site buttons (addresses come from Core's LINKS sheet when present).
 const OWN_LINKS = [
-  ["Introvert Here", /^(own shop|introvert here)/i, "https://introvert-here-shop.mosspit.workers.dev", "#f2f0eb", '<rect x="4" y="4" width="24" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="16" cy="10" r="2.6" fill="currentColor"/><rect x="13.2" y="13.6" width="5.6" height="6.6" rx="1.8" fill="currentColor"/><rect x="13.2" y="18" width="2.4" height="6.5" rx="1.2" fill="currentColor"/><rect x="16.4" y="18" width="2.4" height="6.5" rx="1.2" fill="currentColor"/>'],
+  ["Introvert Here", /^(own shop|introvert here website \(live\)|introvert here)/i, "https://introverthere.com", "#f2f0eb", '<rect x="4" y="4" width="24" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="16" cy="10" r="2.6" fill="currentColor"/><rect x="13.2" y="13.6" width="5.6" height="6.6" rx="1.8" fill="currentColor"/><rect x="13.2" y="18" width="2.4" height="6.5" rx="1.2" fill="currentColor"/><rect x="16.4" y="18" width="2.4" height="6.5" rx="1.2" fill="currentColor"/>'],
   ["Tag Checker", /^tag checker/i, "https://tag-checker.mosspit.workers.dev", "#c9a434", '<path d="M4 6v9.5L17.5 29 29 17.5 15.5 4H6a2 2 0 0 0-2 2z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="10.5" cy="10.5" r="2.4" fill="currentColor"/><path d="M14 18.5l3 3 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'],
   ["Mosspit Studios", /^(studio site|mosspit)/i, "https://mosspit-draft.mosspit.workers.dev", "#f08a4b", '<path d="M16 9.5c-2-2.6-6.2-2.8-8.6-.3-2.8 2.9-2.6 8.6.4 12.8 2.2 3.1 5.4 5 8.2 5s6-1.9 8.2-5c3-4.2 3.2-9.9.4-12.8-2.4-2.5-6.6-2.3-8.6.3z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M16 9.5c.6 4.2.4 9.8-1.2 16.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M16.4 8.6c1.2-3 3.8-4.6 7.4-4.4-1 3.4-3.8 5-7.4 4.4z" fill="currentColor"/><path d="M15.6 9c-.2-1.8-.8-3.2-1.8-4.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'],
   ["Core", /^core\b/i, "https://mosspitstudios-my.sharepoint.com/personal/admin_mosspit_org/_layouts/15/Doc.aspx?sourcedoc=%7BEA717AD9-320A-4722-B604-03270C9D7310%7D&file=001A_INTROVERT_HERE_CORE.xlsx&action=default&mobileredirect=true", "#33c481", '<rect x="4" y="5" width="24" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M4 12h24M4 19h24M13 5v22" fill="none" stroke="currentColor" stroke-width="2.2"/>'],
   ["GitHub", /^code/i, "https://github.com/Mosspit-droid/introvert-here-renderer", "#8b949e", '<path d="M16 4a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 16 4z" fill="currentColor"/>'],
+  ["OneDrive", /^onedrive/i, "https://mosspitstudios-my.sharepoint.com/personal/admin_mosspit_org/_layouts/15/onedrive.aspx", "#0364B8", '<path d="M9 24h15a5 5 0 0 0 .6-10 7 7 0 0 0-13.3-1.8A5.5 5.5 0 0 0 9 24z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>'],
 ];
 
 // Recent AI threads (Claude / ChatGPT). Neither service lets other apps read your chat list, so threads are saved here
@@ -4339,7 +4487,17 @@ async function etsySalesCard(env) {
   const last = log[0];
   return `<div class="card" style="margin-bottom:12px"><b>Sales from Etsy</b> <span class="small">· items sold, and what buyers paid (after discounts, before Etsy's fees)${last ? " · last sale " + esc(when(last.at)) : ""}</span>
 <style>.cr{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.cn{flex:1;font-size:14px}.cv{display:flex;gap:8px;align-items:center}.cv b{font:700 14px var(--display);min-width:40px;text-align:right}.cv small{color:var(--muted)}</style>
-${rows || '<p class="small">No sales recorded yet.</p>'}</div>`;
+${rows || '<p class="small">No sales recorded yet.</p>'}</div>${await siteSalesCard(env)}${await siteViewsCard(env)}${await socialStatsCard(env)}`;
+}
+// Sales from the website (live payments only), next to Etsy's (Barry, 22 Nov).
+async function siteSalesCard(env) {
+  const orders = ((await env.PENDING.get("shop:orders", "json")) || []).filter((o) => o && o.livemode && !["failed", "refunded", "cancelled"].includes(o.status));
+  const now = Date.now(), d30 = now - 30 * 864e5, agg = {};
+  orders.forEach((o) => (o.items || []).forEach((i) => { const c = /^(IH|SH|PC|OS|EX|IP)-/.test(i.code || "") ? i.code.slice(0, 2) : "OTHER", a = (agg[c] ||= { n: 0, n30: 0, gbp: 0 });
+    const q = Number(i.quantity) || 1; a.n += q; a.gbp += (Number(i.amount) || 0) / 100; if ((o.at || 0) >= d30) a.n30 += q; }));
+  const rows = ["IH", "SH", "PC", "OS", "EX", "IP", "OTHER"].filter((c) => agg[c]).map((c) => `<div class="cr"><span class="cn">${esc(COLL_LABEL[c] || "Other")}</span><span class="cv"><b>${agg[c].n30}</b><small>30 days</small><b>${agg[c].n}</b><small>all</small><b>£${agg[c].gbp.toFixed(2)}</b></span></div>`).join("");
+  return `<div class="card" style="margin-bottom:12px"><b>Sales from your website</b> <span class="small">· items sold and what buyers paid${orders[0] ? " · last sale " + esc(when(orders[0].at)) : ""}</span>
+${rows || '<p class="small">No website sales yet. They appear here from launch day.</p>'}</div>`;
 }
 async function statsPage(env, url) {
   const st = await env.PENDING.get("stats", "json");
@@ -4451,6 +4609,9 @@ summary.srow{cursor:pointer}summary.srow::-webkit-details-marker{display:none}
 </style>
 ${brandHeader("Stats", nav)}
 ${await etsySalesCard(env)}
+${await socialCard(env)}
+${await votesCard(env)}
+${await titleTestCard(env)}
 <div class="small">From Etsy and Printify, updated daily at 12:00. Last update ${esc(when(Date.parse(st.at)))}.${baseDays ? "" : " The “recent” column fills in once a few days of history have built up."}</div>
 <h2>Shop totals</h2>
 <div class="stiles">
@@ -4524,6 +4685,7 @@ async function pricingSave(request, env) {
   await env.PENDING.put("pricing", JSON.stringify(cur));
   // Kept apart from "pricing" (which each sync replaces) so the page can show the live update until Make says it's done.
   if (d.reprice) await env.PENDING.put("reprice-status", JSON.stringify({ startedAt: Date.now() }));
+  await scKick(env).catch(() => {});
   return json({ ok: true });
 }
 
@@ -4571,6 +4733,7 @@ ${brandHeader("Pricing", nav)}
   <p class="small" style="margin:0 0 12px">Type an amount in any box and the others work it out.${fx ? " Rates from " + esc(new Date(fx.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })) + "." : " Rates aren't available right now."}</p>
   <div class="fxg">${[["GBP", "£", "UK"], ["USD", "$", "US"], ["EUR", "€", "Europe"], ["CAD", "C$", "Canada"], ["AUD", "A$", "Australia"]].map(([c, sym, where]) => `<label class="fx"><span>${c} <small>${where}</small></span><div><b>${sym}</b><input inputmode="decimal" data-cur="${c}" placeholder="0.00"></div></label>`).join("")}</div>
 </div></div>
+${await sitePricesCard(env, data)}
 <style>
 .fxg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .fx{display:flex;flex-direction:column;gap:6px;font:800 12px var(--display);letter-spacing:.1em;color:var(--muted)}
@@ -4802,7 +4965,10 @@ async function calendarPage(env) {
   ((g && g.sched) || []).forEach((e) => (e.d || []).forEach((d, i) => add(d, { id: e.id, garment: TY[i], stem: e.s || "", edit: editableIds.has(e.id), built: !!(e.b && e.b[i]) })));
   ((g && g.editable) || []).forEach((e) => (e.dates || []).forEach((d, i) => add(d, { id: e.id, garment: TY[i], stem: e.stem || "", edit: true })));
   ((daily && daily.upcoming) || []).forEach((u) => add(u.date, { id: u.gag, garment: u.type, stem: u.title || "", built: !!u.built }));
-  Object.values(ev).forEach((l) => l.forEach((o) => { o.gname = garmentName(o.garment); }));
+  // Each garment also goes on the website SITE_LEAD_DAYS before its Etsy date (Barry, 22 Nov): shown as its own entry.
+  const lead = await siteLead(env);
+  if (lead) ((g && g.sched) || []).forEach((e) => { if (!/^(IH|SH|PC|OS|EX)-/.test(e.id)) return; (e.d || []).forEach((d, i) => add(siteDay(d, lead), { id: e.id, garment: TY[i], stem: e.s || "", site: true, etsy: d, built: !!(e.b && e.b[i]) })); });
+  Object.values(ev).forEach((l) => l.forEach((o) => { o.gname = (o.site ? "on the site · " : "") + garmentName(o.garment); }));
   return shell(`
 ${brandHeader("Calendar")}
 <style>
@@ -4825,7 +4991,7 @@ ${brandHeader("Calendar")}
 <p class="small" style="margin:0 0 10px"><a href="/settings?part=shift">Move a whole range's release dates ›</a></p>
 <div class="calbar"><button class="btn" id="cPrev" type="button">‹</button><h2 id="cTitle"></h2><button class="btn" id="cToday" type="button">Today</button><button class="btn" id="cNext" type="button">›</button></div>
 <div class="calgrid" id="cGrid"></div>
-<div class="legend"><span><i style="background:var(--ih)"></i>Introvert Here</span><span><i style="background:var(--sh)"></i>SHHH.</span><span><i style="background:var(--pc)"></i>Per Contract</span><span><i style="background:var(--os)"></i>Off The Shelf</span><span><i style="background:#ff9a5c"></i>Sales date</span><span><i style="background:#9fc6ef"></i>Seasonal tags</span></div>
+<div class="legend"><span><i style="background:var(--ih)"></i>Introvert Here</span><span><i style="background:var(--sh)"></i>SHHH.</span><span><i style="background:var(--pc)"></i>Per Contract</span><span><i style="background:var(--os)"></i>Off The Shelf</span><span><i style="background:#ff9a5c"></i>Sales date</span><span><i style="background:#9fc6ef"></i>Seasonal tags</span><span><i style="background:var(--muted);border-radius:2px;opacity:.7"></i>Square = goes on the website (${lead} days before Etsy)</span></div>
 <div class="cdet card" id="cDet"></div>
 <script>
 (function () {
@@ -4877,7 +5043,7 @@ ${brandHeader("Calendar")}
     for (var i = 0; i < 42; i++) { var d = add(start, i), k = iso(d), it = items(k), rows = [];
       if (i >= 35 && d.getMonth() !== cur.getMonth()) break;
       it.oth.forEach(function (o) { rows.push('<div class="cr ' + (o.hol ? "hol" : "sea") + '"><i style="background:' + (o.hol ? "#ff9a5c" : "#9fc6ef") + '"></i><span>' + h(o.t) + "</span></div>"); });
-      it.rel.forEach(function (o) { rows.push('<div class="cr"><i style="background:' + (COL[o.id.slice(0, 2)] || "var(--muted)") + '"></i><span>' + h(o.id) + " " + h(o.gname) + "</span></div>"); });
+      it.rel.forEach(function (o) { rows.push('<div class="cr"' + (o.site ? ' style="opacity:.7"' : '') + '><i style="background:' + (COL[o.id.slice(0, 2)] || "var(--muted)") + (o.site ? ';border-radius:2px' : '') + '"></i><span>' + h(o.id) + " " + h(o.gname) + "</span></div>"); });
       var shown = rows.slice(0, 4).join("") + (rows.length > 4 ? '<div class="cr more">+' + (rows.length - 4) + " more</div>" : "");
       html += '<button type="button" class="cday' + (d.getMonth() !== cur.getMonth() ? " out" : "") + (k === iso(now) ? " today" : "") + (k === sel ? " sel" : "") + '" data-d="' + k + '"><span class="dn">' + d.getDate() + '</span><span class="crs">' + shown + "</span></button>"; }
     document.getElementById("cGrid").innerHTML = html; det();
@@ -4886,7 +5052,7 @@ ${brandHeader("Calendar")}
     var out = '<h3>' + d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + "</h3>";
     it.oth.forEach(function (o) { out += '<div class="ditem ' + (o.hol ? "hol" : "sea") + '"><i style="background:' + (o.hol ? "#ff9a5c" : "#9fc6ef") + '"></i><div><b>' + h(o.t) + "</b>" + (o.n ? '<div class="small">' + h(o.n) + "</div>" : "") + "</div></div>"; });
     it.rel.forEach(function (o) { var href = o.edit ? "/gags?edit=" + encodeURIComponent(o.id) : "/gag/" + encodeURIComponent(o.id);
-      out += '<a class="ditem" href="' + href + '"><i style="background:' + (COL[o.id.slice(0, 2)] || "var(--muted)") + '"></i><div><b>' + h(o.id) + " · " + h(o.gname) + "</b><div class=\\"small\\">" + h(o.stem) + "</div></div><span class=\\"small\\">" + (o.built ? "Built ✓" : o.edit ? "Tap to edit" : "") + "</span></a>"; });
+      out += '<a class="ditem" href="' + href + '"><i style="background:' + (COL[o.id.slice(0, 2)] || "var(--muted)") + '"></i><div><b>' + h(o.id) + " · " + h(o.gname) + "</b><div class=\\"small\\">" + h(o.stem) + (o.site ? " · on Etsy " + h(o.etsy) : "") + "</div></div><span class=\\"small\\">" + (o.built ? "Built ✓" : o.edit ? "Tap to edit" : "") + "</span></a>"; });
     if (!it.oth.length && !it.rel.length) out += '<p class="small">Nothing on this day.</p>';
     document.getElementById("cDet").innerHTML = out; }
   document.getElementById("cGrid").addEventListener("click", function (e) { var b = e.target.closest("[data-d]"); if (!b) return; sel = b.dataset.d; draw(); if (window.innerWidth < 700) document.getElementById("cDet").scrollIntoView({ behavior: "smooth" }); });
@@ -4954,6 +5120,7 @@ async function starsApi(request, env) {
   if (!/^[A-Z]{2}-\d{5}$/.test(id)) return json({ error: "Bad gag ID" }, 400);
   if (n >= 1 && n <= 5) M[id] = n; else delete M[id];
   await env.PENDING.put(STARS_KEY, JSON.stringify(M));
+  await gagFlagSet(env, id, { STARS: n >= 1 && n <= 5 ? n : "" }).catch(() => {});
   return json({ ok: true });
 }
 
@@ -5142,7 +5309,7 @@ const ipSplit = (t) => String(t || "").split("|").map((x) => x.trim()).filter(Bo
 function ipColLetter(n) { let s = ""; n += 1; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 // The name adds exactly £3 to the price the buyer sees (Core prices are before VAT; Etsy adds 20%). Adding whole
 // pounds after VAT keeps the .99 ending on every garment and size, which a fixed amount before VAT can't.
-function ipPrice(net) { const gross = Math.round(Math.round(net * 100) * 1.2) + IP.surchargeGross * 100; return Math.round(gross / 1.2) / 100; }
+function ipPrice(net, charge) { const c = charge === undefined || charge === "" || isNaN(Number(charge)) ? IP.surchargeGross : Number(charge); const gross = Math.round(Math.round(net * 100) * 1.2) + Math.round(c * 100); return Math.round(gross / 1.2) / 100; }
 async function ipBuildDraft(env, gagId, type, reuseId) {
   const [G, R, T, X, C, P] = await Promise.all(["GAGS_TABLE", "PRODUCT_RULES", "GAG_TAGS", "ETSY_TAXONOMY_PROPERTY_IDS", "COLOUR_PROFILES_TABLE", "TAG_POOL"].map((n) => coreTable(env, n)));
   const gi = G.rows.findIndex((r) => r[0] === gagId); if (gi < 0) throw new Error(gagId + " isn't in Core.");
@@ -5190,13 +5357,14 @@ async function ipBuildDraft(env, gagId, type, reuseId) {
   // Colours (this garment's profile) x sizes; 3XL on sweatshirts/hoodies only in Black or Navy (Global Fulfillment).
   const prof = C.rows.find((r) => r[0] === rv("COLOUR_PROFILE")); const colours = ipSplit(String(prof ? prof[1] : "").replace(/,\s*/g, "|"));
   const sizes = rv("SIZES").split(/,\s*/).filter((z) => z && z !== "4XL" && z !== "5XL");
-  const base = ipPrice(Number(rv("PRICE_GBP"))), ext = { "2XL": Number(rv("PRICE_EXTRA_2XL_GBP")) || 0, "3XL": Number(rv("PRICE_EXTRA_3XL_GBP")) || 0 };
+  const charge = rv("NAME_CHARGE_GBP");   // the name charge is in Core (PRODUCT_RULES, In Person rows)
+  const base = ipPrice(Number(rv("PRICE_GBP")), charge), ext = { "2XL": Number(rv("PRICE_EXTRA_2XL_GBP")) || 0, "3XL": Number(rv("PRICE_EXTRA_3XL_GBP")) || 0 };
   const products = [];
   // Etsy wants every colour x size in the grid, so a 3XL we can't make is listed but switched off. SKUs max 32 characters.
   const short = { "T-SHIRT": "T", "LONG-SLEEVE": "LS", SWEATSHIRT: "SW", HOODIE: "HD" }[type] || type;
   colours.forEach((c) => sizes.forEach((z) => { const off = (type === "SWEATSHIRT" || type === "HOODIE") && z === "3XL" && !["Black", "Navy"].includes(c);
     products.push({ sku: (gagId + "-" + short + "-" + c.toUpperCase().replace(/\s+/g, "") + "-" + z).slice(0, 32), property_values: [{ property_id: 513, property_name: "Clothing sizes", values: [z] }, { property_id: 514, property_name: "Gildan Colors", values: [c] }],
-      offerings: [{ price: ipPrice(Number(rv("PRICE_GBP")) + (ext[z] || 0)), quantity: 999, is_enabled: !off, readiness_state_id: IP.readiness }] }); }));
+      offerings: [{ price: ipPrice(Number(rv("PRICE_GBP")) + (ext[z] || 0), charge), quantity: 999, is_enabled: !off, readiness_state_id: IP.readiness }] }); }));
   if (!products.length) throw new Error("No colours or sizes for In Person " + type + ".");
   // 1. the draft listing
   const form = { quantity: 1, title, description, price: base.toFixed(2), who_made: "someone_else", when_made: "made_to_order", taxonomy_id: rv("ETSY_TAXONOMY_ID"), shipping_profile_id: rv("SHIPPING_PROFILE_ID") || rv("ASSIGN_SHIPPING_PROFILE"),
@@ -5210,7 +5378,7 @@ async function ipBuildDraft(env, gagId, type, reuseId) {
   for (const [name, p] of Object.entries(props)) await etsyTool(env, "/shops/" + IP.shop + "/listings/" + lid + "/properties/" + p.id, "PUT", null, null, p.ids.map((v) => "value_ids[]=" + v).join("&") + "&" + p.vals.map((v) => "values[]=" + encodeURIComponent(v)).join("&"));
   if (props["Material multi"]) await etsyTool(env, "/shops/" + IP.shop + "/listings/" + lid, "PATCH", null, null, props["Material multi"].vals.map((v) => "materials[]=" + encodeURIComponent(v)).join("&"));
   const num = Number(gagId.split("-")[1]) || 1;
-  return { listingId: lid, title, gagId, type, sample: IP.names[((num - 1) * 4 + Math.max(0, ["T-SHIRT", "LONG-SLEEVE", "SWEATSHIRT", "HOODIE"].indexOf(type))) % IP.names.length], hero: IP.hero[(num - 1) % IP.hero.length], colours, mockupTpl: rv("CANVA_PROJECT_CODE"), gagText: text, slots: [rv("VIDEO_SLOT1_POSITION"), rv("VIDEO_SLOT2_POSITION")] };
+  return { listingId: lid, title, gagId, type, sample: (await ipNames(env))[((num - 1) * 4 + Math.max(0, ["T-SHIRT", "LONG-SLEEVE", "SWEATSHIRT", "HOODIE"].indexOf(type))) % (await ipNames(env)).length], hero: IP.hero[(num - 1) % IP.hero.length], colours, mockupTpl: rv("CANVA_PROJECT_CODE"), gagText: text, slots: [rv("VIDEO_SLOT1_POSITION"), rv("VIDEO_SLOT2_POSITION")] };
 }
 // Photo order for an In Person listing: the builder's rules (one colour of each picture, lead colour first), but with
 // no Printify mockup in slot 2, so the ranks run 1, 2, 3... The lead colour takes turns by gag number; a garment that
@@ -5236,7 +5404,7 @@ function ipPlan(pages, heroWanted) {
 async function ipImagesStart(env, d) {
   const token = env.SECRETS && (await env.SECRETS.get("make_token")); if (!token) throw new Error("The app has no Make key.");
   const M = await coreTable(env, "MOCKUP_PAGES");
-  const pages = M.rows.filter((r) => r[0] === "IN PERSON" && r[1] === d.type).map((r) => ({ position: Number(r[2]), page_name: String(r[3]) }));
+  const pages = M.rows.filter((r) => r[0] === "IN PERSON" && r[1] === d.type && !/_BLANK$/i.test(String(r[3]))).map((r) => ({ position: Number(r[2]), page_name: String(r[3]) }));   // _BLANK pages are for the site's name preview, never Etsy
   if (!pages.length) throw new Error("No In Person " + d.type + " mockup pages in Core.");
   const plan = ipPlan(pages, d.hero), ref = crypto.randomUUID(), code = d.gagId + "-" + d.type;
   const text = d.gagText.replace(/\[NAME\]/gi, d.sample);
@@ -5278,29 +5446,74 @@ async function ipImagesResult(request, env) {
   await notify(env, "", "In Person draft ready: " + job.title, images.length + " photos with the sample name " + job.sample + ". The video comes to Approvals next.", "white_check_mark");
   return json({ ok: true });
 }
-// In Person listing, when Barry chooses (Barry, 18 Nov: ad hoc, not a weekly schedule). He taps "List it" on an In Person
-// gag in the gag tool; the app builds all four garments as Etsy drafts, one after another (each needs its own Make
-// mockup run). They land in Approvals like any other listing; nothing goes live until Barry approves.
+// In Person releases (Barry, 20 Nov): each garment has a release date in Core's GAGS (columns T-SHIRT..HOODIE), one
+// listing every second Monday so the range ends the same week as the others (May 2034). On its date the app builds that
+// garment as an Etsy draft; "List it" in the gag tool brings a whole gag forward. One garment is built at a time (each
+// needs its own Make mockup run); the queue lives in KV "ip-weekly" as "GAG|TYPE" entries.
 const IP_WEEK_TYPES = ["T-SHIRT", "LONG-SLEEVE", "SWEATSHIRT", "HOODIE"];
+const ipXlDay = (v) => { const n = Number(v); return n > 30000 ? new Date(Date.UTC(1899, 11, 30) + n * 864e5).toISOString().slice(0, 10) : (/^\d{4}-\d\d-\d\d/.test(String(v || "")) ? String(v).slice(0, 10) : ""); };
+async function ipQueueAdd(env, entries, why) {
+  const st = (await env.PENDING.get("ip-weekly", "json")) || {};
+  const q = st.status === "building" ? (st.queue || []) : [], inFlight = st.status === "building" && st.cur ? [st.cur] : [];
+  const add = entries.filter((e) => !q.includes(e) && !inFlight.includes(e));
+  if (!add.length) return 0;
+  const nst = st.status === "building" ? st : { at: Date.now(), queue: [], done: [], status: "building", why };
+  nst.queue = q.concat(add); if (st.status !== "building") nst.why = why;
+  await env.PENDING.put("ip-weekly", JSON.stringify(nst));
+  return add.length;
+}
 async function ipListStart(env, gagId) {
-  const cur = (await env.PENDING.get("ip-weekly", "json")) || {};
-  if (cur.status === "building" && Date.now() - (cur.at || 0) < 2 * 3600e3) throw new Error(cur.gagId + " is still being built. Wait for it to finish (about 10 minutes).");
-  const map = await ipListingMap(env, true);
-  if (Object.values(map).some((x) => x.gagId === gagId)) throw new Error(gagId + " is already listed.");
+  const map = await ipListingMap(env, true), have = new Set(Object.values(map).map((x) => x.code));
   const G = await coreTable(env, "GAGS_TABLE"), g = G.rows.find((r) => r[G.col("GAG_ID")] === gagId);
   if (!g) throw new Error("Core has no gag " + gagId + ". If you've just saved it, wait a minute and try again.");
   if ((String(g[G.col("GAG_TEXT")] || "").match(/\[NAME\]/gi) || []).length !== 1) throw new Error(gagId + " needs [NAME] in it exactly once.");
-  const st = { gagId, at: Date.now(), queue: IP_WEEK_TYPES.slice(), done: [], status: "building" };
-  await env.PENDING.put("ip-weekly", JSON.stringify(st));
+  const todo = IP_WEEK_TYPES.filter((t) => !have.has(gagId + "-" + t)).map((t) => gagId + "|" + t);
+  if (!todo.length) throw new Error(gagId + " is already listed in all four garments.");
+  const failed = (await env.PENDING.get("ip-failed", "json")) || [];
+  if (failed.some((e) => e.startsWith(gagId + "|"))) await env.PENDING.put("ip-failed", JSON.stringify(failed.filter((e) => !e.startsWith(gagId + "|"))));
+  const n = await ipQueueAdd(env, todo, "List it: " + gagId);
+  if (!n) throw new Error(gagId + " is already being built.");
   await ipWeeklyTick(env);
-  return st;
+  return { ok: true, queued: n };
+}
+// Hourly: queue any In Person garment whose release date has come and that isn't listed yet. A due date with no gag
+// written in its space gets one alert, like the other ranges' "no gag for this slot".
+async function ipReleaseTick(env) {
+  const last = Number((await env.PENDING.get("ip-release-at")) || 0), now = Date.now();
+  if (now - last < 3600e3) return;
+  await env.PENDING.put("ip-release-at", String(now));
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const [G, map] = await Promise.all([coreTable(env, "GAGS_TABLE"), ipListingMap(env, true)]);
+  const have = new Set(Object.values(map).map((x) => x.code)), due = [], empty = [], failed = (await env.PENDING.get("ip-failed", "json")) || [];   // a failed garment waits for List it, not an hourly retry
+  for (const r of G.rows) {
+    const id = String(r[G.col("GAG_ID")] || ""); if (!/^IP-\d{5}$/.test(id)) continue;
+    const text = String(r[G.col("GAG_TEXT")] || "");
+    for (const t of IP_WEEK_TYPES) {
+      const d = ipXlDay(r[G.col(t)]); if (!d || d > today || have.has(id + "-" + t)) continue;
+      if (!text.trim()) { empty.push(id + " " + t.toLowerCase() + " (" + d + ")"); continue; }
+      if ((text.match(/\[NAME\]/gi) || []).length !== 1) { empty.push(id + ": needs [NAME] once"); continue; }
+      if (!failed.includes(id + "|" + t)) due.push(id + "|" + t);
+    }
+  }
+  if (due.length) await ipQueueAdd(env, due, "Release dates");
+  if (empty.length) {
+    const seen = (await env.PENDING.get("ip-empty-alerted", "json")) || [], fresh = empty.filter((e) => !seen.includes(e));
+    if (fresh.length) {
+      const alerts = await loadAlerts(env);
+      alerts.unshift({ id: crypto.randomUUID(), at: now, source: "app", link: "/gags", title: "In Person: no gag written for a release date", body: fresh.join(", ") + ". Write an In Person gag in the gag tool; it takes the next free space." });
+      await saveAlerts(env, alerts); await env.PENDING.put("ip-empty-alerted", JSON.stringify(seen.concat(fresh).slice(-200)));
+      await notify(env, "", "In Person gag needed", "A release date has come with no gag written. Write one in the gag tool.", "warning");
+    }
+  }
 }
 async function ipGagsList(env) {
   const [G, map] = await Promise.all([coreTable(env, "GAGS_TABLE"), ipListingMap(env, true)]);
-  const listed = new Set(Object.values(map).map((x) => x.gagId)), st = (await env.PENDING.get("ip-weekly", "json")) || {};
-  const sc = G.col("TITLE_STEM");
-  return G.rows.filter((r) => /^IP-\d+$/.test(String(r[G.col("GAG_ID")] || ""))).map((r) => { const id = String(r[G.col("GAG_ID")]);
-    return { id, stem: sc >= 0 ? String(r[sc] || "") : "", text: String(r[G.col("GAG_TEXT")] || ""), listed: listed.has(id), building: st.status === "building" && st.gagId === id }; })
+  const have = new Set(Object.values(map).map((x) => x.code)), st = (await env.PENDING.get("ip-weekly", "json")) || {};
+  const sc = G.col("TITLE_STEM"), busy = st.status === "building" ? (st.queue || []).concat(st.cur ? [st.cur] : []) : [];
+  return G.rows.filter((r) => /^IP-\d+$/.test(String(r[G.col("GAG_ID")] || "")) && String(r[G.col("GAG_TEXT")] || "").trim()).map((r) => { const id = String(r[G.col("GAG_ID")]);
+    const n = IP_WEEK_TYPES.filter((t) => have.has(id + "-" + t)).length;
+    const next = IP_WEEK_TYPES.filter((t) => !have.has(id + "-" + t)).map((t) => ipXlDay(r[G.col(t)])).filter(Boolean).sort()[0] || "";
+    return { id, stem: sc >= 0 ? String(r[sc] || "") : "", text: String(r[G.col("GAG_TEXT")] || ""), listed: n === 4, listedN: n, next, building: busy.some((e) => e.startsWith(id + "|")) }; })
     .sort((a, b) => b.id.localeCompare(a.id));
 }
 async function ipWeeklyTick(env) {
@@ -5309,25 +5522,29 @@ async function ipWeeklyTick(env) {
   if (st.ref) {   // a garment's photos are being made
     const j = await env.PENDING.get("ipjob:" + st.ref, "json");
     if (j && j.status === "photos" && Date.now() - j.at < 30 * 60e3) return;
-    st.done.push({ type: st.cur, listingId: st.listingId, ok: !!(j && j.status === "done"), msg: j && j.msg || (j && j.status === "photos" ? "Photos took too long." : "") });
+    st.done.push({ code: st.cur, listingId: st.listingId, ok: !!(j && j.status === "done"), msg: j && j.msg || (j && j.status === "photos" ? "Photos took too long." : "") });
     delete st.ref; delete st.cur; delete st.listingId;
   }
-  const type = st.queue.shift();
-  if (!type) {
+  let entry = (st.queue || []).shift();
+  if (entry && !entry.includes("|")) entry = st.gagId + "|" + entry;   // an older queue of bare garment names
+  if (!entry) {
     st.status = "finished"; await env.PENDING.put("ip-weekly", JSON.stringify(st));
     const bad = st.done.filter((x) => !x.ok);
+    if (bad.length) { const f = (await env.PENDING.get("ip-failed", "json")) || []; await env.PENDING.put("ip-failed", JSON.stringify([...new Set(f.concat(bad.map((x) => x.code).filter(Boolean)))].slice(-100))); }
+    const good = st.done.filter((x) => x.ok).map((x) => String(x.code || "").replace("|", " ").toLowerCase());
     const alerts = await loadAlerts(env);
-    alerts.unshift({ id: crypto.randomUUID(), at: Date.now(), source: "app", link: "/approvals", title: "In Person " + st.gagId + " listed",
-      body: bad.length ? (st.done.length - bad.length) + " of 4 garments built. Not done: " + bad.map((x) => x.type + (x.msg ? " (" + x.msg + ")" : "")).join(", ") + ". Ask Claude to finish them." : "All 4 garments are Etsy drafts. Their videos come to Approvals next." });
+    alerts.unshift({ id: crypto.randomUUID(), at: Date.now(), source: "app", link: "/approvals", title: "In Person listed: " + (good.join(", ") || "nothing"),
+      body: (good.length ? "Etsy draft" + (good.length === 1 ? "" : "s") + " made; the video" + (good.length === 1 ? "" : "s") + " come to Approvals next." : "") + (bad.length ? " Not done: " + bad.map((x) => String(x.code || "").replace("|", " ") + (x.msg ? " (" + x.msg + ")" : "")).join(", ") + ". Tap List it on the gag in the gag tool to try again, or ask Claude." : "") });
     await saveAlerts(env, alerts);
-    await notify(env, "", "In Person " + st.gagId + (bad.length ? ": " + bad.length + " garment(s) need a look" : " is built"), bad.length ? "Check Alerts." : "All 4 garments are drafts. Videos to approve next.", bad.length ? "warning" : "white_check_mark");
+    await notify(env, "", bad.length ? "In Person: " + bad.length + " garment(s) need a look" : "In Person listed: " + good.join(", "), bad.length ? "Check Alerts." : "Draft ready. The video comes to Approvals next.", bad.length ? "warning" : "white_check_mark");
     return;
   }
+  const [gagId, type] = entry.split("|");
   try {
-    const dr = await ipBuildDraft(env, st.gagId, type);
+    const dr = await ipBuildDraft(env, gagId, type);
     const job = await ipImagesStart(env, dr);
-    st.cur = type; st.ref = job.ref; st.listingId = dr.listingId;
-  } catch (e) { st.done.push({ type, ok: false, msg: String(e.message || e).slice(0, 160) }); }
+    st.cur = entry; st.ref = job.ref; st.listingId = dr.listingId;
+  } catch (e) { st.done.push({ code: entry, ok: false, msg: String(e.message || e).slice(0, 160) }); }
   await env.PENDING.put("ip-weekly", JSON.stringify(st));
 }
 
@@ -5350,6 +5567,7 @@ async function pfyTool(env, path, method = "GET", body) {
 async function ipoGet(env, ref) { return env.PENDING.get("ipo:" + ref, "json"); }
 async function ipoPut(env, o) {
   o.upd = Date.now(); await env.PENDING.put("ipo:" + o.ref, JSON.stringify(o));
+  const orow = ipoOrderRow(o); if (orow) await orderLog(env, [orow]).catch(() => {});
   // Real orders still needing Barry (check / problem / print being made) show on the dashboard's Orders count.
   const open = (await env.PENDING.get("ipo-open", "json")) || {}, was = JSON.stringify(open);
   if (!o.test && ["check", "problem", "printing"].includes(o.status)) open[o.ref] = o.status; else delete open[o.ref];
@@ -5397,6 +5615,54 @@ async function ipOrderWatch(env) {
   }
   await ipTrackTick(env);
 }
+// Social stats twice a day: Make 8710118 reads Instagram and Facebook (read-only) and posts back to /api/social-result.
+async function socialTick(env) {
+  const last = Number((await env.PENDING.get("social-tick")) || 0), now = Date.now();
+  if (now - last < 12 * 3600e3) return;
+  await env.PENDING.put("social-tick", String(now));
+  const token = env.SECRETS && (await env.SECRETS.get("make_token")); if (!token) return;
+  await fetch(MAKE_API + "/scenarios/8710118/run", { method: "POST", headers: { Authorization: "Token " + token, "Content-Type": "application/json" }, body: JSON.stringify({ responsive: false, data: {} }) });
+}
+// The site's "Vote on the next gag" page (Barry, 21 Nov): the next gags due out on the regular schedule, soonest first,
+// written to KV "shop:upcoming" each time the app reads Core. In Person and Exclusive have no weekly slot, so they're left out,
+// as is any gag with a garment already built. The site drops any whose date has passed and shows the first three.
+// A garment goes on the site SITE_LEAD_DAYS (Core APP_SETTINGS, 28) before its Etsy date.
+const siteDay = (etsyDay, lead) => etsyDay ? new Date(Date.parse(etsyDay + "T12:00:00Z") - (lead || 0) * 864e5).toISOString().slice(0, 10) : "";
+async function siteLead(env) { const S = await coreSettings(env); return S.siteLead === undefined ? 28 : S.siteLead; }
+async function shopUpcomingPut(env, data) {
+  const today = new Date().toISOString().slice(0, 10), text = {}, lead = await siteLead(env);   // "due" = when it reaches the site
+  (data.all || []).forEach((g) => { text[g.id] = g.text; });
+  const list = (data.sched || []).filter((g) => /^(IH|SH|PC|OS)-\d+$/.test(g.id) && !(g.b || []).some(Boolean) && text[g.id])
+    .map((g) => ({ id: g.id, coll: g.id.slice(0, 2), title: g.s || "", due: siteDay((g.d || []).filter(Boolean).sort()[0] || "", lead), text: text[g.id] }))
+    .filter((g) => g.due && g.due >= today).sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id)).slice(0, 6);
+  if (list.length) await env.PENDING.put("shop:upcoming", JSON.stringify(list));
+}
+// Votes from the site's vote page (KV "shop:votes": {"<three ids joined with +>": {id: count}}); never shown on the site.
+async function votesCard(env) {
+  const V = (await env.PENDING.get("shop:votes", "json")) || {}, G = (await env.PENDING.get("gags", "json")) || {}, stem = {};
+  (G.sched || []).forEach((g) => { stem[g.id] = g.s; });
+  const rounds = Object.entries(V).filter(([, c]) => c && typeof c === "object").reverse().slice(0, 3);
+  const body = rounds.length ? rounds.map(([k, c]) => { const tot = Object.values(c).reduce((a, b) => a + (Number(b) || 0), 0);
+    return k.split("+").map((id) => `<div class="cr"><span class="cn">${esc(id)}${stem[id] ? " · " + esc(stem[id]) : ""}</span><span class="cv"><b>${Number(c[id]) || 0}</b>${tot ? ` <span class="small">(${Math.round((Number(c[id]) || 0) / tot * 100)}%)</span>` : ""}</span></div>`).join(""); }).join('<div style="height:8px"></div>')
+    : `<div class="small" style="margin-top:6px">No votes yet. They appear here once the site's vote page is live.</div>`;
+  return `<div class="card" style="margin-bottom:12px"><b>Site votes: next gag</b> <span class="small">· only you see these</span>${body}</div>`;
+}
+async function socialCard(env) {
+  const S = await env.PENDING.get("social", "json"), H = (await env.PENDING.get("social-hist", "json")) || {};
+  if (!S) return `<div class="card small" style="margin-bottom:12px">Social stats arrive within 12 hours (Instagram and Facebook, read twice a day).</div>`;
+  const days = Object.keys(H).sort(), now = days[days.length - 1], weekAgo = days.filter((d) => d <= new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)).pop() || days[0];
+  const diff = (k) => { const a = H[weekAgo] && H[weekAgo][k], b = H[now] && H[now][k]; return a == null || b == null || weekAgo === now ? "" : ` <span class="small">(${b - a >= 0 ? "+" : ""}${b - a} this week)</span>`; };
+  const fbF = S.fbFollowers != null ? S.fbFollowers : S.fbFans;
+  const nice = (iso) => { const t = Date.parse(iso); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+  const igRows = S.ig.slice(0, 8).map((p) => `<div class="cr"><span class="cn"><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(nice(p.at))} · ${esc((p.text || p.type || "Post").slice(0, 60))}</a></span><span class="cv"><b>♥ ${p.likes}</b><b>💬 ${p.comments}</b></span></div>`).join("");
+  const fbRows = S.fb.slice(0, 6).map((p) => `<div class="cr"><span class="cn"><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(nice(p.at))} · ${esc((p.text || "Post").slice(0, 60))}</a></span><span class="cv"><b>👍 ${p.reactions}</b></span></div>`).join("");
+  return `<div class="card" style="margin-bottom:12px"><b>Social</b> <span class="small">· read ${esc(when(S.at))}</span>
+<style>.cr{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.cn{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cv{display:flex;gap:10px;align-items:center;flex:none}.cv b{font:700 13px var(--display)}</style>
+<div class="cr"><span class="cn">Instagram followers</span><span class="cv"><b>${S.igFollowers == null ? "—" : S.igFollowers}</b>${diff("ig")}</span></div>
+<div class="cr"><span class="cn">Facebook followers</span><span class="cv"><b>${fbF == null ? "—" : fbF}</b>${diff("fb")}</span></div>
+${igRows ? `<div class="small" style="margin-top:10px"><b>Latest Instagram posts</b></div>${igRows}` : ""}
+${fbRows ? `<div class="small" style="margin-top:10px"><b>Latest Facebook posts</b></div>${fbRows}` : ""}</div>`;
+}
 // GitHub check (every 6 hours): renders are free and unlimited only while the renderer repo is public.
 const GH_REPO = "Mosspit-droid/introvert-here-renderer";
 async function githubCheck(env) {
@@ -5440,6 +5706,8 @@ async function salesNote(env, receipts) {
     // Each item's share of what the buyer actually paid, after any shop discount.
     const tp = rc.total_price && rc.total_price.amount, sub = rc.subtotal && rc.subtotal.amount, f = tp && sub != null ? sub / tp : 1;
     const items = (rc.transactions || []).map((t) => ({ code: codeOf[String(t.listing_id)] || "", title: String(t.title || "").split(" | ")[0], qty: t.quantity || 1, price: t.price ? Math.round(t.price.amount / (t.price.divisor || 100) * f * 100) / 100 : 0 }));
+    await orderLog(env, (rc.transactions || []).map((t, k) => ({ ORDER_DATE: new Date((rc.created_timestamp || rc.create_timestamp || 0) * 1000).toISOString().slice(0, 10), SOURCE: "ETSY",
+      ORDER_REF: id + "-" + t.transaction_id, PRODUCT_CODE: items[k].code, ITEM: items[k].title, QTY: items[k].qty, AMOUNT_GBP: items[k].price, STATUS: rc.is_shipped ? "Posted" : "Paid" }))).catch(() => {});
     log.unshift({ id, at: (rc.created_timestamp || rc.create_timestamp || 0) * 1000, total: rc.grandtotal ? rc.grandtotal.amount / (rc.grandtotal.divisor || 100) : 0, country: rc.country_iso || "", items });
     if (first) continue;   // the first check only learns the orders that already exist
     const what = items.map((i) => (i.qty > 1 ? i.qty + " × " : "") + i.title).join(", ");
@@ -5449,6 +5717,32 @@ async function salesNote(env, receipts) {
     await notify(env, "", "New sale! " + money(rc.grandtotal), what + (rc.country_iso ? " · to " + rc.country_iso : ""), "tada");
   }
   if (added || first) { S.ids = S.ids.slice(-500); await env.PENDING.put("sales-seen", JSON.stringify(S)); await env.PENDING.put("etsy-sales", JSON.stringify(log.slice(0, 1000))); }
+}
+// In Person orders from the site (Barry, 21 Nov): the shop worker records each paid checkout in KV "shop:order:<session>"
+// and "shop:orders"; an In Person line there ("personal": code, name, colour, size, quantity) joins the same queue as an
+// Etsy order: print made with the name, Barry checks it, then it goes to Printify. Each line's status follows its order.
+async function shopIpTick(env) {
+  const list = (await env.PENDING.get("shop:orders", "json")) || [];
+  const recs = list.filter((r) => r && r.session && Array.isArray(r.personal) && r.personal.some((l) => !["shipped", "done", "cancelled"].includes(l.status)) && Date.now() - (r.at || 0) < 60 * 864e5);
+  if (!recs.length) return;
+  const map = Object.values(await ipListingMap(env)), changed = {};
+  for (const r of recs) for (let i = 0; i < r.personal.length; i++) {
+    const l = r.personal[i], ref = "site-" + r.session.slice(-14) + "-" + (i + 1);
+    let o = await ipoGet(env, ref);
+    if (!o) {
+      const m = String(l.code || "").match(/^(IP-\d+)-(.+)$/), hit = m && (map.find((x) => x.code === l.code) || { code: l.code, gagId: m[1], type: m[2] });
+      if (!hit) { if (l.status !== "problem") { l.status = "problem"; changed[r.session] = r; } continue; }
+      o = { ref, source: "site", session: r.session, test: !r.livemode, receipt: r.session, txn: "", listingId: "", ...hit, nameRaw: l.name, colour: l.colour, size: l.size, qty: l.quantity || 1,
+        ship: r.ship || { name: r.name, email: r.email || "" }, note: "Site order" + (r.livemode ? "" : " (test payment)") };
+      await ipoNew(env, o); o = await ipoGet(env, ref);
+    }
+    const st = o ? o.status : "waiting";
+    if (l.status !== st || l.ipo !== ref) { l.status = st; l.ipo = ref; if (o && o.tracking) l.tracking = o.tracking; changed[r.session] = r; }
+  }
+  const keys = Object.keys(changed); if (!keys.length) return;
+  for (const k of keys) await env.PENDING.put("shop:order:" + k, JSON.stringify(changed[k]));
+  const fresh = (await env.PENDING.get("shop:orders", "json")) || [];   // re-read: the shop may have added an order meanwhile
+  await env.PENDING.put("shop:orders", JSON.stringify(fresh.map((r) => (r && changed[r.session]) ? { ...r, personal: changed[r.session].personal } : r)));
 }
 async function ipoNew(env, o) {
   o.at = Date.now(); o.name = String(o.nameRaw || "").toUpperCase().replace(/\s+/g, " ").trim();
@@ -5501,9 +5795,10 @@ async function ipoPlace(env, o) {
   // Printify fetches the full-size print from Canva's download link, which only lasts about a day.
   if (!o.printAt || Date.now() - o.printAt > 20 * 3600e3) throw new Error("The print file is over 20 hours old and its download link has run out. Press Remake print, then send it.");
   const vid = await ipoVariant(env, o), parts = String(o.ship.name || "Buyer").trim().split(/\s+/);
-  const body = { external_id: "etsy-" + o.ref + (o.test ? "-test-" + Date.now() : ""), label: o.code + " " + o.name + (o.test ? " (TEST)" : ""),
+  const site = o.source === "site";
+  const body = { external_id: (site ? "" : "etsy-") + o.ref + (o.test ? "-test-" + Date.now() : ""), label: o.code + " " + o.name + (site ? " (site)" : "") + (o.test ? " (TEST)" : ""),
     line_items: [{ blueprint_id: o.blueprint, print_provider_id: o.provider, variant_id: vid, quantity: Number(o.qty) || 1, print_areas: Object.assign({ front: [{ src: o.printUrl, x: 0.5, y: 0.5, scale: 1, angle: 0 }] }, o.printUrl2 ? { back: [{ src: o.printUrl2, x: 0.5, y: 0.5, scale: 1, angle: 0 }] } : {}) }],
-    shipping_method: 1, is_printify_express: false, send_shipping_notification: false,
+    shipping_method: 1, is_printify_express: false, send_shipping_notification: site,   // a site buyer gets tracking from Printify; Etsy buyers get it from Etsy
     address_to: { first_name: parts[0], last_name: parts.slice(1).join(" ") || "-", email: o.ship.email || "", country: o.ship.country || "GB", region: o.ship.state || "",
       address1: o.ship.first_line || "", address2: o.ship.second_line || "", city: o.ship.city || "", zip: o.ship.zip || "" } };
   const r = await pfyTool(env, "/v1/shops/" + IPO_PRINTIFY_SHOP + "/orders.json", "POST", body);
@@ -5522,7 +5817,8 @@ async function ipTrackTick(env) {
     o.trackAt = Date.now();
     const p = await pfyTool(env, "/v1/shops/" + IPO_PRINTIFY_SHOP + "/orders/" + o.printifyOrder + ".json").catch(() => null);
     const sh = p && (p.shipments || [])[0];
-    if (sh && sh.number) {
+    if (sh && sh.number && o.source === "site") { o.status = "shipped"; o.tracking = { carrier: String(sh.carrier || "other").toLowerCase(), number: sh.number, url: sh.url || "" }; o.msg = ""; }
+    else if (sh && sh.number) {
       const carrier = String(sh.carrier || "other").toLowerCase();
       let ok = await etsyJson(env, "/shops/" + IP.shop + "/receipts/" + o.receipt + "/tracking", "POST", { tracking_code: sh.number, carrier_name: carrier }).then(() => true).catch((e) => { o.msg = e.message; return false; });
       if (!ok) ok = await etsyJson(env, "/shops/" + IP.shop + "/receipts/" + o.receipt + "/tracking", "POST", { tracking_code: sh.number, carrier_name: "other" }).then(() => true).catch((e) => { o.msg = e.message; return false; });
@@ -5667,7 +5963,7 @@ async function healthIssues(env) {
     env.PENDING.get("credits", "json"), env.PENDING.get("amend-watch", "json"), loadAlerts(env), env.PENDING.get("daily", "json")]);
   const out = [], today = new Date().toISOString().slice(0, 10), in14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
   const TY = ["T-SHIRT", "LONG-SLEEVE", "SWEATSHIRT", "HOODIE"];
-  const COLL = { IH: "INTROVERT HERE…", SH: "SHHH.", PC: "PER CONTRACT", OS: "OFF THE SHELF" };
+  const COLL = { IH: "INTROVERT HERE…", SH: "SHHH.", PC: "PER CONTRACT", OS: "OFF THE SHELF", EX: "EXCLUSIVE", IP: "IN PERSON" };
   const pages = (amend && amend.pages) || [], items = (tags && tags.items) || [];
   const due = [];
   ((g && g.sched) || []).forEach((e) => (e.d || []).forEach((d, i) => { if (d && d >= today && d <= in14 && !(e.b && e.b[i])) due.push({ id: e.id, type: TY[i], date: d }); }));
@@ -5685,7 +5981,7 @@ async function healthIssues(env) {
   }
   if (watch && watch.warned) out.push({ level: "bad", t: "A listing update is stuck", s: "Open Update listings and tap Restart.", href: "/amend" });
   if (alerts.length) out.push({ level: "warn", t: alerts.length + " alert" + (alerts.length === 1 ? "" : "s") + " not dismissed", s: esc(alerts[0].title).slice(0, 80), href: "/alerts" });
-  ((daily && daily.runway) || []).forEach((r) => { const left = r.lastDate ? (Date.parse(r.lastDate) - Date.now()) / 864e5 : 0; if (left < 28) out.push({ level: "warn", t: "Running low: " + r.collection, s: "Written gags run out " + (r.lastDate ? "on " + r.lastDate : "now") + ".", href: "/gags" }); });
+  ((daily && daily.runway) || []).filter((r) => !/EXCLUSIVE/i.test(r.collection || "")).forEach((r) => { const left = r.lastDate ? (Date.parse(r.lastDate) - Date.now()) / 864e5 : 0; if (left < 28) out.push({ level: "warn", t: "Running low: " + r.collection, s: "Written gags run out " + (r.lastDate ? "on " + r.lastDate : "now") + ".", href: "/gags" }); });
   const unbuiltPast = ((g && g.sched) || []).flatMap((e) => (e.d || []).map((d, i) => (d && d < today && d >= new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10) && !(e.b && e.b[i]) ? e.id + " " + garmentName(TY[i]) + " (" + d + ")" : null))).filter(Boolean);
   if (unbuiltPast.length) out.push({ level: "bad", t: "Releases from the last week not built", s: unbuiltPast.slice(0, 6).join(", ") + (unbuiltPast.length > 6 ? "…" : "") + ". Tap Sync to Core to refresh first; if they stay, ask Claude.", href: "/calendar" });
   return { issues: out, due: due.length };
@@ -6042,6 +6338,7 @@ async function settingsPage(env, part) {
     <div class="numset"><input type="number" inputmode="numeric" min="${min}" max="${max}" value="${esc(String(cs[k]))}" data-k="${k}"><button class="btn" type="button" data-save="${k}">Save</button></div></div>`;
   return shell(`
 ${brandHeader(({ system: "Settings", pages: "Mockup pages", tags: "Tags setup", text: "Product text", shift: "Move a range" })[part] || "Settings")}
+${part === "system" ? `<a class="need" href="/chatgpt" style="margin-bottom:14px"><span class="big">${icon("links")}</span><span><span class="t">ChatGPT access (read-only)</span><span class="s">Let your own GPT look at the app. It can't change anything.</span></span></a>` : ""}
 <style>.setw > .card{display:none}.setw > .card.part-${/^[a-z]+$/.test(part) ? part : "system"}{display:block}</style>
 ${part !== "system" ? `<p class="small" style="margin:0 0 12px">${part === "shift" ? '<a href="/calendar">‹ Calendar</a>' : '<a href="/listings">‹ Listings</a>'} · <a href="/settings">All settings</a></p>` : `<p class="small" style="margin:0 0 12px">Titles, descriptions, tags, mockup pages and phrases are in <a href="/listings">Listings</a>; moving a range's dates is in the <a href="/calendar">Calendar</a>.</p>`}
 <style>
@@ -6297,7 +6594,7 @@ $("scanRefresh").addEventListener("click", async () => { $("scanOut").textConten
 // AMEND_ONLY (GAGS column N) limits a gag's update to the ticked garments; the builder clears it when done.
 
 const AMEND_XL = "/v1.0/drives/b!ndnYRjl_sE21BKMMz_r6PMo1voTJfixLpQRKuPki-i9EoHVOO8R9TbWVCCuU0ua6/items/01R3POCZGZPJY6UCRSEJD3MBADE4GJ24YQ/workbook";
-const AMEND_COLL = { IH: "INTROVERT HERE…", SH: "SHHH.", PC: "PER CONTRACT", OS: "OFF THE SHELF", IP: "IN PERSON" };
+const AMEND_COLL = { IH: "INTROVERT HERE…", SH: "SHHH.", PC: "PER CONTRACT", OS: "OFF THE SHELF", EX: "EXCLUSIVE", IP: "IN PERSON" };
 const AMEND_GARMENTS = ["T-SHIRT", "LONG-SLEEVE", "SWEATSHIRT", "HOODIE"];
 const AMEND_WHAT = ["supplier", "print", "mockups", "colours", "titles", "descriptions", "tags", "shipping", "video"];
 const AMEND_RULE_COLS = { suffix: "TITLE_SUFFIX", intro: "COLLECTION_INTRO", features: "PRODUCT_FEATURES", audience: "AUDIENCE_TEXT", closing: "CLOSING_TEXT", bp: "PRINTIFY_BLUEPRINT_ID", provider: "PRINTIFY_PROVIDER_ID", ship: "SHIPPING_PROFILE_ID" };
@@ -6726,7 +7023,7 @@ const AMEND_JS = String.raw`
 var D = JSON.parse(document.getElementById("amend-data").textContent);
 var S0 = D.S, LOG = D.log || [], SHIP = D.ship || {};
 var TAXO = { "T-SHIRT": "Clothing › Gender-Neutral Adult › Tops & Tees › T-shirts", "LONG-SLEEVE": "Clothing › Gender-Neutral Adult › Tops & Tees › T-shirts", "SWEATSHIRT": "Clothing › Gender-Neutral Adult › Hoodies & Sweatshirts › Sweatshirts", "HOODIE": "Clothing › Gender-Neutral Adult › Hoodies & Sweatshirts › Hoodies" };
-var RANGES = [["IH","Introvert Here","INTROVERT HERE…"],["SH","SHHH.","SHHH."],["PC","Per Contract","PER CONTRACT"],["OS","Off The Shelf","OFF THE SHELF"],["IP","In Person","IN PERSON"]];
+var RANGES = [["IH","Introvert Here","INTROVERT HERE…"],["SH","SHHH.","SHHH."],["PC","Per Contract","PER CONTRACT"],["OS","Off The Shelf","OFF THE SHELF"],["EX","Exclusive","EXCLUSIVE"],["IP","In Person","IN PERSON"]];
 var GARM = [["T-SHIRT","T-Shirt","T-Shirts"],["LONG-SLEEVE","Long-Sleeve","Long-Sleeves"],["SWEATSHIRT","Sweatshirt","Sweatshirts"],["HOODIE","Hoodie","Hoodies"]];
 // Listings (Barry, 14 Nov): sections in the order of Etsy's own edit page.
 var WHAT = [
@@ -7116,7 +7413,7 @@ async function tagsHook(env, body) {
 async function tagsSave(request, env) {
   const d = await request.json();
   const gagId = str(d.gagId);
-  if (!/^(IH|SH|PC|OS)-\d{5}$/.test(gagId)) return json({ error: "Unknown gag" }, 400);
+  if (!/^(IH|SH|PC|OS|EX|IP)-\d{5}$/.test(gagId)) return json({ error: "Unknown gag" }, 400);
   if (d.regenerate) return tagsHook(env, { action: "tags-save", gagId, regenerate: "true" });
   const tags = String(d.override || "").split("|").map((s) => s.replace(/\s+/g, " ").trim().toLowerCase()).filter(Boolean);
   if (tags.length && tags.length !== 5) return json({ error: "Your own tags need exactly 5 (you have " + tags.length + ")." }, 400);
@@ -7331,6 +7628,21 @@ async function shopKeys(request, env) {
     if (pt.length < 40 || /\s/.test(pt)) return json({ error: "That doesn't look like a Printify token (it's a long code with no spaces)." }, 400);
     await env.SECRETS.put("printify_token", pt); saved.push("Printify");
   }
+  const ml = str(d.mailerlite_key);
+  if (ml) {
+    if (ml.length < 30 || /\s/.test(ml)) return json({ error: "That doesn't look like a MailerLite API key (it's a very long code with no spaces)." }, 400);
+    await env.SECRETS.put("mailerlite_key", ml); saved.push("MailerLite");
+    const st = await mlCheck(env).catch((e) => ({ ok: false, error: String(e.message || e) }));
+    if (!st.ok) return json({ ok: true, saved, warning: "Saved, but MailerLite didn't accept it: " + st.error });
+  }
+  const pz = str(d.postiz_key);
+  if (pz) {
+    if (pz.length < 20 || /\s/.test(pz)) return json({ error: "That doesn't look like a Postiz API key (a long code with no spaces)." }, 400);
+    await env.SECRETS.put("postiz_key", pz); saved.push("Postiz");
+    const st = await pzCheck(env).catch((e) => ({ ok: false, error: String(e.message || e) }));
+    if (!st.ok) return json({ ok: true, saved, warning: "Saved, but Postiz didn't accept it: " + st.error });
+    return json({ ok: true, saved, note: "Postiz connected: " + st.channels.length + " channel" + (st.channels.length === 1 ? "" : "s") + " (" + st.channels.map((c) => c.name + " on " + c.platform).join(", ") + ")." });
+  }
   if (!saved.length) return json({ error: "Nothing to save." }, 400);
   return json({ ok: true, saved });
 }
@@ -7355,11 +7667,12 @@ async function shopOrderSend(request, env) {
 
 async function ordersPage(env) {
   const orders = (await env.PENDING.get("shop:orders", "json")) || [];
-  const last4 = async (k) => { const v = env.SECRETS && (await env.SECRETS.get(k)); return v ? "saved ✓ (…" + esc(v.slice(-4)) + ", " + (/_live_/.test(v) ? "LIVE" : /_test_/.test(v) ? "test" : "") + ")" : "not saved yet"; };
+  const last4 = async (k) => { const v = env.SECRETS && (await env.SECRETS.get(k)); return v ? "saved ✓ (…" + esc(v.slice(-4)) + (/_live_/.test(v) ? ", LIVE" : /_test_/.test(v) ? ", test" : "") + ")" : "not saved yet"; };
   const stripeState = await last4("stripe_secret_key");
   const pState = env.SECRETS && (await env.SECRETS.get("printify_token")) ? "saved ✓" : "not saved yet";
   const gbp = (p) => (p == null ? "" : "£" + (p / 100).toFixed(2));
-  const label = { "on-hold": ["wait", "Waiting for you: send to Printify"], "sent-to-production": ["ok", "Sent to Printify for printing"], "test-not-sent": ["ok", "Test payment (not sent to Printify)"], failed: ["bad", "NOT placed: needs you"], processing: ["wait", "Processing…"] };
+  const label = { "on-hold": ["wait", "Waiting for you: send to Printify"], "sent-to-production": ["ok", "Sent to Printify for printing"], "test-not-sent": ["ok", "Test payment (not sent to Printify)"], failed: ["bad", "NOT placed: needs you"], refunded: ["ok", "Refunded"], cancelled: ["ok", "Cancelled"], processing: ["wait", "Processing…"], "in-person": ["ok", "In Person only: it's in the In Person orders above"] };
+  const ipWord = { waiting: "waiting to be picked up", printing: "print being made", check: "check the name above", draft: "test draft in Printify", ordered: "sent to Printify", shipped: "posted", problem: "needs you (see above)" };
   const rows = orders.map((o) => {
     const [cls, txt] = label[o.status] || ["wait", o.status];
     return `<div class="card"><div class="meta">${esc(when(o.at))}${o.livemode ? "" : " · TEST"}</div>
@@ -7367,6 +7680,7 @@ async function ordersPage(env) {
 <div class="small">${(o.items || []).map((i) => `${i.quantity} × ${esc(i.name)}`).join("<br>")}</div>
 <div class="small">${esc(o.address || "")}${o.email ? " · " + esc(o.email) : ""}</div>
 <div class="status ${cls}">${esc(txt)}${o.error ? "<br>" + esc(o.error) : ""}</div>
+${(o.personal || []).map((l) => `<div class="small">In Person ${esc(l.code || "")} · ${esc(l.name || "")}: ${esc(ipWord[l.status] || l.status || "")}</div>`).join("")}
 ${o.status === "on-hold" ? `<button class="btn-main" data-send="${esc(o.session)}" type="button">Send to Printify</button>` : ""}
 ${o.printifyOrder ? `<div class="small"><a href="https://printify.com/app/order/${esc(o.printifyOrder)}" target="_blank" rel="noopener" style="color:inherit">Open in Printify</a></div>` : ""}</div>`;
   }).join("");
@@ -7384,14 +7698,18 @@ ${await shopCatalogCard(env)}
 <textarea id="sk" rows="2" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" class="keybox" placeholder="sk_test_… (or sk_live_… when going live)"></textarea>
 <label style="margin-top:12px;display:block"><b>Printify API token</b> <span class="small">${pState}</span></label>
 <textarea id="pt" rows="4" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" class="keybox" placeholder="Printify token (a long code)"></textarea>
+<label style="margin-top:12px;display:block"><b>MailerLite API key</b> <span class="small">${await last4("mailerlite_key")}</span></label>
+<textarea id="mlk" rows="4" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" class="keybox" placeholder="MailerLite API key (a very long code)"></textarea>
+<label style="margin-top:12px;display:block"><b>Postiz API key</b> <span class="small">${await last4("postiz_key")}</span></label>
+<textarea id="pzk" rows="2" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" class="keybox" placeholder="Postiz API key (from Postiz: Settings, Developers, Public API)"></textarea>
 <button id="savekeys" class="btn-main" type="button">Save keys</button>
 <p id="keymsg" class="small"></p></div>
 <script>
 document.getElementById('savekeys').addEventListener('click', async function(){
   var m=document.getElementById('keymsg'); m.textContent='Saving…';
-  var r=await fetch('/api/shop-keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stripe_secret_key:document.getElementById('sk').value.replace(/\\s+/g,''),printify_token:document.getElementById('pt').value.replace(/\\s+/g,'')})});
-  document.getElementById('sk').value='';document.getElementById('pt').value='';
-  var o=await r.json().catch(function(){return{}}); if(r.ok){m.textContent='Saved: '+o.saved.join(' and ')+'.'; setTimeout(function(){location.reload()},900)} else m.textContent=o.error||'Could not save.';
+  var r=await fetch('/api/shop-keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stripe_secret_key:document.getElementById('sk').value.replace(/\\s+/g,''),printify_token:document.getElementById('pt').value.replace(/\\s+/g,''),mailerlite_key:document.getElementById('mlk').value.replace(/\\s+/g,''),postiz_key:document.getElementById('pzk').value.replace(/\\s+/g,'')})});
+  document.getElementById('sk').value='';document.getElementById('pt').value='';document.getElementById('mlk').value='';document.getElementById('pzk').value='';
+  var o=await r.json().catch(function(){return{}}); if(r.ok){m.textContent='Saved: '+o.saved.join(' and ')+'.'+(o.warning?' '+o.warning:'')+(o.note?' '+o.note:''); if(!o.warning)setTimeout(function(){location.reload()},o.note?6000:900)} else m.textContent=o.error||'Could not save.';
 });
 document.getElementById('sccheck').addEventListener('click', async function(){
   var m=document.getElementById('scmsg'), b=this; b.disabled=true; m.textContent='Checking Core, Etsy and Printify (about half a minute)…';
@@ -7415,33 +7733,43 @@ document.addEventListener('click', async function(e){ var s=e.target.dataset&&e.
 //     reads Core's LISTING_REGISTRY (STATUS = LIVE) + PRODUCT_RULES and Etsy's active listings with their photos;
 //   - every 30 minutes it re-reads a dozen Printify products (new ones first, then the longest unchecked) for sizes,
 //     colours, prices and mockup pictures, so a price change reaches the shop within a few hours.
-// Shop prices (Barry, 20 Nov): about 20% below what a UK buyer pays on Etsy, see SC_PRICE.
+// Shop prices are Core's prices plus VAT, i.e. exactly what a UK buyer sees on Etsy (£26.66 -> £31.99).
 // Photos (Barry, 20 Nov): the shop shows every page of a garment's Canva "MOCKUPS <code>" design, in every colour,
 // not just the pages Etsy has room for. The pages are kept in R2 (bucket introvert-here-shop-photos, as
 // p/<code>/<page>.jpg and <page>t.jpg for the small one) and listed in KV "shop:photos" ({code: {n, at}}); Core's
 // MOCKUP_PAGES says what each page is and which colour it shows. A garment whose pages aren't stored yet shows its
 // Etsy photos. No Printify pictures are used. In Person isn't included yet (it needs a name box and its own order route).
-const SC = { cat: "shop:catalog", state: "shop:catalog-state", photos: "shop:catalog-photos", own: "shop:photos", coreEvery: 6 * 3600e3, batchEvery: 30 * 60e3, batch: 12, vat: 1.2 };
-const SC_COLL = { "INTROVERT HERE…": "IH", "SHHH.": "SH", "PER CONTRACT": "PC", "OFF THE SHELF": "OS", "EXCLUSIVE": "EX" };
+// Writes "shop:catalog-next" for now (20 Nov): the live shop worker doesn't serve the /p/ photo addresses yet, so pointing
+// this at "shop:catalog" would break its pictures. Switch to "shop:catalog" once the shop worker serves /p/ from R2.
+const SC = { cat: "shop:catalog-next", state: "shop:catalog-state", photos: "shop:catalog-photos", own: "shop:photos", coreEvery: 6 * 3600e3, batchEvery: 30 * 60e3, batch: 12, vat: 1.2 };
+const SC_COLL = { "INTROVERT HERE…": "IH", "SHHH.": "SH", "PER CONTRACT": "PC", "OFF THE SHELF": "OS", "EXCLUSIVE": "EX", "IN PERSON": "IP" };
 const SC_GARMENTS = { "T-SHIRT": "T-shirt", "LONG-SLEEVE": "Long sleeve", "SWEATSHIRT": "Sweatshirt", "HOODIE": "Hoodie" };
-// What colour an unlabelled photo shows (single-colour ranges don't put the colour in their page names). This is NOT a
-// "main colour" for the shop: which colour a product leads with is cycled per gag (see "lead" in shopCatalogRun).
-const SC_MAIN = { IH: "Black", SH: "Dark Heather", PC: "Navy", OS: "Maroon", EX: "Natural" };
-const SC_PHOTO = { DARK_HEATHER: "Dark Heather", GREY: "Dark Heather", CHARCOAL: "Charcoal", NAVY: "Navy", BLACK: "Black", MAROON: "Maroon", FOREST_GREEN: "Forest Green", DARK_CHOCOLATE: "Dark Chocolate", NATURAL: "Natural", PURPLE: "Purple" };
-const SC_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
-// The shop's own prices in pence (Barry, 20 Nov: "option B"). Etsy shows a UK buyer Core's price plus 20% VAT and keeps
-// that VAT, then takes about 13.8% in fees; the shop pays Stripe about 1.5% + 20p and Barry isn't VAT-registered. So
-// the shop sells for about 20% less than Etsy (T-shirt £31.99 -> £25.99) and still earns £3-£4 more a sale.
-// Bigger sizes keep Etsy's surcharge in pounds, less £1 where it is £4 or more (so £2, £3, £4, £5, £6 become £2, £3, £3,
-// £4, £5); In Person adds £3 for the name.
+// Each range's main colour: lifestyle photos with no colour in their label show this colour.
+const SC_MAIN = { IH: "Black", SH: "Dark Heather", PC: "Navy", OS: "Maroon", EX: "Natural", IP: "Purple" };
+// The shop's own prices in pence (Barry, 20 Nov: "option B"), about 20% below what a UK buyer pays on Etsy. Bigger sizes
+// keep Etsy's surcharge in whole pounds, less £1 where it's £4 or more; In Person adds £3 for the name.
 const SC_PRICE = { "T-SHIRT": 2599, "LONG-SLEEVE": 2999, "SWEATSHIRT": 3799, "HOODIE": 4799 }, SC_NAME_CHARGE = 300;
-// net = this size's Core/Printify price before VAT, baseNet = the garment's cheapest size, both in pence.
-function scSitePrice(type, net, baseNet) {
-  const etsy = Math.round(net * SC.vat), etsyBase = Math.round(baseNet * SC.vat), base = SC_PRICE[type];
-  if (!base) return Math.round((etsy * 0.81) / 100) * 100 - 1;   // a garment with no set price yet: 19% under Etsy, ending .99
-  const extra = Math.round((etsy - etsyBase) / 100);   // Etsy's surcharge for this size, in whole pounds
+// net = this size's price before VAT, baseNet = the garment's cheapest size, both in pence (for In Person, Etsy's price
+// already holds the name charge, which cancels out of the surcharge).
+function scSitePrice(type, net, baseNet, coreBase) {
+  const etsy = Math.round(net * SC.vat), etsyBase = Math.round(baseNet * SC.vat), base = coreBase || SC_PRICE[type];
+  if (!base) return Math.round((etsy * 0.81) / 100) * 100 - 1;
+  const extra = Math.round((etsy - etsyBase) / 100);
   return base + (extra >= 4 ? extra - 1 : extra) * 100;
 }
+// In Person (Barry, 22 Nov): each mockup template has _BLANK pages after its last photo page, copies of the front-on photos
+// with the gag text deleted, in this order of partner pages. They're stored as p/<code>/b<NN>.jpg and are the backdrop for
+// the site's live name preview; "live" is where the gag text box sits on that kind of photo (Canva's 4500px page / 45 = %:
+// x, y top-left, w, h, font size s, rotation r). If a template's text box moves, update SC_IP_LIVE.
+const SC_IP_BLANK = { "T-SHIRT": [1, 2, 3, 7, 8, 9], "LONG-SLEEVE": [1, 2, 5, 6], "SWEATSHIRT": [1, 2, 3, 7, 8, 9], "HOODIE": [1, 2, 3, 10, 11, 12] };
+const SC_IP_LIVE = {
+  "T-SHIRT": { _THUMBNAIL_: [1242.755, 2086.406, 2048.485, 1249.811, 152.975, 0], _HANGING_: [1636.196, 1824.657, 1248.323, 761.620, 93.221, 0] },
+  "LONG-SLEEVE": { _THUMBNAIL_: [1032.321, 2082.562, 1941.998, 1184.841, 145.023, 12], _HANGING_: [1636.196, 1824.657, 1248.323, 761.620, 93.221, 0] },
+  "SWEATSHIRT": { _THUMBNAIL_: [1341.228, 1719.341, 1865.535, 1138.190, 139.313, -12], _HANGING_: [1550.755, 1932.882, 1420.934, 866.933, 106.111, 1] },
+  "HOODIE": { _THUMBNAIL_: [1468.761, 1712.214, 1588.846, 969.378, 118.651, 0], _HANGING_BACK_: [1576.781, 2001.379, 1369.159, 835.344, 102.245, 0] } };
+const SC_HEX = { Purple: "#4a2377", Navy: "#1c2741", "Dark Heather": "#4c4c50" };
+const SC_PHOTO = { DARK_HEATHER: "Dark Heather", GREY: "Dark Heather", CHARCOAL: "Charcoal", NAVY: "Navy", BLACK: "Black", MAROON: "Maroon", FOREST_GREEN: "Forest Green", DARK_CHOCOLATE: "Dark Chocolate", NATURAL: "Natural", PURPLE: "Purple" };
+const SC_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
 const scPhotoColour = (alt) => { const m = /_(DARK_HEATHER|FOREST_GREEN|DARK_CHOCOLATE|GREY|CHARCOAL|NAVY|BLACK|MAROON|NATURAL|PURPLE)$/.exec(String(alt || "").toUpperCase()); return m ? SC_PHOTO[m[1]] : null; };
 const scAnyColour = (alt) => /_(PROMO|AGM|RANGE|BRAND|VARIANTS)$/.test(String(alt || "").toUpperCase());
 const scSlug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -7449,13 +7777,30 @@ async function scKick(env) { const S = (await env.PENDING.get(SC.state, "json"))
 
 async function scPrintifyProduct(env, id) {
   const token = env.SECRETS && (await env.SECRETS.get("printify_token"));
-  if (!token) return await pfyTool(env, "/shops/" + IPO_PRINTIFY_SHOP + "/products/" + id + ".json");
+  if (!token) return await pfyTool(env, "/v1/shops/" + IPO_PRINTIFY_SHOP + "/products/" + id + ".json");   // the Make Printify tool needs the /v1 prefix
   const r = await fetch("https://api.printify.com/v1/shops/" + IPO_PRINTIFY_SHOP + "/products/" + id + ".json", { headers: { Authorization: "Bearer " + token, "User-Agent": "IntrovertHereShop/1.0" } });
   if (r.status === 404) return null;
+  if (r.status === 401 || r.status === 403) { scKeyBad = true; return await pfyTool(env, "/v1/shops/" + IPO_PRINTIFY_SHOP + "/products/" + id + ".json"); }   // key rejected: go through Make
   if (!r.ok) throw new Error("Printify said " + r.status);
   return await r.json();
 }
+let scKeyBad = false;   // the saved Printify key was refused this run (Make is used instead, so only new garments are read)
 // Sizes, colours and prices on sale.
+// In Person has no Printify product: its sizes, colours and prices come from the Etsy listing.
+async function scEtsyVariants(env, eid) {
+  const b = await etsyTool(env, "/listings/" + eid + "/inventory", "GET", null, {});
+  const prods = b && (b.products || (b.results && b.results.products)); if (!Array.isArray(prods)) throw new Error("Etsy didn't send the inventory");
+  const variants = [];
+  for (const p of prods) {
+    const o = (p.offerings || [])[0]; if (p.is_deleted || !o || !o.is_enabled) continue;
+    const pv = {}; (p.property_values || []).forEach((x) => { pv[x.property_id] = (x.values || [])[0]; });
+    const colour = pv[514], size = pv[513], net = Math.round((o.price.amount / (o.price.divisor || 100)) * 100);
+    variants.push({ id: colour + "/" + size, size, colour, hex: SC_HEX[colour] || null, price: net, net });
+  }
+  const so = (s) => { const i = SC_SIZES.indexOf(s); return i < 0 ? 99 : i; };
+  variants.sort((a, b2) => String(a.colour || "").localeCompare(String(b2.colour || "")) || so(a.size) - so(b2.size));
+  return { variants };
+}
 function scFromPrintify(p) {
   const opts = {}; (p.options || []).forEach((o) => { opts[o.type] = Object.fromEntries((o.values || []).map((v) => [v.id, v])); });
   const variants = [];
@@ -7466,7 +7811,7 @@ function scFromPrintify(p) {
       if (opts.size && opts.size[oid]) size = opts.size[oid].title;
       if (opts.color && opts.color[oid]) { colour = opts.color[oid].title; hex = (opts.color[oid].colors || [null])[0]; }
     }
-    variants.push({ id: v.id, size, colour, hex, price: v.price, net: v.price });   // the shop's price is set when the catalogue is put together
+    variants.push({ id: v.id, size, colour, hex, price: v.price, net: v.price });   // the site's price is set when the catalogue is put together
   }
   const so = (s) => { const i = SC_SIZES.indexOf(s); return i < 0 ? 99 : i; };
   variants.sort((a, b) => String(a.colour || "").localeCompare(String(b.colour || "")) || so(a.size) - so(b.size));
@@ -7485,6 +7830,7 @@ function scGallery(pics, variants, coll) {
 
 async function shopCatalogTick(env) {
   const S = (await env.PENDING.get(SC.state, "json")) || {}, now = Date.now();
+  if (S.kickAt && now >= S.kickAt) { S.kick = true; delete S.kickAt; await env.PENDING.put(SC.state, JSON.stringify(S)); }
   const coreDue = S.kick || !S.coreAt || now - S.coreAt > SC.coreEvery;
   if (!coreDue && !S.waiting && now - (S.batchAt || 0) < SC.batchEvery) return;
   await shopCatalogRun(env, {});
@@ -7499,6 +7845,7 @@ async function shopCatalogRun(env, opt) {
     try {
       const [R, P, M] = [await coreTable(env, "LISTING_REGISTRY_TABLE"), await coreTable(env, "PRODUCT_RULES"), await coreTable(env, "MOCKUP_PAGES")];
       if (R.col("STATUS") < 0 || !R.rows.length) throw new Error("Core's registry came back empty");
+      await siteReplaceOld(env, R).catch(() => {});
       const active = {};
       for (let off = 0; off < 1000; off += 100) {
         const b = await etsyTool(env, "/shops/" + IP.shop + "/listings", "GET", null, { state: "active", limit: 100, offset: off, includes: "Images" });
@@ -7508,21 +7855,34 @@ async function shopCatalogRun(env, opt) {
       }
       const rc = (k) => R.col(k), want = [], notes = []; let ip = 0;
       for (const r of R.rows) {
-        if (String(r[rc("STATUS")]) !== "LIVE") continue;
+        const stat = String(r[rc("STATUS")]);
+        if (stat !== "LIVE" && stat !== "SITE_ONLY") continue;
+        if (stat === "SITE_ONLY" && R.rows.some((x) => String(x[rc("STATUS")]) === "LIVE" && String(x[rc("PRODUCT_CODE")]) === String(r[rc("PRODUCT_CODE")]))) continue;   // its Etsy listing is out: that one wins
         const code = String(r[rc("PRODUCT_CODE")]), collection = String(r[rc("COLLECTION")]), eid = String(r[rc("ETSY_LISTING_ID")] || ""), pid = String(r[rc("PRINTIFY_PRODUCT_ID")] || "");
-        if (collection === "IN PERSON") { ip++; continue; }
+        if (collection === "IN PERSON") {   // no Printify product: read from its Etsy listing
+          ip++; if (stat !== "LIVE" || !active[eid]) continue;
+          want.push({ code, c: collection, stem: String(r[rc("TITLE_STEM")] || "").trim(), text: String(r[rc("GAG_TEXT")] || "").trim(), pid: "", eid, ip: true }); continue; }
         if (!SC_COLL[collection]) { notes.push(code + ": range " + collection + " isn't set up in the shop"); continue; }
         if (!SC_GARMENTS[code.slice(9)]) { notes.push(code + ": not a garment the shop knows"); continue; }
-        if (!active[eid]) { notes.push(code + ": LIVE in Core but not active on Etsy"); continue; }
+        if (stat === "LIVE" && !active[eid]) { notes.push(code + ": LIVE in Core but not active on Etsy"); continue; }
         if (!pid) { notes.push(code + ": no Printify product in Core"); continue; }
-        want.push({ code, c: collection, stem: String(r[rc("TITLE_STEM")] || "").trim(), text: String(r[rc("GAG_TEXT")] || "").trim(), pid, eid });
+        want.push({ code, c: collection, stem: String(r[rc("TITLE_STEM")] || "").trim(), text: String(r[rc("GAG_TEXT")] || "").trim(), pid, eid: stat === "SITE_ONLY" ? "" : eid, site: stat === "SITE_ONLY" });
       }
       const feat = {}; P.rows.forEach((r) => { feat[r[P.col("COLLECTION")] + "|" + r[P.col("PRODUCT_TYPE")]] = String(r[P.col("PRODUCT_FEATURES")] || "").trim(); });
+      // Site prices and the In Person name charge come from Core (PRODUCT_RULES SITE_PRICE_GBP / NAME_CHARGE_GBP), in pence.
+      const price = {}, pc = (k, r) => { const c = P.col(k), v = c >= 0 ? Number(r[c]) : NaN; return v > 0 ? Math.round(v * 100) : 0; };
+      P.rows.forEach((r) => { price[r[P.col("COLLECTION")] + "|" + r[P.col("PRODUCT_TYPE")]] = { site: pc("SITE_PRICE_GBP", r), name: pc("NAME_CHARGE_GBP", r) }; });
+      // Where the name goes on In Person photos (Core's IP_NAME_BOX, in Canva's 4500px units).
+      const ipBox = {}; try { const B = await coreTable(env, "IP_NAME_BOX"); B.rows.forEach((r) => { const t = String(r[B.col("PRODUCT_TYPE")] || "").trim(), k = String(r[B.col("PHOTO_KIND")] || "").trim().toUpperCase(); if (!t || !k) return;
+        (ipBox[t] = ipBox[t] || {})["_" + k + "_"] = ["X", "Y", "W", "H", "FONT_SIZE", "ROTATION"].map((c) => Number(r[B.col(c)]) || 0); }); } catch (e) {}
       const pages = {}; M.rows.forEach((r) => { const k = r[M.col("COLLECTION")] + "|" + r[M.col("PRODUCT_TYPE")]; (pages[k] = pages[k] || []).push([Number(r[M.col("POSITION")]), String(r[M.col("PAGE_NAME")] || "")]); });
       Object.values(pages).forEach((l) => l.sort((a, b) => a[0] - b[0]));
       photos = {}; want.forEach((w) => { photos[w.eid] = active[w.eid]; });
       await env.PENDING.put(SC.photos, JSON.stringify(photos));
-      Object.assign(S, { want, feat, pages, notes, ip, coreAt: now, kick: false, error: "" });
+      // Each live garment's Etsy video (Core VIDEO_ETSY_ID), for the site's product video (23 Nov).
+      const vids = {}; R.rows.forEach((r) => { const v = String(r[rc("VIDEO_ETSY_ID")] || "").trim(), e = String(r[rc("ETSY_LISTING_ID")] || "").trim();
+        if (String(r[rc("STATUS")]) === "LIVE" && v && e) vids[String(r[rc("PRODUCT_CODE")])] = { e, v }; });
+      Object.assign(S, { want, feat, pages, price, ipBox, vids, notes, ip, coreAt: now, kick: false, error: "" });
     } catch (e) {
       // Keep the catalogue as it is and try again in half an hour (not every five minutes: each try uses Make credits).
       Object.assign(S, { error: String(e.message || e).slice(0, 200), errorAt: now, kick: false, coreAt: now - SC.coreEvery + 30 * 60e3 });
@@ -7533,43 +7893,63 @@ async function shopCatalogRun(env, opt) {
   if (!photos) photos = (await env.PENDING.get(SC.photos, "json")) || {};
   // Printify: carry over what we already know, then re-read new garments first and the longest-unchecked after them.
   const G = {};
-  for (const w of S.want) { const o = oldG[w.code]; G[w.code] = o && o.printifyId === w.pid && o.variants ? { variants: o.variants, pAt: o.pAt || 0 } : { pAt: 0 }; }
+  for (const w of S.want) { const o = oldG[w.code]; G[w.code] = o && (w.ip ? o.etsyId === w.eid : o.printifyId === w.pid) && o.variants ? { variants: o.variants, pAt: o.pAt || 0 } : { pAt: 0 }; }
   const order = S.want.slice().sort((a, b) => (G[a.code].variants ? 1 : 0) - (G[b.code].variants ? 1 : 0) || G[a.code].pAt - G[b.code].pAt);
   const gone = {};
-  for (const w of order.slice(0, opt.batch || SC.batch)) {
+  // Through Make each read costs an operation, so with a refused key only garments not read yet are fetched (no rechecks).
+  const own0 = (await env.PENDING.get(SC.own, "json")) || {}, ready = order.filter((w) => !w.site || own0[w.code]);   // a site-only garment is read once its photos are stored
+  const keyBad = S.keyBad && now - (S.keyBadAt || 0) < 12 * 3600e3, todo = keyBad ? ready.filter((w) => !G[w.code].variants) : ready;
+  scKeyBad = false;
+  for (const w of todo.slice(0, keyBad ? 24 : (opt.batch || SC.batch))) {
     try {
+      if (w.ip) { Object.assign(G[w.code], await scEtsyVariants(env, w.eid), { pAt: now }); continue; }
       const p = await scPrintifyProduct(env, w.pid);
       if (!p || !p.variants) { gone[w.code] = "Printify product " + w.pid + " not found"; delete G[w.code].variants; continue; }
       Object.assign(G[w.code], scFromPrintify(p), { pAt: now });
-    } catch (e) { if (!G[w.code].variants) gone[w.code] = String(e.message || e).slice(0, 120); }
+    } catch (e) { S.pErr = w.code + ": " + String(e.message || e).slice(0, 160); S.pErrAt = now; if (!G[w.code].variants) gone[w.code] = String(e.message || e).slice(0, 120); }
   }
+  if (scKeyBad) { S.keyBad = true; S.keyBadAt = now; } else if (!keyBad) delete S.keyBad;
   const own = (await env.PENDING.get(SC.own, "json")) || {};   // garments whose full Canva photo sets are stored
+  const vidsOwn = (await env.PENDING.get(SV.own, "json")) || {};   // garments whose video is copied to R2
   const designs = {}, problems = (S.notes || []).slice(); let etsyOnly = 0, unbuilt = 0;
   for (const w of S.want) {
     const g = G[w.code], coll = SC_COLL[w.c], gagId = w.code.slice(0, 8), type = w.code.slice(9);
     if (!g.variants) { if (gone[w.code]) problems.push(w.code + ": " + gone[w.code]); else unbuilt++; continue; }
     if (!g.variants.length) { problems.push(w.code + ": no sizes switched on in Printify"); continue; }
-    const baseNet = Math.min(...g.variants.map((v) => v.net || v.price));
-    g.variants = g.variants.map((v) => Object.assign({}, v, { price: scSitePrice(type, v.net || v.price, baseNet) }));
     // Photos: the garment's own stored pages if it has them (named by Core's MOCKUP_PAGES), otherwise Etsy's.
-    const o = own[w.code], names = (S.pages || {})[w.c + "|" + type] || [];
+    const baseNet = Math.min(...g.variants.map((v) => v.net || v.price));
+    const pr = (S.price || {})[w.c + "|" + type] || {};
+    g.variants = g.variants.map((v) => Object.assign({}, v, { price: scSitePrice(type, v.net || v.price, baseNet, pr.site) + (w.ip ? (pr.name || SC_NAME_CHARGE) : 0) }));
+    const allNames = (S.pages || {})[w.c + "|" + type] || [], names = allNames.filter(([, n]) => !/_BLANK$/i.test(n));   // _BLANK pages: name-preview backdrops, not gallery photos
+    const o = own[w.code];
     const two = (n) => String(n).padStart(2, "0"), base = "/p/" + w.code + "/";
     let pics = o && names.length ? names.filter(([pos]) => pos <= o.n).map(([pos, name]) => ({ u: base + two(pos) + ".jpg?v=" + o.at, t: base + two(pos) + "t.jpg?v=" + o.at, a: name })) : [];
     if (o && names.length && o.n !== names[names.length - 1][0]) problems.push(w.code + ": Canva has " + o.n + " mockup pages but Core's MOCKUP_PAGES lists up to " + names[names.length - 1][0]);
+    if (!pics.length && w.site) { unbuilt++; continue; }   // built for the site only: shown once its Canva photos are stored
     if (!pics.length) { pics = photos[w.eid] || []; etsyOnly++; }
     if (!pics.length) problems.push(w.code + ": no photos");
     const gal = scGallery(pics, g.variants, coll);
-    // Lead colour: no range has a main colour in the shop (Barry, 20 Nov). Colours are cycled through per gag, the way
-    // the listing builder picks each Etsy listing's lead colour: the range's THUMBNAIL pages in order, (gag number - 1)
-    // mod how many there are. The tile and the colour first shown on the product page follow it.
+    // Lead colour (Barry, 20 Nov): no range has a main colour on the site; it's cycled per gag the way the listing builder
+    // picks an Etsy listing's lead colour: the range's THUMBNAIL pages in order, (gag number - 1) mod how many there are.
     const cycle = names.filter(([, n]) => /THUMBNAIL/.test(n)).map(([, n]) => scPhotoColour(n)).filter(Boolean);
     const offered = new Set(g.variants.map((v) => v.colour)), num = Number(gagId.slice(3)) || 1;
     let lead = null; for (let i = 0; i < cycle.length && !lead; i++) { const c = cycle[(num - 1 + i) % cycle.length]; if (offered.has(c)) lead = c; }
     if (!lead) lead = gal.mainColour || g.variants[0].colour;
     const leadPic = gal.images.find((i) => i.colour === lead);
     gal.mainColour = lead; if (leadPic) gal.tile = leadPic.thumb;
+    let personal = null;
+    if (w.ip) {   // the live name preview: text-free backdrop and where the name goes
+      const bases = new Set((o && o.bases) || []), L = ((S.ipBox || {})[type]) || SC_IP_LIVE[type] || {}, r3 = (x) => Math.round(x / 45 * 1000) / 1000;
+      gal.images.forEach((im) => { const pos = Number((/\/(\d\d)\.jpg/.exec(im.url) || [])[1]); if (!bases.has(pos) || !im.colour) return;
+        const k = Object.keys(L).find((key) => (String(im.alt) + "_").indexOf(key) >= 0); if (!k) return;
+        const [x, y, wd, ht, sz, rot] = L[k]; im.live = { x: r3(x), y: r3(y), w: r3(wd), h: r3(ht), s: r3(sz), r: rot }; im.base = "/p/" + w.code + "/b" + two(pos) + ".jpg?v=" + o.at; });
+      const ti = Object.keys(SC_GARMENTS).indexOf(type);
+      const nm = await ipNames(env), cs = await coreSettings(env);
+      personal = { max: cs.nameMax || IP.nameMax, text: w.text, sample: nm[((num - 1) * 4 + ti) % nm.length] };
+      if (!gal.images.some((i) => i.live)) problems.push(w.code + ": no text-free photos stored yet, so the site can't preview the name");
+    }
     const d = designs[gagId] || (designs[gagId] = { id: gagId, coll, collection: w.c, title: w.stem, slug: scSlug(w.stem) + "-" + gagId.toLowerCase(), text: w.text, garments: {} });
-    d.garments[type] = { label: SC_GARMENTS[type], code: w.code, printifyId: w.pid, etsyId: w.eid, etsyUrl: "https://www.etsy.com/listing/" + w.eid,
+    d.garments[type] = { label: SC_GARMENTS[type], code: w.code, video: (vidsOwn[w.code] && vidsOwn[w.code].at ? { url: "/v/" + w.code + ".mp4?v=" + vidsOwn[w.code].at, poster: gal.tile || ("/v/" + w.code + ".jpg?v=" + vidsOwn[w.code].at) } : null), printifyId: w.ip ? null : w.pid, etsyId: w.eid, etsyUrl: w.eid ? "https://www.etsy.com/listing/" + w.eid : "", siteOnly: !!w.site, personal,
       priceFrom: Math.min(...g.variants.map((v) => v.price)), variants: g.variants, images: gal.images, mockups: [], tile: gal.tile, mainColour: gal.mainColour, sizeGuide: gal.sizeGuide,
       features: (S.feat || {})[w.c + "|" + type] || "", pAt: g.pAt };
   }
@@ -7591,14 +7971,1814 @@ async function shopCatalogCard(env) {
   const S = (await env.PENDING.get(SC.state, "json")) || {};
   const c = S.batchAt ? await env.PENDING.get(SC.cat, "json") : null, probs = (c && c.problems) || [];
   const line = !S.batchAt ? "Not checked yet." : `<b>${S.designs || 0}</b> designs (${S.garments || 0} garments) in the shop · last checked ${esc(when(S.batchAt))}${S.changedAt ? " · last changed " + esc(when(S.changedAt)) : ""}`;
+  // Garments by name rather than code (Barry, 26 Nov): "Ignorance Is Bliss hoodie".
+  const stems = {}; (((await env.PENDING.get("gags", "json")) || {}).sched || []).forEach((g) => { stems[g.id] = g.s; });
+  ((c && c.designs) || []).forEach((d) => { stems[d.id] = stems[d.id] || d.title; });
+  const nm = (code) => { const m = /^([A-Z]{2}-\d{5})-(.+)$/.exec(String(code || "")); return m && stems[m[1]] ? stems[m[1]] + " " + ({ "T-SHIRT": "T-shirt", "LONG-SLEEVE": "long sleeve", SWEATSHIRT: "sweatshirt", HOODIE: "hoodie" }[m[2]] || m[2].toLowerCase()) : String(code || ""); };
+  const named = (t) => String(t || "").replace(/[A-Z]{2}-\d{5}-(?:T-SHIRT|LONG-SLEEVE|SWEATSHIRT|HOODIE)/g, (x) => nm(x));
+  const V = (await env.PENDING.get(SV.own, "json")) || {}, vAll = Object.keys(S.vids || {}).length, vDone = Object.values(V).filter((x) => x.at).length;
+  const vLast = Object.entries(V).filter(([, x]) => x.at).sort((a, b) => b[1].at - a[1].at)[0];
   return `<h2>Shop catalogue</h2>
 <div class="card" style="max-width:560px">
-<p class="small">The shop follows Etsy by itself: new listings, price changes and deactivated gags reach it within a few hours. In Person isn't in the shop yet.</p>
+<p class="small">The shop follows Etsy by itself: new listings, price changes and listings you switch off reach it within a few hours, along with their photos and videos.</p>
 <div>${line}</div>
 ${S.waiting ? `<div class="small">${S.waiting} new garment${S.waiting === 1 ? "" : "s"} still being added.</div>` : ""}
 ${S.etsyOnly ? `<div class="small">${S.etsyOnly} garment${S.etsyOnly === 1 ? " is" : "s are"} showing Etsy's photos only: the full Canva set hasn't been stored yet.</div>` : ""}
 ${S.error ? `<div class="status bad">Last check failed: ${esc(S.error)}</div>` : ""}
-${probs.length ? `<div class="status wait">${probs.map(esc).join("<br>")}</div>` : ""}
+${await (async () => { const B = await env.PENDING.get(SB, "json"); if (!B) return "";
+  const ok = (B.log || []).filter((x) => x.ok).length, bad = (B.log || []).filter((x) => !x.ok).slice(0, 3);
+  return `<div class="small" style="margin-top:6px">Built for the site ahead of Etsy: ${ok} garment${ok === 1 ? "" : "s"}${B.cur ? " · building " + esc(nm(B.cur.code)) + " now" : ""}${(B.queue || []).length ? " · " + B.queue.length + " waiting" : ""}.</div>` +
+    bad.map((x) => `<div class="status bad">${esc(nm(x.code))} wasn't built for the site: ${esc(x.msg || "")}</div>`).join(""); })()}
+${S.keyBad ? `<div class="status bad">Printify refused the saved Printify key. The shop uses it to place orders, so save a new one under Shop keys below (Printify: My account › Connections › API tokens).</div>` : ""}
+${await (async () => { const Q = (await env.PENDING.get(SP.q, "json")) || {}, L = Q.log || [], last = L[0];
+  return `<div class="small" style="margin-top:6px">Photos: ${Q.cur ? "saving " + esc(nm(Q.cur.code)) + " now" + ((Q.queue || []).length ? ", " + Q.queue.length + " more waiting" : "") : (Q.queue || []).length ? Q.queue.length + " garment(s) waiting" : "all saved"}${last ? " · last: " + esc(nm(last.code)) + (last.err ? " failed (" + esc(last.err) + ")" : " ✓ " + esc(when(last.at))) : ""}. New and regenerated mockups are copied to the site by themselves.</div>`; })()}
+<div class="small" style="margin-top:6px">Videos: ${vAll ? (vDone >= vAll ? "all " + vAll + " on the site" : vDone + " of " + vAll + " on the site, the rest copying") : vDone + " on the site"}${vLast ? " · last: " + esc(nm(vLast[0])) + " " + esc(when(vLast[1].at * 1000)) : ""}. Each approved video is copied to the site by itself.</div>
+${probs.length ? `<div class="status wait">${probs.map((x) => esc(named(x))).join("<br>")}</div>` : ""}
 <button id="sccheck" class="btn-main" type="button" style="margin-top:10px">Check now</button>
 <p id="scmsg" class="small"></p></div>`;
+}
+
+// ---------- Shop photos: kept in step by the app (Barry, 21 Nov) ----------
+// Every 2 hours (or after a kick) the app looks at Canva's most recently changed "MOCKUPS <code>" designs. Any garment
+// whose newest design isn't the one stored for the site (a new listing, or mockups regenerated) is queued. One garment at
+// a time: export every page at 1600px, copy them into R2 (p/<code>/<NN>.jpg), export again at 600px for the small
+// pictures (<NN>t.jpg; a Worker can't resize), then record it in KV "shop:photos" and refresh the site's catalogue.
+// In Person is left to the shop thread for now: its site photos also need a copy with the gag text left off.
+const SP = { q: "shop:photo-q", scanEvery: 2 * 3600e3, settle: 20 * 60e3, perTick: 20 };
+async function canvaTool(env, path, method = "GET", body) {
+  const token = env.SECRETS && (await env.SECRETS.get("make_token")); if (!token) throw new Error("No Make token saved.");
+  const data = { path, method }; if (body !== undefined) { data.body = JSON.stringify(body); data.header = [{ key: "Content-Type", value: "application/json" }]; }
+  const r = await fetch(MAKE_API + "/scenarios/8698322/run", { method: "POST", headers: { Authorization: "Token " + token, "Content-Type": "application/json" }, body: JSON.stringify({ responsive: true, data }) });
+  const j = await r.json().catch(() => ({})); if (j.error || !j.outputs) throw new Error("Canva tool: " + String((j.error && j.error.message) || r.status).slice(0, 200));
+  let b = j.outputs.data; if (typeof b === "string") { try { b = JSON.parse(b); } catch (e) {} }
+  return b;
+}
+async function spKick(env) { const Q = (await env.PENDING.get(SP.q, "json")) || {}; Q.scanAt = 0; await env.PENDING.put(SP.q, JSON.stringify(Q)); }
+async function shopPhotoTick(env) {
+  if (!env.PHOTOS) return;
+  const Q = (await env.PENDING.get(SP.q, "json")) || { queue: [] }, now = Date.now(); Q.queue = Q.queue || [];
+  if (!Q.cur && now - (Q.scanAt || 0) > SP.scanEvery) {   // look for new or regenerated mockup sets
+    Q.scanAt = now; await env.PENDING.put(SP.q, JSON.stringify(Q));
+    const own = (await env.PENDING.get(SC.own, "json")) || {}, newest = {};
+    const r = await canvaTool(env, "/v1/designs?query=MOCKUPS&sort_by=modified_descending").catch((e) => ({ err: e.message }));
+    if (r && r.err) { Q.lastErr = r.err; await env.PENDING.put(SP.q, JSON.stringify(Q)); return; }
+    for (const d of (r && r.items) || []) { const m = /^MOCKUPS ((IH|SH|PC|OS|EX|IP)-\d{5}-[A-Z-]+)$/.exec(d.title || ""); if (m && !newest[m[1]]) newest[m[1]] = d; }
+    for (const [code, d] of Object.entries(newest)) {
+      const have = own[code], upd = Number(d.updated_at || 0) * 1000;
+      if (now - upd < SP.settle) { Q.scanAt = now - SP.scanEvery + 25 * 60e3; continue; }   // still being made: look again in 25 minutes
+      if (have && (have.design === d.id || (!have.design && upd <= (have.at || 0) * 1000))) continue;
+      if (!Q.queue.some((x) => x.code === code)) Q.queue.push({ code, design: d.id });
+    }
+    delete Q.lastErr;
+  }
+  if (!Q.cur) { Q.cur = Q.queue.shift(); if (!Q.cur) return env.PENDING.put(SP.q, JSON.stringify(Q)); Q.cur.stage = "big"; Q.cur.at = now;
+    if (/^IP-/.test(Q.cur.code)) {   // In Person: photo pages first, then the _BLANK pages (see SC_IP_BLANK)
+      const st = (await env.PENDING.get(SC.state, "json")) || {}, type = Q.cur.code.slice(9), rows = ((st.pages || {})["IN PERSON|" + type]) || [];
+      const photos = rows.filter(([, n]) => !/_BLANK$/i.test(n)), byName = Object.fromEntries(photos.map(([pos, n]) => [n, pos]));
+      Q.cur.baseN = photos.length;
+      // Partner of each _BLANK page, from Core's MOCKUP_PAGES (its name minus _BLANK); SC_IP_BLANK until those rows exist.
+      const fromCore = rows.filter(([, n]) => /_BLANK$/i.test(n)).sort((a, b) => a[0] - b[0]).map(([, n]) => byName[n.replace(/_BLANK$/i, "")]).filter(Boolean);
+      Q.cur.blank = fromCore.length ? fromCore : (SC_IP_BLANK[type] || []); } }
+  const c = Q.cur;
+  try {
+    if (now - c.at > 3 * 3600e3) throw new Error("took over 3 hours");
+    if (!c.job) {   // start an export (1600px, then 600px)
+      const j = await canvaTool(env, "/v1/exports", "POST", { design_id: c.design, format: { type: "jpg", quality: c.stage === "big" ? 88 : 82, width: c.stage === "big" ? 1600 : 600 } });
+      if (!j || !j.job || !j.job.id) throw new Error("Canva didn't start the export: " + JSON.stringify(j).slice(0, 160));
+      c.job = j.job.id; c.urls = null; c.done = 0;
+    } else if (!c.urls) {
+      const j = await canvaTool(env, "/v1/exports/" + c.job);
+      const st = j && j.job && j.job.status;
+      if (st === "success") c.urls = j.job.urls || [];
+      else if (st !== "in_progress") throw new Error("Canva export " + (st || "failed") + " " + JSON.stringify((j && j.job && j.job.error) || "").slice(0, 120));
+    }
+    if (c.urls) {   // copy the pages (up to 20 a run; Canva's links last a day), straight after the export is ready
+      const end = Math.min(c.urls.length, c.done + SP.perTick);
+      for (let i = c.done; i < end; i++) {
+        const res = await fetch(c.urls[i]); if (!res.ok) throw new Error("download of page " + (i + 1) + " failed (" + res.status + ")");
+        const extra = c.baseN && i >= c.baseN ? c.blank[i - c.baseN] : 0;   // an In Person _BLANK page, stored under its partner's number
+        if (extra && c.stage !== "big") { await res.body.cancel(); continue; }
+        if (c.baseN && i >= c.baseN && !extra) { await res.body.cancel(); continue; }
+        const key = extra ? "b" + String(extra).padStart(2, "0") : String(i + 1).padStart(2, "0") + (c.stage === "big" ? "" : "t");
+        await env.PHOTOS.put("p/" + c.code + "/" + key + ".jpg", res.body, { httpMetadata: { contentType: "image/jpeg" } });
+      }
+      c.done = end;
+      if (c.done >= c.urls.length) {
+        if (c.stage === "big") {   // start the small pictures' export now rather than next run
+          c.n = c.baseN ? Math.min(c.baseN, c.urls.length) : c.urls.length; if (c.baseN) c.bases = c.blank.slice(0, Math.max(0, c.urls.length - c.baseN));
+          c.stage = "small"; c.urls = null;
+          const j = await canvaTool(env, "/v1/exports", "POST", { design_id: c.design, format: { type: "jpg", quality: 82, width: 600 } });
+          if (!j || !j.job || !j.job.id) throw new Error("Canva didn't start the small export: " + JSON.stringify(j).slice(0, 160));
+          c.job = j.job.id; c.done = 0;
+        }
+        else {
+          const own = (await env.PENDING.get(SC.own, "json")) || {};
+          own[c.code] = Object.assign({}, own[c.code] || {}, { n: c.n, at: Math.floor(Date.now() / 1000), design: c.design }, c.bases && c.bases.length ? { bases: c.bases } : {});
+          await env.PENDING.put(SC.own, JSON.stringify(own));
+          Q.log = [{ code: c.code, n: c.n, at: Date.now() }].concat(Q.log || []).slice(0, 20);
+          delete Q.cur; await scKick(env);
+        }
+      }
+    }
+  } catch (e) {
+    Q.log = [{ code: c.code, err: String(e.message || e).slice(0, 200), at: Date.now() }].concat(Q.log || []).slice(0, 20);
+    delete Q.cur;
+  }
+  await env.PENDING.put(SP.q, JSON.stringify(Q));
+}
+
+// ---------- Site-only builds (Barry, 20-22 Nov: the site launches ahead of Etsy) ----------
+// A garment queued here is built by the listing builder for the site only: print file, Printify product (not published to
+// Etsy) and the Canva "MOCKUPS <code>" design, with a LISTING_REGISTRY row whose STATUS is SITE_ONLY and no Etsy listing.
+// The builder asks for one when it takes its lock (the lock reply carries "site"). On the garment's own Etsy date the
+// builder makes the Etsy listing as normal (a SITE_ONLY row doesn't count as built), and the app then marks the old row
+// SITE_REPLACED so the site moves to the Etsy listing's product.
+const SB = "site-builds";
+async function siteBuildQueue(env, codes) {
+  const list = (Array.isArray(codes) ? codes : [codes]).map((c) => String(c || "").trim().toUpperCase()).filter((c) => /^(IH|SH|PC|OS|EX)-\d{5}-(T-SHIRT|LONG-SLEEVE|SWEATSHIRT|HOODIE)$/.test(c));
+  if (!list.length) throw new Error("No garment codes given.");
+  const Q = (await env.PENDING.get(SB, "json")) || { queue: [], log: [] };
+  const add = list.filter((c) => !Q.queue.includes(c) && !(Q.cur && Q.cur.code === c));
+  Q.queue = Q.queue.concat(add); await env.PENDING.put(SB, JSON.stringify(Q));
+  await siteKick(env);
+  return { ok: true, queued: add.length, waiting: Q.queue.length };
+}
+// Start the builder when site garments are waiting (it otherwise starts by itself only at 8am and after a finished run).
+async function siteKick(env) {
+  const Q = await env.PENDING.get(SB, "json"); if (!Q || Q.cur || !(Q.queue || []).length) return;
+  const lk = await env.PENDING.get("lock:builder", "json");
+  if (lk && !lk.passed && Date.now() - lk.at < 20 * 60e3) return;   // it's busy: the next site garment goes when it next takes the lock
+  await amendHook(env, { action: "kick" }).catch(() => {});
+}
+async function siteBuildNext(env) {
+  const Q = await env.PENDING.get(SB, "json"); if (!Q) return "";
+  const now = Date.now();
+  if (Q.cur && (Q.cur.pid || now - Q.cur.at < 30 * 60e3)) return "";   // one at a time: this one is still being built or finished off
+  if (Q.cur) {   // handed out but not built (due Etsy work went first, or the run stopped): back to the front of the queue, three tries
+    Q.tries = Q.tries || {}; Q.tries[Q.cur.code] = (Q.tries[Q.cur.code] || 0) + 1;
+    if (Q.tries[Q.cur.code] < 3) (Q.queue = Q.queue || []).unshift(Q.cur.code);
+    else Q.log = [{ code: Q.cur.code, ok: false, at: now, msg: "The builder didn't build it after three tries." }].concat(Q.log || []).slice(0, 40);
+    delete Q.cur; }
+  const code = (Q.queue || []).shift();
+  if (!code) { if (Q.log && Q.log[0] && Q.log[0].at === now) await env.PENDING.put(SB, JSON.stringify(Q)); return ""; }   // nothing to hand out: don't write back a copy that may be out of date
+  Q.cur = { code, at: now };
+  await env.PENDING.put(SB, JSON.stringify(Q));
+  return code;
+}
+// The builder reports straight after making the Printify product (every build; only a site-only one is acted on). It
+// stops there for a site-only build, so the app finishes it: frees the builder, makes the Canva mockup design, adds the
+// SITE_ONLY row to the registry, then starts the builder again for the next one.
+async function siteBuilt(request, env) {
+  if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
+  const d = await readBody(request);
+  if (str(d.mode) !== "SITE") return json({ ok: true, ignored: true });
+  const Q = (await env.PENDING.get(SB, "json")) || { queue: [], log: [] }, code = str(d.code);
+  const keep = ["pid", "printDesign", "collection", "type", "display", "stem", "text", "release", "tpl", "gagId", "header", "body", "footer"];
+  Q.cur = Object.assign({ code, at: Date.now(), stage: "mockups" }, Object.fromEntries(keep.map((k) => [k, k === "text" ? String(d[k] || "") : str(d[k])])));
+  await env.PENDING.put(SB, JSON.stringify(Q));
+  const L = await env.PENDING.get("lock:builder", "json"); if (L) await env.PENDING.put("lock:builder", JSON.stringify({ ...L, passed: true, at: Date.now() }));
+  return json({ ok: true });
+}
+async function siteBuildTick(env) {
+  const Q = await env.PENDING.get(SB, "json"); if (!Q) return;
+  if (Q.cur && !Q.cur.pid && Date.now() - Q.cur.at > 15 * 60e3) {   // handed out but not built (due Etsy work went first): back in the queue
+    Q.tries = Q.tries || {}; Q.tries[Q.cur.code] = (Q.tries[Q.cur.code] || 0) + 1;
+    if (Q.tries[Q.cur.code] < 4) (Q.queue = Q.queue || []).unshift(Q.cur.code);
+    else Q.log = [{ code: Q.cur.code, ok: false, at: Date.now(), msg: "The builder didn't build it after four tries." }].concat(Q.log || []).slice(0, 40);
+    delete Q.cur; await env.PENDING.put(SB, JSON.stringify(Q));
+  }
+  if (!Q.cur && (Q.queue || []).length) {   // backstop (23 Nov: a start was missed and the queue sat idle): restart an idle builder
+    const lk = await env.PENDING.get("lock:builder", "json"), idle = !lk || (lk.passed && Date.now() - lk.at > 4 * 60e3);
+    const last = Number((await env.PENDING.get("site-kick-at")) || 0);
+    if (idle && Date.now() - last > 10 * 60e3) { await env.PENDING.put("site-kick-at", String(Date.now())); await amendHook(env, { action: "kick" }).catch(() => {}); }
+    return;
+  }
+  if (!Q.cur || !Q.cur.pid) return;
+  const c = Q.cur, fail = async (msg) => { Q.log = [{ code: c.code, ok: false, pid: c.pid, at: Date.now(), msg }].concat(Q.log || []).slice(0, 40); delete Q.cur; await env.PENDING.put(SB, JSON.stringify(Q)); await siteKick(env); };
+  try {
+    if (Date.now() - c.at > 2 * 3600e3) return await fail("Finishing it off took over 2 hours (Printify product " + c.pid + " was made).");
+    if (c.stage === "mockups" && !c.job) {
+      const data = { GAG_ID: { type: "text", text: c.gagId }, GAG_TEXT: { type: "text", text: c.text } };
+      ["header", "body", "footer"].forEach((k) => { if (c[k]) data["GAG_" + k.toUpperCase()] = { type: "text", text: c[k] }; });
+      const j = await canvaTool(env, "/v1/autofills", "POST", { brand_template_id: c.tpl, title: "MOCKUPS " + c.code, data });
+      if (!j || !j.job || !j.job.id) return await fail("Canva didn't start the mockups: " + JSON.stringify(j).slice(0, 160));
+      c.job = j.job.id;
+    } else if (c.stage === "mockups") {
+      const j = await canvaTool(env, "/v1/autofills/" + c.job), st = j && j.job && j.job.status;
+      if (st === "success") { c.design = j.job.result && j.job.result.design && j.job.result.design.id; c.stage = "core"; }
+      else if (st !== "in_progress") return await fail("Canva mockups " + (st || "failed") + " " + JSON.stringify((j && j.job && j.job.error) || "").slice(0, 120));
+    }
+    if (c.stage === "core") {
+      const R = await coreTable(env, "LISTING_REGISTRY_TABLE");
+      if (!R.rows.some((r) => String(r[R.col("PRODUCT_CODE")]) === c.code)) {
+        const row = new Array(R.h.length).fill(""), set = (k, v) => { const i = R.col(k); if (i >= 0) row[i] = v; };
+        set("PRODUCT_CODE", c.code); set("COLLECTION", c.collection); set("PRODUCT_TYPE", c.type); set("PRODUCT_DISPLAY_NAME", c.display); set("TITLE_STEM", c.stem); set("GAG_TEXT", c.text);
+        set("PRINTIFY_PRODUCT_ID", c.pid); set("PIPELINE_STATUS", "SITE_BUILT"); set("LAST_SYNCED_AT", new Date().toISOString().slice(0, 19) + "Z"); set("CANVA_MASTER_ID", c.printDesign);
+        set("ASSET_FILENAME", c.code + ".png"); set("CANVA_MOCKUP_DESIGN_ID", c.design || ""); set("RELEASE_DATE", c.release); set("STATUS", "SITE_ONLY");
+        await coreTool(env, CORE_ITEM + "/workbook/tables/LISTING_REGISTRY_TABLE/rows/add", "POST", { index: null, values: [row] });
+      }
+      Q.log = [{ code: c.code, ok: true, pid: c.pid, design: c.design, at: Date.now() }].concat(Q.log || []).slice(0, 40); delete Q.cur;
+      await env.PENDING.put(SB, JSON.stringify(Q));
+      await scKick(env); await spKick(env);
+      if (!(Q.queue || []).length) await notify(env, "", "Built for the site: " + c.code, "Printify product and mockups made (not on Etsy). Its photos reach the site within a couple of hours.", "white_check_mark");
+      await siteKick(env);
+      return;
+    }
+    await env.PENDING.put(SB, JSON.stringify(Q));
+  } catch (e) { await fail(String(e.message || e).slice(0, 200)); }
+}
+// When a garment built for the site early gets its Etsy listing (LIVE), retire the site-only row so the site follows the
+// Etsy product. Runs with the catalogue's Core read.
+async function siteReplaceOld(env, R) {
+  const rc = (k) => R.col(k), live = new Set(R.rows.filter((r) => String(r[rc("STATUS")]) === "LIVE").map((r) => String(r[rc("PRODUCT_CODE")])));
+  for (let i = 0; i < R.rows.length; i++) {
+    const r = R.rows[i]; if (String(r[rc("STATUS")]) !== "SITE_ONLY" || !live.has(String(r[rc("PRODUCT_CODE")]))) continue;
+    await coreTool(env, CORE_ITEM + "/workbook/tables/LISTING_REGISTRY_TABLE/columns/STATUS/dataBodyRange/cell(row=" + i + ",column=0)", "PATCH", { values: [["SITE_REPLACED"]] }).catch(() => {});
+  }
+}
+
+// ---------- Core is the record for settings (Barry, 22 Nov: "Move to core") ----------
+// Range targets and In Person settings live in Core's APP_SETTINGS (SETTING | VALUE | NOTES); stars and season locks in
+// GAG_FLAGS (GAG_ID | STARS | SEASON_LOCK); site prices and the name charge in PRODUCT_RULES (SITE_PRICE_GBP,
+// NAME_CHARGE_GBP); where the name goes on In Person photos in IP_NAME_BOX; In Person _BLANK pages in MOCKUP_PAGES.
+// The app writes changes to Core and re-reads it every hour into KV (gag-targets, gag-stars, season-locks, core-settings),
+// so an edit made in Core reaches the app within the hour.
+const CORE_WB = () => CORE_ITEM + "/workbook";
+async function coreSettingSet(env, key, value) {
+  const T = await coreTable(env, "APP_SETTINGS"), i = T.rows.findIndex((r) => String(r[0]) === key);
+  if (i >= 0) return coreTool(env, CORE_WB() + "/tables/APP_SETTINGS/columns/VALUE/dataBodyRange/cell(row=" + i + ",column=0)", "PATCH", { values: [[value]] });
+  return coreTool(env, CORE_WB() + "/tables/APP_SETTINGS/rows/add", "POST", { index: null, values: [[key, value, ""]] });
+}
+async function gagFlagSet(env, id, fields) {
+  const T = await coreTable(env, "GAG_FLAGS"), i = T.rows.findIndex((r) => String(r[0]) === id);
+  const row = i >= 0 ? T.rows[i].slice() : [id, "", ""];
+  Object.entries(fields).forEach(([k, v]) => { const c = T.col(k); if (c >= 0) row[c] = v; });
+  if (i >= 0) return coreTool(env, CORE_WB() + "/tables/GAG_FLAGS/rows/itemAt(index=" + i + ")", "PATCH", { values: [row] });
+  if (row.slice(1).every((v) => v === "" || v == null)) return null;
+  return coreTool(env, CORE_WB() + "/tables/GAG_FLAGS/rows/add", "POST", { index: null, values: [row] });
+}
+async function coreSettings(env) { return (await env.PENDING.get("core-settings", "json")) || {}; }
+async function ipNames(env) { const S = await coreSettings(env); return Array.isArray(S.ipNames) && S.ipNames.length ? S.ipNames : IP.names; }
+async function coreSettingsTick(env, force) {
+  const last = Number((await env.PENDING.get("core-settings-at")) || 0), now = Date.now();
+  if (!force && now - last < 3600e3) return;
+  await env.PENDING.put("core-settings-at", String(now));
+  const [A, F] = await Promise.all([coreTable(env, "APP_SETTINGS"), coreTable(env, "GAG_FLAGS")]);
+  if (!A.h.length || !F.h.length) return;
+  const val = {}; A.rows.forEach((r) => { if (r[0]) val[String(r[0]).trim()] = r[1]; });
+  const targets = {}; Object.entries(val).forEach(([k, v]) => { const m = /^TARGET_([A-Z]{2})$/.exec(k); if (m && Number(v) > 0) targets[m[1]] = Math.round(Number(v)); });
+  const stars = {}, locks = {}, sc = F.col("STARS"), lc = F.col("SEASON_LOCK");
+  F.rows.forEach((r) => { const id = String(r[0] || "").trim(); if (!id) return; const n = Number(r[sc]); if (n >= 1 && n <= 5) stars[id] = n; if (String(r[lc] || "").trim()) locks[id] = String(r[lc]).trim(); });
+  const names = String(val.IP_SAMPLE_NAMES || "").split(/[,\n]/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  await env.PENDING.put("gag-targets", JSON.stringify(targets));
+  await env.PENDING.put(STARS_KEY, JSON.stringify(stars));
+  await env.PENDING.put("season-locks", JSON.stringify(locks));
+  await env.PENDING.put("core-settings", JSON.stringify({ at: now, ipNames: names, nameMax: Number(val.IP_NAME_MAX) || IP.nameMax, siteLead: Number(val.SITE_LEAD_DAYS) >= 0 && String(val.SITE_LEAD_DAYS).trim() !== "" ? Number(val.SITE_LEAD_DAYS) : 28 }));
+}
+
+// ---------- Orders log in Core (ORDERS table) ----------
+// One row per item sold: Etsy sales (ref "<receipt>-<transaction>"), In Person orders (same ref, so the Etsy row gains
+// the printed name and its progress) and site orders (ref "site-<session>-<n>"). Changes are queued in KV and written
+// in one go every 10 minutes.
+const ORD_COLS = ["ORDER_DATE", "SOURCE", "ORDER_REF", "PRODUCT_CODE", "ITEM", "NAME_PRINTED", "COLOUR", "SIZE", "QTY", "AMOUNT_GBP", "STATUS", "PRINTIFY_ORDER", "TRACKING", "UPDATED_AT"];
+async function orderLog(env, recs) {
+  const Q = (await env.PENDING.get("orders-q", "json")) || {};
+  for (const r of recs) { if (!r || !r.ORDER_REF) continue; Q[r.ORDER_REF] = Object.assign(Q[r.ORDER_REF] || {}, Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined && v !== null && v !== ""))); }
+  await env.PENDING.put("orders-q", JSON.stringify(Q));
+}
+async function ordersFlush(env) {
+  const Q = await env.PENDING.get("orders-q", "json"); if (!Q || !Object.keys(Q).length) return;
+  const last = Number((await env.PENDING.get("orders-flush-at")) || 0); if (Date.now() - last < 9 * 60e3) return;
+  await env.PENDING.put("orders-flush-at", String(Date.now()));
+  const T = await coreTable(env, "ORDERS"); if (!T.h.length) return;
+  const idx = {}; T.rows.forEach((r, i) => { if (r[T.col("ORDER_REF")]) idx[String(r[T.col("ORDER_REF")])] = i; });
+  const blank = T.rows.length === 1 && T.rows[0].every((v) => v === "" || v == null) ? 0 : -1;   // the empty row a new table starts with
+  const stamp = new Date().toISOString().slice(0, 16).replace("T", " "), adds = [];
+  for (const [ref, rec] of Object.entries(Q)) {
+    const i = idx[ref], row = i !== undefined ? T.rows[i].slice() : T.h.map(() => "");
+    Object.entries(rec).forEach(([k, v]) => { const c = T.col(k); if (c >= 0) row[c] = v; }); row[T.col("UPDATED_AT")] = stamp;
+    if (i !== undefined) { if (JSON.stringify(row) !== JSON.stringify(T.rows[i])) await coreTool(env, CORE_WB() + "/tables/ORDERS/rows/itemAt(index=" + i + ")", "PATCH", { values: [row] }); }
+    else adds.push(row);
+  }
+  if (adds.length && blank === 0) { await coreTool(env, CORE_WB() + "/tables/ORDERS/rows/itemAt(index=0)", "PATCH", { values: [adds.shift()] }); }
+  if (adds.length) await coreTool(env, CORE_WB() + "/tables/ORDERS/rows/add", "POST", { index: null, values: adds });
+  await env.PENDING.put("orders-q", JSON.stringify({}));
+}
+const ipoOrderRow = (o) => o && !o.test ? { ORDER_DATE: new Date(o.at || Date.now()).toISOString().slice(0, 10), ORDER_REF: o.source === "site" ? o.ref : String(o.ref), SOURCE: o.source === "site" ? "SITE" : "ETSY", PRODUCT_CODE: o.code, NAME_PRINTED: o.name, COLOUR: o.colour, SIZE: o.size, QTY: o.qty || 1,
+  STATUS: { check: "In Person: name check", printing: "In Person: print being made", problem: "In Person: needs Barry", ordered: "Sent to Printify", shipped: "Posted", draft: "Test draft" }[o.status] || o.status, PRINTIFY_ORDER: o.printifyOrder || "", TRACKING: o.tracking ? o.tracking.number : "" } : null;
+
+// Site orders into the orders log (live payments only; In Person lines get their own rows from the In Person queue).
+async function shopOrdersLog(env) {
+  const list = (await env.PENDING.get("shop:orders", "json")) || [], done = new Set((await env.PENDING.get("orders-site-seen", "json")) || []);
+  const fresh = list.filter((r) => r && r.session && r.livemode && !done.has(r.session + ":" + r.status));
+  if (!fresh.length) return;
+  const rows = [];
+  for (const r of fresh) {
+    (r.items || []).forEach((it, k) => { if ((r.personal || []).some((l) => l.code === it.code)) return;
+      rows.push({ ORDER_DATE: new Date(r.at || Date.now()).toISOString().slice(0, 10), SOURCE: "SITE", ORDER_REF: "site-" + r.session.slice(-14) + "-i" + (k + 1), PRODUCT_CODE: it.code, ITEM: it.name, QTY: it.quantity, AMOUNT_GBP: it.amount != null ? it.amount / 100 : "",
+        STATUS: { "on-hold": "Waiting to send to Printify", "sent-to-production": "Sent to Printify", failed: "Not placed" }[r.status] || r.status, PRINTIFY_ORDER: r.printifyOrder || "" }); });
+    done.add(r.session + ":" + r.status);
+  }
+  if (rows.length) await orderLog(env, rows);
+  await env.PENDING.put("orders-site-seen", JSON.stringify([...done].slice(-1000)));
+}
+
+// The site's head start (Barry, 22 Nov): every garment is built for the site SITE_LEAD_DAYS before its Etsy date, the
+// same way as the 21 early builds (Printify product + mockups, no Etsy listing); on its Etsy date the builder makes the
+// Etsy listing as usual. Hourly: queue any garment whose site day has come, that isn't built and isn't due on Etsy in the
+// next two days (the Etsy build will cover it). In Person isn't included yet: its site page is made from its Etsy listing.
+async function siteAheadTick(env) {
+  const last = Number((await env.PENDING.get("site-ahead-at")) || 0), now = Date.now();
+  if (now - last < 3600e3) return;
+  await env.PENDING.put("site-ahead-at", String(now));
+  const g = await env.PENDING.get("gags", "json"); if (!g || !Array.isArray(g.sched)) return;
+  const lead = await siteLead(env); if (!lead) return;
+  const today = new Date().toISOString().slice(0, 10), soon = new Date(now + 2 * 864e5).toISOString().slice(0, 10);
+  const T = ["T-SHIRT", "LONG-SLEEVE", "SWEATSHIRT", "HOODIE"], due = [];
+  for (const x of g.sched) {
+    if (!/^(IH|SH|PC|OS|EX)-\d{5}$/.test(x.id)) continue;
+    (x.d || []).forEach((d, i) => { if (!d || (x.b || [])[i]) return; if (d <= soon) return; if (siteDay(d, lead) <= today) due.push(x.id + "-" + T[i]); });
+  }
+  const Q = (await env.PENDING.get(SB, "json")) || { queue: [], log: [] }, tried = new Set((Q.log || []).map((l) => l.code));
+  const fresh = due.filter((c) => !(Q.queue || []).includes(c) && !(Q.cur && Q.cur.code === c) && !tried.has(c));
+  if (fresh.length) await siteBuildQueue(env, fresh.slice(0, 40));
+}
+
+// Website prices on the Pricing page (Barry, 22 Nov): Etsy's price a UK buyer sees next to the site's, per garment. The
+// site's own figures live in Core (PRODUCT_RULES SITE_PRICE_GBP, the same for every range); bigger sizes follow the rule
+// in scSitePrice. Saving writes Core and refreshes the site within minutes.
+async function sitePricesCard(env, data) {
+  const st = (await env.PENDING.get(SC.state, "json")) || {}, P = (data && data.prices) || {};
+  const gbp = (p) => "£" + (p / 100).toFixed(2);
+  const rows = Object.keys(SC_GARMENTS).map((t) => {
+    const e = P[t] || {}, net = Math.round((Number(e.price) || 0) * 100), n2 = net + Math.round((Number(e.x2) || 0) * 100), n3 = net + Math.round((Number(e.x3) || 0) * 100);
+    const site = ((st.price || {})["INTROVERT HERE…|" + t] || {}).site || SC_PRICE[t];
+    const eb = Math.round(net * SC.vat), sb = scSitePrice(t, net, net, site), s2 = scSitePrice(t, n2, net, site), s3 = scSitePrice(t, n3, net, site);
+    const diff = eb - sb, warn = diff <= 0;
+    return `<tr><td>${esc(SC_GARMENTS[t])}</td><td>${net ? gbp(eb) : "—"}<div class="small2">2XL ${net ? gbp(Math.round(n2 * SC.vat)) : "—"} · 3XL ${net ? gbp(Math.round(n3 * SC.vat)) : "—"}</div></td>
+<td><input inputmode="decimal" data-sp="${t}" value="${(site / 100).toFixed(2)}" style="width:90px;padding:8px;font:600 15px Montserrat;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--text);text-align:right"><div class="small2">2XL ${gbp(s2)} · 3XL ${gbp(s3)}</div></td>
+<td class="${warn ? "bad" : "good"}">${net ? (warn ? "Not cheaper!" : gbp(diff) + " less") : ""}</td></tr>`; }).join("");
+  return `<div class="frame" style="margin-bottom:18px"><div class="card">
+<h3 style="margin:0 0 4px;font:800 16px var(--display);letter-spacing:.06em;text-transform:uppercase">Website prices</h3>
+<p class="small" style="margin:0 0 6px">What a buyer pays on Etsy (with VAT) next to your website. The website price is for S–XL in every range; bigger sizes add the same pounds as Etsy, £1 less where that's £4 or more. In Person adds the name charge (Core, PRODUCT_RULES). Saved to Core; the website follows within minutes.</p>
+<table class="pt"><tr><th>Garment</th><th>Etsy</th><th>Website</th><th></th></tr>${rows}</table>
+<button class="btn-main" id="spSave" type="button" style="margin-top:12px">Save website prices</button><p class="small" id="spMsg"></p></div></div>
+<script>(function () { var b = document.getElementById("spSave"); if (!b) return; b.addEventListener("click", function () {
+  var p = {}; document.querySelectorAll("[data-sp]").forEach(function (i) { p[i.dataset.sp] = i.value; });
+  b.disabled = true; document.getElementById("spMsg").textContent = "Saving to Core…";
+  fetch("/api/site-prices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prices: p }) }).then(function (r) { return r.json(); }).then(function (j) {
+    document.getElementById("spMsg").textContent = j.error ? j.error : "Saved. The website shows the new prices within a few minutes."; b.disabled = false; if (!j.error) setTimeout(function () { location.reload(); }, 1500); }); }); })();</script>`;
+}
+async function sitePricesSave(env, d) {
+  const want = {}; Object.entries((d && d.prices) || {}).forEach(([t, v]) => { const n = Math.round(parseFloat(String(v).replace(/[^0-9.]/g, "")) * 100); if (SC_GARMENTS[t] && n >= 500 && n <= 20000) want[t] = n; });
+  if (!Object.keys(want).length) throw new Error("Type a price for each garment, like 25.99.");
+  const P = await coreTable(env, "PRODUCT_RULES"), c = P.col("SITE_PRICE_GBP"); if (c < 0) throw new Error("Core's PRODUCT_RULES has no SITE_PRICE_GBP column.");
+  let n = 0;
+  for (let i = 0; i < P.rows.length; i++) { const t = P.rows[i][P.col("PRODUCT_TYPE")], v = want[t]; if (!v || Math.round(Number(P.rows[i][c]) * 100) === v) continue;
+    await coreTool(env, CORE_WB() + "/tables/PRODUCT_RULES/columns/SITE_PRICE_GBP/dataBodyRange/cell(row=" + i + ",column=0)", "PATCH", { values: [[v / 100]] }); n++; }
+  const S = (await env.PENDING.get(SC.state, "json")) || {}; S.price = S.price || {};
+  P.rows.forEach((r) => { const k = r[P.col("COLLECTION")] + "|" + r[P.col("PRODUCT_TYPE")]; if (want[r[P.col("PRODUCT_TYPE")]]) S.price[k] = Object.assign({}, S.price[k] || {}, { site: want[r[P.col("PRODUCT_TYPE")]] }); });
+  S.kick = true; await env.PENDING.put(SC.state, JSON.stringify(S));
+  await logSetting(env, "Website prices: " + Object.entries(want).map(([t, v]) => SC_GARMENTS[t] + " £" + (v / 100).toFixed(2)).join(", ")).catch(() => {});
+  return { ok: true, changed: n };
+}
+
+// Tag saves queued by Claude in KV "pending-tag-saves" (same as saving on the Tags page), sent on the next cron run.
+async function pendingTagSaves(env) {
+  const L = await env.PENDING.get("pending-tag-saves", "json"); if (!Array.isArray(L) || !L.length) return;
+  await env.PENDING.put("pending-tag-saves", "[]");
+  for (const d of L) await tagsHook(env, { action: "tags-save", gagId: str(d.gagId), stemTag: str(d.stemTag).slice(0, 60), approved: d.approved ? "true" : "false", override: str(d.override || ""), regenerate: "false" }).catch(() => {});
+}
+
+// ---------- Title test: views and favourites (Barry, 23 Nov) ----------
+// Etsy's API doesn't order search results the way the website does, so search position can't be measured from here.
+// Instead, every day the app reads views and favourites for the listings in Core's TITLE_TEST table (TEST = retitled
+// with search words first, CONTROL = left alone) and compares how much each group has gained since the test began.
+const TT = { key: "title-test" };
+async function titleTestTick(env, force) {
+  const S = (await env.PENDING.get(TT.key, "json")) || {}, now = Date.now();
+  if (!force && now - (S.at || 0) < 20 * 3600e3) return;
+  const T = await coreTable(env, "TITLE_TEST"); if (!T.h.length) return;
+  const rows = T.rows.filter((r) => r[T.col("ETSY_LISTING_ID")]), ids = rows.map((r) => String(r[T.col("ETSY_LISTING_ID")]));
+  const b = await etsyTool(env, "/listings/batch", "GET", null, { listing_ids: ids.join(",") }); const got = {};
+  ((b && b.results) || []).forEach((l) => { got[String(l.listing_id)] = { v: Number(l.views) || 0, f: Number(l.num_favorers) || 0 }; });
+  S.start = S.start || {}; S.now = {};
+  rows.forEach((r) => { const id = String(r[T.col("ETSY_LISTING_ID")]), g = got[id]; if (!g) return;
+    S.now[id] = Object.assign({ code: r[T.col("PRODUCT_CODE")], grp: r[T.col("GROUP")] }, g);
+    if (!S.start[id]) S.start[id] = { v: Number(r[T.col("VIEWS_AT_START")]) || 0, f: 0 }; });
+  const ch = rows[0][T.col("CHANGED_ON")], chd = Number(ch) > 30000 ? new Date(Date.UTC(1899, 11, 30) + Number(ch) * 864e5) : new Date(String(ch));
+  S.at = now; S.since = isNaN(chd) ? "the start" : chd.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  await env.PENDING.put(TT.key, JSON.stringify(S));
+}
+async function titleTestCard(env) {
+  const S = await env.PENDING.get(TT.key, "json"); if (!S || !S.now) return `<div class="card small" style="margin-bottom:12px">Title test: the first reading of views arrives within a day.</div>`;
+  const g = { TEST: { v: 0, f: 0, n: 0 }, CONTROL: { v: 0, f: 0, n: 0 } };
+  Object.entries(S.now).forEach(([id, x]) => { const a = g[x.grp]; if (!a) return; const st = S.start[id] || { v: 0, f: 0 }; a.v += x.v - st.v; a.f += x.f - st.f; a.n++; });
+  const row = (k, label) => `<div class="cr"><span class="cn">${label} <small>(${g[k].n} listings)</small></span><span class="cv"><b>${g[k].v}</b><small>views</small><b>${g[k].f}</b><small>favourites</small></span></div>`;
+  return `<div class="card" style="margin-bottom:12px"><b>Title test</b> <span class="small">· gained since ${esc(S.since || "the start")}: titles with search words first vs the same kind of listing left alone · read ${esc(when(S.at))}. Give it about 3 weeks. Details in Core (TITLE_TEST).</span>
+${row("TEST", "New titles")}${row("CONTROL", "Old titles")}</div>`;
+}
+
+// ---------- Product videos on the site (Barry, 23 Nov) ----------
+// Each live garment's Etsy video (the one the app rendered and Barry approved) is copied into R2 as v/<code>.mp4 with its
+// poster frame v/<code>.jpg, and listed in KV "shop:videos" ({code: {id, at}}). The catalogue's Core read records each
+// garment's VIDEO_ETSY_ID; any garment whose stored copy is missing or older (a regenerated video) is copied, two a run.
+// Site-only garments have no video yet: videos are rendered from the Etsy listing's photos, so theirs arrives with it.
+const SV = { own: "shop:videos", perTick: 2 };
+async function shopVideoTick(env) {
+  if (!env.PHOTOS) return;
+  const st = (await env.PENDING.get(SC.state, "json")) || {}, vids = st.vids || {}, own = (await env.PENDING.get(SV.own, "json")) || {};
+  const todo = Object.entries(vids).filter(([code, x]) => (!own[code] || String(own[code].id) !== String(x.v)) && !(own[code] && own[code].errAt && Date.now() - own[code].errAt < 2 * 3600e3)).slice(0, SV.perTick);
+  if (!todo.length) return;
+  let done = 0;
+  for (const [code, x] of todo) {
+    try {
+      const b = await etsyTool(env, "/listings/" + x.e + "/videos", "GET", null, {});
+      const list = (b && b.results) || [], v = list.find((y) => String(y.video_id) === String(x.v)) || list[0];
+      if (!v || !v.video_url) { own[code] = { id: x.v, at: 0, none: true }; continue; }   // nothing on Etsy: don't keep asking
+      const mp4 = await fetch(v.video_url); if (!mp4.ok) throw new Error("video download " + mp4.status);
+      await env.PHOTOS.put("v/" + code + ".mp4", mp4.body, { httpMetadata: { contentType: "video/mp4" } });
+      if (v.thumbnail_url) { const jp = await fetch(v.thumbnail_url); if (jp.ok) await env.PHOTOS.put("v/" + code + ".jpg", jp.body, { httpMetadata: { contentType: "image/jpeg" } }); }
+      own[code] = { id: String(v.video_id), at: Math.floor(Date.now() / 1000) }; done++;
+    } catch (e) { own[code] = Object.assign({}, own[code] || {}, { err: String(e.message || e).slice(0, 120), errAt: Date.now() }); }
+  }
+  await env.PENDING.put(SV.own, JSON.stringify(own));   // the catalogue picks the videos up on its next half-hourly run
+}
+
+// ---------- Remaking videos without the opening flash (Barry, 24 Nov) ----------
+// KV "video-remake": {queue, batch: [{code, old}], sent, at}. Six at a time: the old Etsy video is removed, the video
+// columns in Core are cleared, and the video scenario renders a new one (no flash since the renderer change), which
+// comes to Approvals as a replacement (not posted to social by default). The next six start once all of these are
+// approved and back on Etsy with a new video id (read from Core by the site catalogue).
+const VR = { key: "video-remake", size: 6 };
+async function videoRemakeTick(env) {
+  const Q = await env.PENDING.get(VR.key, "json"); if (!Q || (!(Q.queue || []).length && !(Q.batch || []).length)) return;
+  const st = (await env.PENDING.get(SC.state, "json")) || {}, vids = st.vids || {};
+  if ((Q.batch || []).length) {
+    const left = Q.batch.filter((b) => !vids[b.code] || String(vids[b.code].v) === String(b.old));
+    if (left.length) return;   // still waiting for approval / upload
+    Q.done = (Q.done || []).concat(Q.batch.map((b) => b.code)); Q.batch = [];
+  }
+  const next = (Q.queue || []).splice(0, VR.size); if (!next.length) { await env.PENDING.put(VR.key, JSON.stringify(Q)); return; }
+  const R = await coreTable(env, "LISTING_REGISTRY_TABLE"), rc = (k) => R.col(k), batch = [];
+  for (const code of next) {
+    const i = R.rows.findIndex((r) => String(r[rc("PRODUCT_CODE")]) === code); if (i < 0) continue;
+    const lid = String(R.rows[i][rc("ETSY_LISTING_ID")] || ""), vid = String(R.rows[i][rc("VIDEO_ETSY_ID")] || "");
+    if (lid && vid) await etsyTool(env, "/shops/" + IP.shop + "/listings/" + lid + "/videos/" + vid, "DELETE", null, {}).catch(() => {});
+    for (const c of ["VIDEO_FILENAME", "VIDEO_ETSY_ID", "VIDEO_STATUS", "VIDEO_UPLOADED_AT"])
+      await coreTool(env, CORE_WB() + "/tables/LISTING_REGISTRY_TABLE/columns/" + c + "/dataBodyRange/cell(row=" + i + ",column=0)", "PATCH", { values: [[""]] });
+    batch.push({ code, old: vid }); Q.sent = (Q.sent || []).concat([code]);
+  }
+  Q.batch = batch; Q.at = Date.now();
+  await env.PENDING.put(VR.key, JSON.stringify(Q));
+  const token = env.SECRETS && (await env.SECRETS.get("make_token"));
+  if (token) await fetch(MAKE_API + "/scenarios/7696096/run", { method: "POST", headers: { Authorization: "Token " + token, "Content-Type": "application/json" }, body: JSON.stringify({ responsive: false }) }).catch(() => {});
+  await notify(env, "", "New videos to approve soon", batch.length + " videos are being remade without the opening flash. Approve them as usual; they won't be posted to social again.", "film");
+}
+
+// One-off helper (25 Nov, Pinterest clean-up): copy listed images (KV "img-fetch": [{key, url}]) into R2 tmp/ so they
+// can be compared with the listing photos. Pinterest's image host only; 25 a run.
+async function imgFetchTick(env) {
+  if (!env.PHOTOS) return;
+  const L = await env.PENDING.get("img-fetch", "json"); if (!Array.isArray(L) || !L.length) return;
+  const batch = L.splice(0, 25);
+  for (const x of batch) { try { const u = new URL(x.url); if (u.hostname !== "i.pinimg.com") continue;
+    const r = await fetch(u.href); if (r.ok) await env.PHOTOS.put("tmp/" + String(x.key).replace(/[^A-Za-z0-9_-]/g, "") + ".jpg", r.body, { httpMetadata: { contentType: "image/jpeg" } }); } catch (e) {} }
+  await env.PENDING.put("img-fetch", JSON.stringify(L));
+}
+
+// ---------- Newsletter (MailerLite), step 1: connection check (Barry, 26 Nov) ----------
+// The key is saved write-only in SECRETS ("mailerlite_key") from the Orders page. The check reads the account's
+// subscribers and forms and finds out whether the plan lets the app send its own designed (HTML) email, by making a
+// draft campaign and deleting it again. Nothing is ever sent from here. Result in KV "ml-status".
+const ML_API = "https://connect.mailerlite.com/api";
+async function mlFetch(env, path, method = "GET", body) {
+  const key = env.SECRETS && (await env.SECRETS.get("mailerlite_key")); if (!key) throw new Error("No MailerLite key saved yet.");
+  const r = await fetch(ML_API + path, { method, headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+  return { status: r.status, ok: r.ok, j, t: t.slice(0, 600) };
+}
+// Every 15 minutes until MailerLite accepts hello@introverthere.com as a sender: re-run the draft-campaign
+// check. Stops by itself once it passes. Nothing is ever sent.
+async function mlWatchTick(env) {
+  const raw = await env.PENDING.get("ml-status"); const prev = raw ? JSON.parse(raw) : null;
+  if (prev && prev.html === "yes") {
+    if (Date.now() - (prev.subsAt || prev.at || 0) < 6 * 3600 * 1000) return;
+    const set = (await env.PENDING.get("nl-settings", "json")) || {};
+    try { const n = await nlSubs(env, set.testEmail); prev.subscribers = n.total; } catch (e) {}
+    prev.subsAt = Date.now(); await env.PENDING.put("ml-status", JSON.stringify(prev)); return;
+  }
+  if (!prev) return;
+  if (prev.at && Date.now() - prev.at < 15 * 60 * 1000) return;
+  const st = await mlCheck(env).catch((e) => ({ ok: false, at: Date.now(), error: String(e.message || e) }));
+  if (!st.at) st.at = Date.now();
+  await env.PENDING.put("ml-status", JSON.stringify(st));
+}
+async function mlCheck(env) {
+  const st = { at: Date.now() };
+  const subs = await mlFetch(env, "/subscribers?limit=1000&filter[status]=active");
+  if (subs.status === 401 || subs.status === 403) throw new Error("the key was refused (" + subs.status + ")");
+  st.subscribers = subs.j && Array.isArray(subs.j.data) ? subs.j.data.length : null;
+  const forms = await mlFetch(env, "/forms/embedded?limit=25");
+  st.forms = forms.j && Array.isArray(forms.j.data) ? forms.j.data.map((f) => ({ id: f.id, name: f.name, subscribers: f.conversions_count != null ? f.conversions_count : f.subscribers_count })) : [];
+  // Can the app send its own HTML email on this plan? A draft campaign is made and deleted; nothing is sent.
+  const c = await mlFetch(env, "/campaigns", "POST", { name: "App connection check (safe to delete)", type: "regular",
+    emails: [{ subject: "Connection check", from_name: "Introvert Here", from: "hello@introverthere.com", content: "<html><body><p>Connection check. Not sent.</p></body></html>" }] });
+  st.html = c.ok ? "yes" : "no"; st.htmlMsg = c.ok ? "" : ((c.j && (c.j.message || JSON.stringify(c.j.errors || {}))) || c.t).slice(0, 400);
+  if (c.ok && c.j && c.j.data && c.j.data.id) await mlFetch(env, "/campaigns/" + c.j.data.id, "DELETE").catch(() => {});
+  st.ok = true; await env.PENDING.put("ml-status", JSON.stringify(st));
+  return st;
+}
+
+// ───────────────────────── Newsletter workspace (step 2, 26 Nov) ─────────────────────────
+// A page where Barry sees his subscribers, edits a draft newsletter the app writes for him, previews it, and sends a
+// TEST copy to his own address. Nothing ever goes to subscribers from here: that comes later, with his OK every time.
+// The test goes through MailerLite: a group holding only his test address, a campaign for that group, sent at once.
+// The live shop (introverthere.com, attached 28 Nov).
+const NL_SITE = "https://introverthere.com";
+const NL_TEST_GROUP = "App test (Barry only)";
+const nlCollName = { IH: "Introvert Here", SH: "Shhh.", PC: "Passive Collective", OS: "Off The Shelf", IP: "In Person", EX: "Exclusive" };
+const nlLines = (t) => String(t || "").replace(/^[.…\s]+/, "").replace(/\s*\n\s*/g, " ").replace(/\s+/g, " ").trim();
+const nlFmtDay = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+// What the newsletter can talk about, straight from the shop's own data.
+async function nlSources(env) {
+  const cat = (await env.PENDING.get("shop:catalog-next", "json")) || { designs: [] };
+  const up = (await env.PENDING.get("shop:upcoming", "json")) || [];
+  const today = new Date().toISOString().slice(0, 10);
+  const first = []; const exclusives = [];
+  (cat.designs || []).forEach((d) => {
+    const gs = Object.values(d.garments || {}); if (!gs.length) return;
+    const g = gs[0]; const img = g.images && g.images[0] ? NL_SITE + (g.images[0].thumb || g.images[0].url) : "";
+    const it = { id: d.id, title: d.title, coll: nlCollName[d.coll] || d.coll, line: nlLines(d.text), url: `${NL_SITE}/uk/p/${d.slug}`, img,
+      from: Math.min(...gs.map((x) => x.priceFrom || 1e9)), kinds: gs.map((x) => x.label).join(", ") };
+    if (gs.every((x) => x.siteOnly)) first.push(it);
+    if (d.coll === "EX") exclusives.push(it);
+  });
+  const soon = up.filter((u) => u.due >= today).slice(0, 6).map((u) => ({ id: u.id, title: u.title, coll: nlCollName[u.coll] || u.coll, line: nlLines(u.text), due: u.due }));
+  return { first, exclusives, soon, xmas: today <= "2026-12-12" ? "2026-12-12" : "" };
+}
+
+function nlFresh(src) {
+  return {
+    subject: "Some new things. No pressure.",
+    intro: "Hello. You signed up, which was brave of you.\n\nHere's what's new at Introvert Here. Read it now, read it later, or let it sit there quietly. We understand.",
+    first: src.first.slice(0, 4).map((x) => x.id), firstHead: "On our website first",
+    firstText: "These are on our own website before they're anywhere else. You're seeing them before most people. Try to act normal.",
+    soon: src.soon.slice(0, 3).map((x) => x.id), soonHead: "Coming soon",
+    soonText: "Already written. Not yet released. Like most of our plans.",
+    xmas: !!src.xmas, xmasText: src.xmas ? `Buying for Christmas? Please order by ${nlFmtDay(src.xmas)} for UK delivery in time. After that, it's a New Year present. Which is still a present.` : "",
+    outro: "That's all. You can go back to whatever you were avoiding.\n\nIntrovert Here",
+    at: Date.now(),
+  };
+}
+
+async function nlDraft(env) {
+  let d = await env.PENDING.get("nl-draft", "json");
+  if (!d) { d = nlFresh(await nlSources(env)); await env.PENDING.put("nl-draft", JSON.stringify(d)); }
+  return d;
+}
+
+// The email itself, styled like the website (Barry, 26 Nov): dark concrete, dark panels, cream text, Escape Room yellow.
+// Plain tables and inline styles so mail apps show it right; the design tiles sit two across and stack on phones.
+function nlHtml(d, src, preview) {
+  const e = (s) => esc(String(s || ""));
+  const Y = "#fad00c", TX = "#f2f0ea", MU = "#c4c0b6", LN = "#3b3a35", PN = "#161614", BG = "#121211";
+  const F = "Montserrat,Arial,Helvetica,sans-serif";
+  const paras = (t, c) => String(t || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p style="margin:0 0 14px;font:16px/1.6 Arial,Helvetica,sans-serif;color:${c || TX}">${e(p).replace(/\n/g, "<br>")}</p>`).join("");
+  const head = (t) => `<h2 style="margin:30px 0 10px;font:900 21px/1.2 ${F};color:${Y};letter-spacing:.06em;text-transform:uppercase">${e(t)}</h2>`;
+  const byId = {}; [...src.first, ...src.exclusives].forEach((x) => { byId[x.id] = x; });
+  const soonBy = {}; src.soon.forEach((x) => { soonBy[x.id] = x; });
+  const money = (p) => (p && p < 1e9 ? "From £" + (p / 100).toFixed(2) : "");
+  const big = (u) => String(u || "").replace(/t\.jpg/, ".jpg");
+  const tile = (x) => `<div style="display:inline-block;vertical-align:top;width:100%;max-width:262px;margin:0 6px 14px">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${PN};border:1px solid ${LN};border-radius:10px;overflow:hidden">
+    ${x.img ? `<tr><td><a href="${e(x.url)}"><img src="${e(big(x.img))}" width="262" alt="${e(x.title)}" style="display:block;width:100%;height:auto;border:0"></a></td></tr>` : ""}
+    <tr><td style="padding:14px 14px 16px;text-align:left">
+    <div style="font:800 17px/1.25 ${F};color:${TX}">${e(x.title)}</div>
+    <div style="margin:6px 0 8px;font:italic 13px/1.45 Arial,sans-serif;color:${MU}">${e(x.line)}</div>
+    <div style="font:12px/1.4 Arial,sans-serif;color:${MU}">${e(x.coll)}${money(x.from) ? " · " + money(x.from) : ""}</div>
+    <a href="${e(x.url)}" style="display:inline-block;margin-top:12px;padding:9px 16px;background:${Y};color:#0b0b0a;border-radius:6px;font:800 13px ${F};text-decoration:none">Have a look</a>
+    </td></tr></table></div>`;
+  const tiles = (d.first || []).map((id) => byId[id]).filter(Boolean).map(tile).join("");
+  const soonRows = (d.soon || []).map((id) => soonBy[id]).filter(Boolean).map((x) => `<tr><td style="padding:12px 0;border-top:1px solid ${LN}"><div style="font:800 16px ${F};color:${TX}">${e(x.title)} <span style="font:400 13px Arial,sans-serif;color:${MU}">${e(x.coll)}</span></div><div style="margin-top:4px;font:italic 14px/1.45 Arial,sans-serif;color:${MU}">${e(x.line)}</div></td></tr>`).join("");
+  const unsub = preview ? "#" : "{$unsubscribe}";
+  const panel = (inner, pad) => `<tr><td style="padding:0 12px 14px"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${PN};background:rgba(22,22,20,.92);border:1px solid ${LN};border-radius:12px"><tr><td style="padding:${pad || "24px 22px 10px"}">${inner}</td></tr></table></td></tr>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${e(d.subject)}</title></head>
+<body style="margin:0;padding:0;background:${BG}">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="${BG}" background="${NL_SITE}/concrete.jpg" style="background:${BG} url(${NL_SITE}/concrete.jpg) center top/1200px auto repeat"><tr><td align="center" style="padding:18px 6px">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px">
+<tr><td align="center" style="padding:18px 12px 22px"><a href="${NL_SITE}/uk"><img src="${NL_SITE}/logo.png" width="260" alt="Introvert Here" style="display:block;width:260px;max-width:90%;border:0"></a></td></tr>
+${panel(paras(d.intro))}
+${tiles ? panel(head(d.firstHead) + paras(d.firstText, MU), "6px 22px 4px") + `<tr><td align="center" style="padding:0 0 4px;font-size:0">${tiles}</td></tr>` : ""}
+${soonRows ? panel(head(d.soonHead) + paras(d.soonText, MU) + `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:12px">${soonRows}</table>`, "6px 22px 6px") : ""}
+${d.xmas && d.xmasText ? `<tr><td style="padding:0 12px 14px"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${PN};border:2px solid ${Y};border-radius:12px"><tr><td style="padding:16px 20px;font:15px/1.55 Arial,sans-serif;color:${TX}"><b style="font:900 13px ${F};color:${Y};letter-spacing:.1em;text-transform:uppercase">Christmas</b><br>${e(d.xmasText)}</td></tr></table></td></tr>` : ""}
+${panel(paras(d.outro) + `<p style="margin:6px 0 16px"><a href="${NL_SITE}/uk" style="display:inline-block;padding:12px 20px;background:${Y};color:#0b0b0a;border-radius:6px;font:800 14px ${F};text-decoration:none">Visit the shop</a></p>`)}
+<tr><td style="padding:6px 22px 26px;font:12px/1.6 Arial,sans-serif;color:${MU};text-align:center">You're getting this because you signed up on our website. Occasional and quiet, as promised.<br><a href="${unsub}" style="color:${TX}">Unsubscribe</a> any time. No hard feelings. Well, a few.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+async function nlSubs(env, testEmail) {
+  const r = await mlFetch(env, "/subscribers?limit=1000&filter[status]=active");
+  if (!r.ok) throw new Error("MailerLite said " + r.status);
+  const all = (r.j && r.j.data) || []; const t = String(testEmail || "").toLowerCase();
+  const real = all.filter((s) => String(s.email || "").toLowerCase() !== t);
+  const wk = Date.now() - 7 * 864e5;
+  const ts = (s) => Date.parse(String(s.subscribed_at || s.created_at || "").replace(" ", "T") + (/[zZ+]/.test(String(s.subscribed_at || s.created_at || "")) ? "" : "Z"));
+  return { total: real.length, week: real.filter((s) => ts(s) >= wk).length, latest: real.map(ts).filter(Boolean).sort((a, b) => b - a)[0] || 0 };
+}
+
+async function newsletterPage(env) {
+  const src = await nlSources(env); const d = await nlDraft(env);
+  const set = (await env.PENDING.get("nl-settings", "json")) || {};
+  const last = await env.PENDING.get("nl-last", "json");
+  let subs = null, subsErr = "";
+  try { subs = await nlSubs(env, set.testEmail); const ms = (await env.PENDING.get("ml-status", "json")) || {}; if (ms.subscribers !== subs.total) { ms.subscribers = subs.total; ms.subsAt = Date.now(); await env.PENDING.put("ml-status", JSON.stringify(ms)); } } catch (e) { subsErr = String(e.message || e); }
+  const pick = (list, chosen, name, label) => list.length ? list.map((x) => `<label class="nlp"><input type="checkbox" name="${name}" value="${esc(x.id)}"${chosen.includes(x.id) ? " checked" : ""}><span><b>${esc(x.title)}</b> <span class="small">${esc(x.coll)}${label ? " · " + esc(label(x)) : ""}</span></span></label>`).join("") : '<p class="small">Nothing to show here right now.</p>';
+  const ta = (id, v, rows) => `<textarea id="${id}" rows="${rows || 3}">${esc(v || "")}</textarea>`;
+  return shell(`${brandHeader("Newsletter")}
+<style>.nl textarea,.nl input[type=text],.nl input[type=email]{display:block;width:100%;margin:6px 0 4px;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);color:var(--text);font:15px var(--body)}
+.nl label.f{display:block;margin-top:14px;font:800 12px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.nlp{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.nlp input{margin-top:4px;width:20px;height:20px}
+.nlstat{display:flex;gap:12px;flex-wrap:wrap}.nlstat div{flex:1;min-width:120px;padding:12px;border:1.5px solid var(--line);border-radius:12px}.nlstat b{display:block;font:900 30px var(--display)}
+.nl .btn{width:auto;margin:8px 8px 0 0}.nlprev{width:100%;height:900px;border:0;border-radius:12px;background:#efe8d8}</style>
+<div class="nl">
+<div class="card"><div class="nlstat"><div><b>${subs ? subs.total : "?"}</b>subscribers</div><div><b>${subs ? subs.week : "?"}</b>new this week</div><div><b style="font-size:18px;line-height:36px">${last ? esc(when(last.at)) : "Never"}</b>last newsletter</div></div>
+${subsErr ? `<p class="small">Couldn't reach MailerLite: ${esc(subsErr)}</p>` : `<p class="small">People join from the sign-up box on your website. ${subs && subs.latest ? "Newest: " + esc(when(subs.latest)) + "." : ""}</p>`}</div>
+
+<div class="card"><h2 style="margin:0 0 4px;font:800 18px var(--display)">Next newsletter (draft)</h2>
+<p class="small">I've written this from what's in the shop. Change any words you like, tick what to include, then tap <b>Save</b>. Nothing is sent to subscribers from this page.</p>
+<label class="f">Subject line</label><input type="text" id="nlSubject" value="${esc(d.subject)}">
+<label class="f">Opening</label>${ta("nlIntro", d.intro, 5)}
+<label class="f">Section 1 heading</label><input type="text" id="nlFirstHead" value="${esc(d.firstHead)}">
+${ta("nlFirstText", d.firstText, 3)}
+<div>${pick(src.first, d.first || [], "first", (x) => x.kinds)}</div>
+<label class="f">Section 2 heading</label><input type="text" id="nlSoonHead" value="${esc(d.soonHead)}">
+${ta("nlSoonText", d.soonText, 2)}
+<div>${pick(src.soon, d.soon || [], "soon", (x) => "on Etsy " + nlFmtDay(x.due))}</div>
+<label class="f">Christmas note</label><label class="nlp"><input type="checkbox" id="nlXmas"${d.xmas ? " checked" : ""}><span>Include it</span></label>${ta("nlXmasText", d.xmasText, 3)}
+<label class="f">Sign-off</label>${ta("nlOutro", d.outro, 3)}
+<button class="btn" type="button" id="nlSave">Save</button><button class="btn" type="button" id="nlFresh">Start a fresh draft</button></div>
+
+<div class="card"><h2 style="margin:0 0 4px;font:800 18px var(--display)">Send a test to yourself</h2>
+<p class="small">Sends this draft to your own email only, so you can see how it really looks. Subscribers get nothing.</p>
+<label class="f">Your email</label><input type="email" id="nlTo" value="${esc(set.testEmail || "")}" placeholder="you@example.com">
+<button class="btn" type="button" id="nlTest">Send me a test</button><div class="small" id="nlTestMsg">${set.lastTest ? "Last test sent " + esc(when(set.lastTest)) + "." : ""}</div></div>
+
+<div class="card"><h2 style="margin:0 0 8px;font:800 18px var(--display)">Preview</h2><p class="small">How it looks after your last Save.</p>
+<iframe class="nlprev" id="nlPrev" srcdoc="${esc(nlHtml(d, src, true))}"></iframe></div>
+</div>
+<script>
+(function () {
+  function v(id) { return document.getElementById(id).value; }
+  function ticks(n) { return Array.prototype.map.call(document.querySelectorAll('input[name="' + n + '"]:checked'), function (x) { return x.value; }); }
+  function body() { return { subject: v("nlSubject"), intro: v("nlIntro"), firstHead: v("nlFirstHead"), firstText: v("nlFirstText"), first: ticks("first"),
+    soonHead: v("nlSoonHead"), soonText: v("nlSoonText"), soon: ticks("soon"), xmas: document.getElementById("nlXmas").checked, xmasText: v("nlXmasText"), outro: v("nlOutro") }; }
+  function post(u, b) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }); }
+  document.getElementById("nlSave").onclick = function () { post("/api/nl-save", body()).then(function (j) { if (j.error) return toast(j.error); document.getElementById("nlPrev").srcdoc = j.html; toast("Saved"); }); };
+  document.getElementById("nlFresh").onclick = function () { if (!confirm("Throw away your changes and start a fresh draft?")) return; post("/api/nl-fresh", {}).then(function () { location.reload(); }); };
+  document.getElementById("nlTest").onclick = function () {
+    var b = this, m = document.getElementById("nlTestMsg"); b.disabled = true; m.textContent = "Saving and sending…";
+    post("/api/nl-save", body()).then(function (j) { if (j.error) throw new Error(j.error); document.getElementById("nlPrev").srcdoc = j.html; return post("/api/nl-test", { email: v("nlTo") }); })
+      .then(function (j) { b.disabled = false; m.textContent = j.error ? "Not sent: " + j.error : "Sent to " + j.to + ". It usually arrives within a few minutes (check your spam folder the first time)."; })
+      .catch(function (e) { b.disabled = false; m.textContent = "Not sent: " + e.message; });
+  };
+})();
+</script>`);
+}
+
+async function nlSave(env, b) {
+  const d = await nlDraft(env); const s = (x, n) => String(x == null ? "" : x).slice(0, n);
+  const ids = (a) => (Array.isArray(a) ? a : []).map((x) => s(x, 20)).slice(0, 12);
+  Object.assign(d, { subject: s(b.subject, 150).trim() || d.subject, intro: s(b.intro, 3000), firstHead: s(b.firstHead, 80), firstText: s(b.firstText, 1000), first: ids(b.first),
+    soonHead: s(b.soonHead, 80), soonText: s(b.soonText, 1000), soon: ids(b.soon), xmas: !!b.xmas, xmasText: s(b.xmasText, 600), outro: s(b.outro, 1500), at: Date.now() });
+  await env.PENDING.put("nl-draft", JSON.stringify(d));
+  return { ok: true, html: nlHtml(d, await nlSources(env), true) };
+}
+
+async function nlTestSend(env, b) {
+  const to = String(b.email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error("That email doesn't look right.");
+  const set = (await env.PENDING.get("nl-settings", "json")) || {};
+  if (set.lastTest && Date.now() - set.lastTest < 60 * 1000) throw new Error("Give it a minute between tests.");
+  const d = await nlDraft(env); const src = await nlSources(env);
+  // The test group holds only Barry's test address.
+  let gid = set.groupId;
+  if (!gid) {
+    const g = await mlFetch(env, "/groups?limit=100&filter[name]=" + encodeURIComponent(NL_TEST_GROUP));
+    const hit = g.j && Array.isArray(g.j.data) ? g.j.data.find((x) => x.name === NL_TEST_GROUP) : null;
+    if (hit) gid = hit.id; else { const c = await mlFetch(env, "/groups", "POST", { name: NL_TEST_GROUP }); if (!c.ok) throw new Error("couldn't make the test group (" + c.status + ")"); gid = c.j.data.id; }
+  }
+  if (set.testEmail && set.testEmail !== to) { // old test address leaves the test group
+    const old = await mlFetch(env, "/subscribers/" + encodeURIComponent(set.testEmail)); if (old.ok && old.j && old.j.data) await mlFetch(env, `/subscribers/${old.j.data.id}/groups/${gid}`, "DELETE").catch(() => {});
+  }
+  const sub = await mlFetch(env, "/subscribers", "POST", { email: to, groups: [String(gid)] });
+  if (!sub.ok) throw new Error("couldn't add your address to the test group (" + sub.status + ")");
+  const c = await mlFetch(env, "/campaigns", "POST", { name: "TEST " + new Date().toISOString().slice(0, 16).replace("T", " ") + ": " + d.subject.slice(0, 60), type: "regular", groups: [String(gid)],
+    emails: [{ subject: "[TEST] " + d.subject, from_name: "Introvert Here", from: "hello@introverthere.com", content: nlHtml(d, src, false) }] });
+  if (!c.ok || !c.j || !c.j.data) throw new Error(((c.j && (c.j.message || JSON.stringify(c.j.errors || {}))) || c.t).slice(0, 300));
+  const sc = await mlFetch(env, `/campaigns/${c.j.data.id}/schedule`, "POST", { delivery: "instant" });
+  if (!sc.ok) throw new Error("MailerLite wouldn't send it: " + ((sc.j && (sc.j.message || JSON.stringify(sc.j.errors || {}))) || sc.t).slice(0, 300));
+  Object.assign(set, { testEmail: to, groupId: String(gid), lastTest: Date.now() }); await env.PENDING.put("nl-settings", JSON.stringify(set));
+  return { ok: true, to };
+}
+
+// ───────────────────────── Postiz (social scheduling), 27 Nov ─────────────────────────
+// Key saved write-only in SECRETS ("postiz_key") from the Orders page. The check only reads the connected channels.
+// Postiz allows about 30 API calls an hour, so the app calls it sparingly. Result in KV "pz-status".
+const PZ_API = "https://api.postiz.com/public/v1";
+async function pzFetch(env, path, method = "GET", body) {
+  const key = env.SECRETS && (await env.SECRETS.get("postiz_key")); if (!key) throw new Error("No Postiz key saved yet.");
+  const r = await fetch(PZ_API + path, { method, headers: { Authorization: key, "Content-Type": "application/json", Accept: "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+  return { status: r.status, ok: r.ok, j, t: t.slice(0, 600) };
+}
+async function pzCheck(env) {
+  const r = await pzFetch(env, "/integrations");
+  if (!r.ok) throw new Error("the key was refused (" + r.status + ")");
+  const list = Array.isArray(r.j) ? r.j : (r.j && (r.j.integrations || r.j.data)) || [];
+  const st = { ok: true, at: Date.now(), channels: list.map((c) => ({ id: c.id, name: c.name || c.profile || "", platform: c.identifier || c.providerIdentifier || c.provider || "", disabled: !!c.disabled })) };
+  await env.PENDING.put("pz-status", JSON.stringify(st));
+  return st;
+}
+
+// ───────────────────────── 📣 Social page (27 Nov) ─────────────────────────
+// The social thread builds a weekly pack of posts and sends it here (POST /api/social-pack, media first through
+// POST /api/social-media). Barry sees one card per post and taps Approve, Change or Drop. Nothing reaches Postiz until
+// he approves; then the app uploads the media to Postiz and schedules the post on the ticked channels.
+// Postiz allows about 30 API calls an hour: an approval costs one call per new media file plus one for the post.
+const SOC_KEY = "social-pack";
+const APP_ORIGIN = "https://mosspit-approvals.mosspit.workers.dev";
+const SOC_PIN_BOARD = "1125477831819161089";   // Pinterest board "Introvert Here — Funny Gifts"
+const SOC_CH = [   // order = order on the card; ids from Postiz (also in docs/social/launch-campaign.md)
+  { k: "tiktok", name: "TikTok", id: "cmwvyz7e30p73qd07a6hhawkr", type: "tiktok-business", max: 2200, needsMedia: true },
+  { k: "instagram", name: "Instagram", id: "cmwvvxzek0nu0qd07bkxjfxsn", type: "instagram", max: 2200, needsMedia: true },
+  { k: "pinterest", name: "Pinterest", id: "cmwvvzbiu0nuaqd07hl0hqkxa", type: "pinterest", max: 500, needsMedia: true },
+  { k: "facebook", name: "Facebook", id: "cmwvw4ft40nrvpj07pe8pc2rb", type: "facebook", max: 63206 },
+  { k: "youtube", name: "YouTube", id: "cmwvzpo9p0o5go307sej7ky97", type: "youtube", max: 5000, needsVideo: true },
+  { k: "threads", name: "Threads", id: "cmwvx4iz60og1qd0755ntk11j", type: "threads", max: 500 },
+  { k: "bluesky", name: "Bluesky", id: "cmww075070pt5qd07tw588omf", type: "bluesky", max: 300 },
+];
+const socIsVideo = (n) => /\.(mp4|mov|webm)$/i.test(String(n || ""));
+const socMediaName = (n) => String(n || "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 120);
+const socTrim = (t, max) => { t = String(t || "").trim(); if (t.length <= max) return t; const cut = t.slice(0, max - 1); const i = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("\n")); return (i > max * 0.5 ? cut.slice(0, i + 1) : cut.replace(/\s+\S*$/, "") + "…").trim(); };
+const ukLocal = (iso) => { try { const d = new Date(iso); const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; } catch (e) { return ""; } };
+function ukToIso(local) {   // "2026-11-28T19:30" in UK time → ISO
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(local || "")); if (!m) return "";
+  let t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  for (let i = 0; i < 2; i++) { const back = ukLocal(new Date(t).toISOString()); const [d, h] = back.split("T"); const [y, mo, da] = d.split("-").map(Number); const [hh, mi] = h.split(":").map(Number); t += Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - Date.UTC(y, mo - 1, da, hh, mi); }
+  return new Date(t).toISOString();
+}
+
+async function socPack(env) { return (await env.PENDING.get(SOC_KEY, "json")) || { posts: [] }; }
+
+// From the social thread: save a media file (raw body) to R2 social/<name>; served publicly at /sm/<name> so Postiz can fetch it.
+async function socMediaIn(request, env, url) {
+  if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
+  const name = socMediaName(url.searchParams.get("name")); if (!name || !/\.(mp4|mov|webm|jpg|jpeg|png|gif)$/i.test(name)) return json({ error: "name must end .mp4/.mov/.webm/.jpg/.png/.gif" }, 400);
+  const type = request.headers.get("Content-Type") || (socIsVideo(name) ? "video/mp4" : /\.png$/i.test(name) ? "image/png" : "image/jpeg");
+  await env.PHOTOS.put("social/" + name, request.body, { httpMetadata: { contentType: type } });
+  return json({ ok: true, url: APP_ORIGIN + "/sm/" + name });
+}
+async function socMediaOut(request, env, name) {
+  name = socMediaName(name); const key = "social/" + name;
+  const rg = /bytes=(\d+)-(\d*)/.exec(request.headers.get("Range") || "");
+  if (rg) { const head = await env.PHOTOS.head(key); if (!head) return new Response("", { status: 404 }); const s = +rg[1], e = rg[2] ? Math.min(+rg[2], head.size - 1) : head.size - 1;
+    const o = await env.PHOTOS.get(key, { range: { offset: s, length: e - s + 1 } }); return new Response(o.body, { status: 206, headers: { "Content-Type": head.httpMetadata?.contentType || "application/octet-stream", "Content-Range": `bytes ${s}-${e}/${head.size}`, "Accept-Ranges": "bytes" } }); }
+  const o = await env.PHOTOS.get(key); if (!o) return new Response("", { status: 404 });
+  return new Response(o.body, { headers: { "Content-Type": o.httpMetadata?.contentType || "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400" } });
+}
+
+// From the social thread: add or replace posts. Posts already scheduled or posted are left alone.
+// Each post: { id, title, caption, platforms:["tiktok",...], at:"2026-11-28T19:30" (UK) or ISO, media:["name.mp4"],
+//   cover:"name.jpg" (picture for Pinterest/YouTube videos), link, ytTitle, pinTitle, ai:true/false, notes }
+async function socPackIn(request, env) {
+  if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
+  const d = await request.json().catch(() => null); if (!d || !Array.isArray(d.posts)) return json({ error: "posts[] needed" }, 400);
+  const pack = await socPack(env); const byId = {}; pack.posts.forEach((p) => { byId[p.id] = p; });
+  let added = 0, kept = 0;
+  for (const x of d.posts) {
+    const id = String(x.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60); if (!id) continue;
+    const old = byId[id]; if (old && ["scheduled", "posted"].includes(old.status)) { kept++; continue; }
+    const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(x.at || "")) ? ukToIso(x.at) : (Date.parse(x.at) ? new Date(x.at).toISOString() : "");
+    const p = { id, title: String(x.title || id).slice(0, 120), caption: String(x.caption || "").slice(0, 5000), platforms: (x.platforms || []).filter((k) => SOC_CH.some((c) => c.k === k)),
+      at, media: (x.media || []).map(socMediaName).filter(Boolean).slice(0, 10), cover: socMediaName(x.cover), link: String(x.link || "").slice(0, 300), ytTitle: String(x.ytTitle || "").slice(0, 100),
+      pinTitle: String(x.pinTitle || "").slice(0, 100), ai: !!x.ai, notes: String(x.notes || "").slice(0, 600), status: "pending", added: Date.now() };
+    if (old) Object.assign(old, p); else pack.posts.push(p); added++;
+  }
+  if (d.week) pack.week = String(d.week).slice(0, 60);
+  pack.posts.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  pack.at = Date.now(); await env.PENDING.put(SOC_KEY, JSON.stringify(pack));
+  return json({ ok: true, added, kept, total: pack.posts.length });
+}
+
+// Videos go up with adjust=true: Postiz re-encodes them to H.264/AAC at 1080 short side. Bluesky refused an un-adjusted
+// video on 29 Nov ("missing jobId"); the social thread found the adjusted upload works. While Postiz is adjusting, the
+// media status is "processing"; a post made then would use the original file, so socWaitReady waits for "ready".
+async function socUpload(env, name, cache) {
+  const vid = socIsVideo(name), ck = vid ? name + "#adj" : name;
+  if (cache[ck]) return cache[ck];
+  const r = await pzFetch(env, "/upload-from-url", "POST", vid ? { url: APP_ORIGIN + "/sm/" + name, adjust: true } : { url: APP_ORIGIN + "/sm/" + name });
+  if (!r.ok || !r.j || !r.j.id) throw new Error("Postiz wouldn't take " + name + " (" + r.status + " " + ((r.j && (r.j.msg || r.j.message)) || r.t).toString().slice(0, 160) + ")");
+  cache[ck] = { id: r.j.id, path: r.j.path }; if (vid && r.j.status === "processing") cache[ck].processing = true;
+  return cache[ck];
+}
+async function socWaitReady(env, items) {
+  const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+  for (const m of items.filter((x) => x && x.processing)) {
+    let ready = false, still = false;
+    for (let i = 0; i < 4 && !ready; i++) {   // Postiz allows ~30 calls an hour, so check sparingly
+      await wait(i ? 12000 : 8000);
+      const r = await pzFetch(env, "/media/" + encodeURIComponent(m.id) + "/status").catch(() => null);
+      const st = r && r.ok && r.j && (r.j.status || (r.j.media && r.j.media.status));
+      if (st === "processing") still = true;
+      else if (st) ready = true;
+      else { await wait(15000); ready = true; }   // status not readable: give it the usual few seconds and go on
+    }
+    if (!ready && still) throw new Error("Postiz is still preparing the video. Tap Approve again in a minute.");
+    delete m.processing;
+  }
+}
+
+function socSettings(c, p, isVid) {
+  const t = (s, n) => String(s || "").slice(0, n);
+  switch (c.k) {
+    case "tiktok": return { __type: c.type, title: t(p.title, 90), privacy_level: "PUBLIC_TO_EVERYONE", duet: false, stitch: false, comment: true, autoAddMusic: "no", brand_content_toggle: false, brand_organic_toggle: false, content_posting_method: "DIRECT_POST", ...(isVid && p.ai ? { video_made_with_ai: true } : {}) };
+    case "instagram": return { __type: c.type, post_type: "post", ...(p.ai ? { made_with_ai: true } : {}) };
+    case "pinterest": return { __type: c.type, board: SOC_PIN_BOARD, title: t(p.pinTitle || p.title, 100), ...(p.link ? { link: p.link } : {}) };
+    case "facebook": return { __type: c.type, post_type: "post", ...(isVid ? { title: t(p.title, 100) } : {}), ...(!isVid && p.ai ? { made_with_ai: true } : {}) };
+    case "youtube": return { __type: c.type, title: t(p.ytTitle || p.title, 100), type: "public", selfDeclaredMadeForKids: "no" };
+    case "threads": return { __type: c.type, ...(p.ai ? { made_with_ai: true } : {}) };
+    default: return { __type: c.type };
+  }
+}
+
+// Why a channel can't take this post (or "" if it can).
+function socBlock(c, p) {
+  const vid = p.media.some(socIsVideo);
+  if (c.needsMedia && !p.media.length) return "needs a picture or video";
+  if (c.needsVideo && !vid) return "only takes videos";
+  if (c.k === "pinterest" && vid && !p.cover) return "needs a cover picture for a video";
+  if (c.k === "bluesky" && p.media.filter((m) => !socIsVideo(m)).length > 4) return "takes at most 4 pictures";
+  return "";
+}
+
+async function socApprove(env, id, edits) {
+  const pack = await socPack(env); const p = pack.posts.find((x) => x.id === id); if (!p) throw new Error("That post isn't in the pack any more.");
+  if (["scheduled", "posted"].includes(p.status)) return { ok: true, already: true, post: p };
+  if (edits) { if (typeof edits.caption === "string") p.caption = edits.caption.slice(0, 5000); if (Array.isArray(edits.platforms)) p.platforms = edits.platforms.filter((k) => SOC_CH.some((c) => c.k === k)); if (edits.at) { const iso = ukToIso(edits.at); if (iso) p.at = iso; } }
+  if (!p.at || Date.parse(p.at) < Date.now() + 5 * 60 * 1000) throw new Error("Pick a time at least 5 minutes from now.");
+  const chans = SOC_CH.filter((c) => p.platforms.includes(c.k)); if (!chans.length) throw new Error("Tick at least one channel.");
+  const blocked = chans.map((c) => [c, socBlock(c, p)]).filter((x) => x[1]); if (blocked.length) throw new Error(blocked.map(([c, why]) => c.name + " " + why).join("; ") + ". Untick it or ask for a new version.");
+  const cache = (await env.PENDING.get("social-media-cache", "json")) || {};
+  const media = []; for (const m of p.media) media.push(await socUpload(env, m, cache));
+  const cover = p.cover ? await socUpload(env, p.cover, cache) : null;
+  await env.PENDING.put("social-media-cache", JSON.stringify(cache));
+  await socWaitReady(env, media);
+  await env.PENDING.put("social-media-cache", JSON.stringify(cache));
+  const vid = p.media.some(socIsVideo);
+  const posts = chans.map((c) => {
+    let img = media;
+    if (c.k === "pinterest" && vid) img = [media.find((m, i) => socIsVideo(p.media[i])), cover].filter(Boolean);
+    if (c.k === "youtube") img = [media.find((m, i) => socIsVideo(p.media[i]))].filter(Boolean);
+    const s = socSettings(c, p, vid); if (c.k === "youtube" && cover) s.thumbnail = cover;
+    return { integration: { id: c.id }, value: [{ content: socTrim(p.caption, c.max), image: img }], settings: s };
+  });
+  const r = await pzFetch(env, "/posts", "POST", { type: "schedule", shortLink: false, date: p.at, tags: [], posts });
+  if (!r.ok) { p.status = "failed"; p.error = ((r.j && (r.j.msg || r.j.message || JSON.stringify(r.j))) || r.t).toString().slice(0, 400); await env.PENDING.put(SOC_KEY, JSON.stringify(pack)); throw new Error("Postiz said no: " + p.error); }
+  const out = Array.isArray(r.j) ? r.j : (r.j && (r.j.posts || [r.j])) || [];
+  p.pz = out.map((x) => ({ id: x.postId || x.id, ch: x.integration || x.integrationId || "", group: x.group || "" })).filter((x) => x.id);
+  p.status = "scheduled"; p.approvedAt = Date.now(); p.error = "";
+  await env.PENDING.put(SOC_KEY, JSON.stringify(pack));
+  return { ok: true, post: p };
+}
+
+async function socAction(env, d) {
+  const pack = await socPack(env); const p = pack.posts.find((x) => x.id === String(d.id)); if (!p) throw new Error("That post isn't in the pack any more.");
+  if (d.action === "save") { if (["scheduled", "posted"].includes(p.status)) throw new Error("Already scheduled. Cancel it first to change it.");
+    if (typeof d.caption === "string") p.caption = d.caption.slice(0, 5000); if (Array.isArray(d.platforms)) p.platforms = d.platforms.filter((k) => SOC_CH.some((c) => c.k === k)); if (d.at) { const iso = ukToIso(d.at); if (iso) p.at = iso; } }
+  else if (d.action === "change") { p.status = "change"; p.note = String(d.note || "").slice(0, 1000); }
+  else if (d.action === "drop") { if (p.status === "scheduled") throw new Error("It's scheduled. Tap Cancel first."); p.status = "dropped"; }
+  else if (d.action === "restore") { if (["dropped", "change", "failed", "cancelled"].includes(p.status)) p.status = "pending"; }
+  else if (d.action === "cancel") {
+    if (p.status !== "scheduled") throw new Error("It isn't scheduled.");
+    const groups = [...new Set((p.pz || []).map((x) => x.group).filter(Boolean))];
+    if (groups.length) for (const g of groups) await pzFetch(env, "/posts/group/" + encodeURIComponent(g), "DELETE");
+    else for (const x of p.pz || []) await pzFetch(env, "/posts/" + encodeURIComponent(x.id), "DELETE");
+    p.status = "cancelled"; p.pz = [];
+  } else throw new Error("Unknown action.");
+  await env.PENDING.put(SOC_KEY, JSON.stringify(pack));
+  return { ok: true, post: p };
+}
+
+// Every 3 hours: ask Postiz how the scheduled posts went (posted, or failed and why).
+async function socStatusTick(env) {
+  // Self-test hook (for Claude, set by writing KV "social-selftest" = {id}): approve that post, then take it back out.
+  const stt = await env.PENDING.get("social-selftest", "json");
+  if (stt && stt.id) { await env.PENDING.delete("social-selftest"); const res = { at: Date.now() };
+    try { res.approve = await socApprove(env, stt.id); if (stt.cancel !== false) res.cancel = await socAction(env, { id: stt.id, action: "cancel" }); } catch (e) { res.error = String(e.message || e); }
+    await env.PENDING.put("social-selftest-result", JSON.stringify(res)); }
+  const pack = await env.PENDING.get(SOC_KEY, "json"); if (!pack) return;
+  const live = pack.posts.filter((p) => p.status === "scheduled" && Date.parse(p.at) < Date.now()); if (!live.length) return;
+  if (pack.checked && Date.now() - pack.checked < 3 * 3600 * 1000) return;
+  const from = new Date(Math.min(...live.map((p) => Date.parse(p.at))) - 864e5).toISOString(), to = new Date(Date.now() + 864e5).toISOString();
+  const r = await pzFetch(env, `/posts?startDate=${encodeURIComponent(from)}&endDate=${encodeURIComponent(to)}`).catch(() => null);
+  pack.checked = Date.now();
+  const list = r && r.ok ? (Array.isArray(r.j) ? r.j : (r.j && r.j.posts) || []) : [];
+  const byId = {}; list.forEach((x) => { byId[x.id] = x; });
+  for (const p of live) {
+    const st = (p.pz || []).map((x) => byId[x.id]).filter(Boolean); if (!st.length) continue;
+    const bad = st.filter((x) => /error/i.test(String(x.state || x.status || "")) || x.error);
+    const done = st.filter((x) => /publish/i.test(String(x.state || x.status || "")));
+    if (bad.length) { p.status = "failed"; p.error = bad.map((x) => (x.integration && (x.integration.providerIdentifier || x.integration.name)) + ": " + String(x.error || x.state)).join("; ").slice(0, 400); }
+    else if (done.length === st.length) p.status = "posted";
+  }
+  pack.posts = pack.posts.filter((p) => !(["posted", "dropped", "cancelled"].includes(p.status) && Date.parse(p.at) < Date.now() - 21 * 864e5));
+  await env.PENDING.put(SOC_KEY, JSON.stringify(pack));
+}
+
+async function socialPage(env) {
+  const pack = await socPack(env); const pz = await env.PENDING.get("pz-status", "json");
+  const label = { pending: "Waiting for you", scheduled: "Scheduled", posted: "Posted", failed: "Failed", change: "Changes asked for", dropped: "Dropped", cancelled: "Cancelled" };
+  const colour = { pending: "#fad00c", scheduled: "#7fc38a", posted: "#7fc38a", failed: "#e0705a", change: "#e0b36a", dropped: "#777", cancelled: "#777" };
+  const media = (p) => p.media.map((m) => socIsVideo(m) ? `<video src="/sm/${esc(m)}" controls playsinline preload="metadata"${p.cover ? ` poster="/sm/${esc(p.cover)}"` : ""}></video>` : `<img src="/sm/${esc(m)}" alt="" loading="lazy">`).join("") || '<div class="small">(Text only)</div>';
+  const card = (p) => {
+    const locked = ["scheduled", "posted"].includes(p.status);
+    const ticks = SOC_CH.map((c) => { const why = socBlock(c, p); return `<label class="sch${why ? " no" : ""}" title="${esc(why)}"><input type="checkbox" value="${c.k}"${p.platforms.includes(c.k) && !why ? " checked" : ""}${why || locked ? " disabled" : ""}>${c.name}</label>`; }).join("");
+    const long = SOC_CH.filter((c) => p.platforms.includes(c.k) && p.caption.length > c.max).map((c) => c.name + " (" + c.max + ")");
+    return `<div class="card soc" data-id="${esc(p.id)}" data-status="${p.status}">
+  <div class="sohd"><b>${esc(p.title)}</b><span class="sost" style="color:${colour[p.status] || "#ccc"}">${label[p.status] || esc(p.status)}</span></div>
+  <div class="somed">${media(p)}</div>
+  ${p.notes ? `<p class="small">${esc(p.notes)}</p>` : ""}
+  <label class="f">Caption</label><textarea class="socap" rows="5"${locked ? " disabled" : ""}>${esc(p.caption)}</textarea>
+  ${long.length ? `<p class="small">Too long for ${esc(long.join(", "))}: those get a shortened version.</p>` : ""}
+  <label class="f">Channels</label><div class="schs">${ticks}</div>
+  <label class="f">When (UK time)</label><input type="datetime-local" class="soat" value="${esc(ukLocal(p.at))}"${locked ? " disabled" : ""}>
+  ${p.status === "change" && p.note ? `<p class="small">Your note: ${esc(p.note)}</p>` : ""}${p.error ? `<p class="small" style="color:#e0705a">${esc(p.error)}</p>` : ""}
+  <div class="sobtn">${locked ? (p.status === "scheduled" ? `<button class="btn" data-act="cancel">Cancel</button>` : "") :
+    ["dropped", "change", "failed", "cancelled"].includes(p.status) ? `<button class="btn" data-act="restore">Put back</button>` :
+    `<button class="btn ok" data-act="approve">Approve</button><button class="btn" data-act="change">Change</button><button class="btn" data-act="drop">Drop</button>`}</div></div>`; };
+  // Barry, 29 Nov: only what needs him at the top; scheduled/posted/left-out folded away; posted ones go after 30 days.
+  const now = Date.now(), t = (p) => Date.parse(p.at) || 0;
+  const live = pack.posts.filter((p) => !(p.status === "posted" && t(p) < now - 30 * 864e5) && !(["dropped", "cancelled"].includes(p.status) && t(p) < now - 7 * 864e5));
+  const top = live.filter((p) => ["pending", "failed", "change"].includes(p.status));
+  const soon = live.filter((p) => p.status === "scheduled").sort((a, b) => t(a) - t(b));
+  const out = live.filter((p) => p.status === "posted").sort((a, b) => t(b) - t(a));
+  const left = live.filter((p) => ["dropped", "cancelled"].includes(p.status));
+  const fold = (title, list) => list.length ? `<details class="sofold"><summary>${title} <span class="small">(${list.length})</span></summary>${list.map(card).join("")}</details>` : "";
+  const cards = top.map(card).join("");
+  const folded = fold("Coming up", soon) + fold("Already out", out) + fold("Left out", left);
+  const waiting = pack.posts.filter((p) => p.status === "pending").length;
+  return shell(`${brandHeader("Social")}
+<style>.soc{margin-bottom:14px}.sohd{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.sohd b{font:800 17px var(--display)}.sost{font:800 12px var(--display);letter-spacing:.1em;text-transform:uppercase}
+.somed{display:flex;gap:8px;overflow-x:auto;margin:10px 0}.somed img,.somed video{max-height:420px;max-width:100%;border-radius:10px;background:#000}
+.soc textarea,.soc input[type=datetime-local]{display:block;width:100%;margin:6px 0;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:var(--field);color:var(--text);font:15px var(--body)}
+.soc label.f{display:block;margin-top:12px;font:800 12px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.schs{display:flex;flex-wrap:wrap;gap:6px 14px}.sch{display:flex;gap:6px;align-items:center;font:15px var(--body)}.sch input{width:20px;height:20px}.sch.no{opacity:.45}
+.sofold{margin:14px 0}.sofold>summary{cursor:pointer;font:800 14px var(--display);letter-spacing:.12em;text-transform:uppercase;padding:12px 0;color:var(--muted)}.sofold[open]>summary{color:var(--text)}
+.sobtn .btn{width:auto;margin:10px 8px 0 0}.sobtn .ok{background:#fad00c;color:#0b0b0a;border-color:#fad00c}</style>
+<p class="small">${pack.week ? esc(pack.week) + ". " : ""}${waiting ? `<b>${waiting} post${waiting === 1 ? "" : "s"} waiting for you.</b> ` : ""}Approve schedules a post in Postiz for the ticked channels. Nothing goes out until you approve. Change sends it back with your note; Drop leaves it out.${pz ? ` Postiz: ${pz.channels.length} channels connected.` : " Postiz isn't connected yet (key on the Orders page)."}</p>
+${waiting > 1 ? `<button class="btn" type="button" id="soAll" style="width:auto;margin-bottom:12px">Approve all ${waiting}</button>` : ""}
+${cards || `<div class="allclear">${icon("check")}<span><b>${pack.posts.length ? "All caught up" : "No posts yet"}</b>${pack.posts.length ? "Next week's batch appears here when it's ready." : "This week's batch appears here once it's ready."}</span></div>`}
+${folded}
+<script>
+(function () {
+  function post(u, b) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }); }
+  function read(c) { return { id: c.dataset.id, caption: c.querySelector(".socap").value, at: c.querySelector(".soat").value,
+    platforms: Array.prototype.map.call(c.querySelectorAll(".schs input:checked"), function (x) { return x.value; }) }; }
+  function done(j) { if (j.error) { toast(j.error, true); return false; } return true; }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b) return; var c = b.closest(".soc"), a = b.dataset.act, d = read(c);
+    if (a === "change") { var n = prompt("What should change?"); if (n === null) return; d.note = n; }
+    if (a === "drop" && !confirm("Leave this post out?")) return;
+    if (a === "cancel" && !confirm("Take this post back out of Postiz? It won't go out.")) return;
+    b.disabled = true; b.textContent = a === "approve" ? "Scheduling…" : "…";
+    var u = a === "approve" ? "/api/social-approve" : "/api/social-action"; d.action = a;
+    post(u, d).then(function (j) { if (done(j)) { toast(a === "approve" ? "Scheduled" : "Done"); setTimeout(function () { location.reload(); }, 600); } else { b.disabled = false; b.textContent = a.charAt(0).toUpperCase() + a.slice(1); } });
+  });
+  var all = document.getElementById("soAll"); if (all) all.onclick = function () {
+    if (!confirm("Schedule every post that's waiting, with the captions, channels and times shown?")) return; all.disabled = true;
+    var cs = Array.prototype.filter.call(document.querySelectorAll(".soc"), function (c) { return c.dataset.status === "pending"; }), i = 0, bad = 0;
+    (function next() { if (i >= cs.length) { toast(bad ? bad + " couldn't be scheduled (see each card)" : "All scheduled"); setTimeout(function () { location.reload(); }, 900); return; }
+      all.textContent = "Scheduling " + (i + 1) + " of " + cs.length + "…"; var d = read(cs[i++]); post("/api/social-approve", d).then(function (j) { if (j.error) bad++; next(); }); })();
+  };
+})();
+</script>`);
+}
+
+// Refund watch (Barry, 28 Nov): the app only heard about orders when they were placed, so refunded or cancelled site
+// orders kept showing as live. Hourly: ask Stripe whether each site order's payment was refunded, and Printify whether
+// its order was cancelled; mark the order (app + Core ORDERS) so it never counts as a sale or as one to send.
+async function refundWatchTick(env) {
+  const last = Number((await env.PENDING.get("refund-watch-at")) || 0); if (Date.now() - last < 3600e3) return;
+  await env.PENDING.put("refund-watch-at", String(Date.now()));
+  const list = (await env.PENDING.get("shop:orders", "json")) || []; if (!list.length) return;
+  const sk = env.SECRETS && (await env.SECRETS.get("stripe_secret_key"));
+  const ptok = env.SECRETS && (await env.SECRETS.get("printify_token"));
+  const keyLive = sk && /_live_/.test(sk);
+  const logs = []; let changed = false;
+  for (const o of list) {
+    if (!o || !o.session || ["refunded", "cancelled"].includes(o.status)) continue;
+    let st = "";
+    if (sk && (o.session.startsWith("cs_live_") === !!keyLive)) {
+      try {
+        const r = await fetch("https://api.stripe.com/v1/checkout/sessions/" + encodeURIComponent(o.session) + "?expand[]=payment_intent.latest_charge", { headers: { Authorization: "Bearer " + sk } });
+        const j = r.ok ? await r.json() : null; const ch = j && j.payment_intent && j.payment_intent.latest_charge;
+        if (ch && ch.refunded) st = "refunded";
+        else if (ch && ch.amount_refunded > 0) { if (o.refundedPart !== ch.amount_refunded) { o.refundedPart = ch.amount_refunded; changed = true; } }
+      } catch (e) {}
+    }
+    if (!st && ptok && o.printifyOrder) {
+      try {
+        const r = await fetch("https://api.printify.com/v1/shops/27154106/orders/" + o.printifyOrder + ".json", { headers: { Authorization: "Bearer " + ptok, "User-Agent": "IntrovertHereShop/1.0" } });
+        const j = r.ok ? await r.json() : null; if (j && /cancel/i.test(String(j.status || ""))) st = "cancelled";
+      } catch (e) {}
+    }
+    if (!st) continue;
+    o.status = st; o.statusAt = Date.now(); changed = true;
+    const rec = await env.PENDING.get("shop:order:" + o.session, "json");
+    if (rec) { rec.status = st; rec.statusAt = o.statusAt; await env.PENDING.put("shop:order:" + o.session, JSON.stringify(rec)); }
+    if (o.livemode) (o.items || []).forEach((it, k) => logs.push({ ORDER_REF: "site-" + o.session.slice(-14) + "-i" + (k + 1), STATUS: st === "refunded" ? "Refunded" : "Cancelled" }));
+  }
+  if (changed) {   // re-read: the shop may have added an order meanwhile
+    const by = {}; list.forEach((o) => { if (o && o.session) by[o.session] = o; });
+    const fresh = (await env.PENDING.get("shop:orders", "json")) || [];
+    await env.PENDING.put("shop:orders", JSON.stringify(fresh.map((r) => (r && by[r.session]) ? { ...r, status: by[r.session].status, statusAt: by[r.session].statusAt, refundedPart: by[r.session].refundedPart } : r)));
+  }
+  if (logs.length) await orderLog(env, logs);
+}
+
+// ───────────────────────── Render queue (in-house video making, 29 Nov) ─────────────────────────
+// GitHub (where videos used to be made) was suspended, and Barry wants operations in-house. Make's render-trigger
+// scenario (7696096) now POSTs the same {ref, inputs:{render_spec, callback_url}} it sent to GitHub to
+// /api/render-request. Jobs wait in KV "render-queue". A renderer (Claude's session by hand for now; a Cloudflare
+// Container later) takes a job, makes the mp4 and POSTs it to /api/render-done?id=…; the app stores it in R2
+// renders/<id>.mp4 and forwards it to the job's callback (Make's video-finish webhook), exactly as GitHub did.
+const RQ = "render-queue";
+const rqAuth = (request, env, url) => checkSecret(request, env) || (url && env.INGEST_SECRET && safeEqual(url.searchParams.get("key") || "", env.INGEST_SECRET));
+async function renderRequest(request, env) {
+  if (!checkSecret(request, env)) return json({ error: "bad secret" }, 403);
+  let d = null;   // JSON body, or a form field "payload" holding the JSON (how Make's HTTP step sends it)
+  if (/form/i.test(request.headers.get("Content-Type") || "")) { try { d = JSON.parse(String((await request.formData()).get("payload") || "")); } catch (e) {} }
+  else d = await request.json().catch(() => null);
+  const inp = d && (d.inputs || d);
+  let spec = inp && inp.render_spec; if (typeof spec === "string") { try { spec = JSON.parse(spec); } catch (e) { return json({ error: "render_spec is not JSON" }, 400); } }
+  const cb = inp && String(inp.callback_url || "");
+  if (!spec || !/^https:\/\//.test(cb)) return json({ error: "render_spec and callback_url needed" }, 400);
+  const q = (await env.PENDING.get(RQ, "json")) || { jobs: [] };
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let code = ""; try { code = new URL(cb).searchParams.get("product_code") || ""; } catch (e) {}
+  // Copy the job's pictures into R2 (renders/<id>/…) so a renderer that can't reach Etsy or OneDrive still has them.
+  const assets = {};
+  const grab = async (u, key) => { try { const r = await fetch(u); if (r.ok) { await env.PHOTOS.put("renders/" + id + "/" + key, r.body, { httpMetadata: { contentType: r.headers.get("Content-Type") || "image/jpeg" } }); assets[key] = u; } } catch (e) {} };
+  if (spec.backgroundImageUrl) await grab(spec.backgroundImageUrl, "bg");
+  for (let i = 0; i < (spec.productImages || []).length; i++) if (spec.productImages[i] && spec.productImages[i].url) await grab(spec.productImages[i].url, "p" + i);
+  q.jobs.push({ id, code, spec, callback: cb, status: "waiting", at: Date.now(), assets });
+  q.jobs = q.jobs.filter((j) => j.status !== "done" || Date.now() - j.at < 7 * 864e5).slice(-60);
+  await env.PENDING.put(RQ, JSON.stringify(q));
+  return json({ ok: true, id });
+}
+async function renderQueueGet(request, env, url) {
+  if (!rqAuth(request, env, url)) return json({ error: "bad secret" }, 403);
+  return json((await env.PENDING.get(RQ, "json")) || { jobs: [] });
+}
+async function renderDone(request, env, url) {
+  if (!rqAuth(request, env, url)) return json({ error: "bad secret" }, 403);
+  const id = url.searchParams.get("id") || ""; const q = (await env.PENDING.get(RQ, "json")) || { jobs: [] };
+  const job = q.jobs.find((j) => j.id === id); if (!job) return json({ error: "no such job" }, 404);
+  // Accept the mp4 as multipart ("file", as render-once.js sends it) or a raw body.
+  let buf, name = (job.code || "video") + ".mp4";
+  const ct = request.headers.get("Content-Type") || "";
+  if (/multipart\/form-data/i.test(ct)) { const f = (await request.formData()).get("file"); if (!f) return json({ error: "no file" }, 400); buf = await f.arrayBuffer(); name = f.name || name; }
+  else buf = await request.arrayBuffer();
+  if (!buf || buf.byteLength < 10000) return json({ error: "file too small" }, 400);
+  await env.PHOTOS.put("renders/" + id + ".mp4", buf, { httpMetadata: { contentType: "video/mp4" } });
+  const fd = new FormData(); fd.append("file", new Blob([buf], { type: "video/mp4" }), name);
+  const r = await fetch(job.callback, { method: "POST", body: fd });
+  job.status = r.ok ? "done" : "callback-failed"; job.doneAt = Date.now(); job.cbStatus = r.status; job.size = buf.byteLength;
+  await env.PENDING.put(RQ, JSON.stringify(q));
+  return json({ ok: r.ok, status: job.status, callback: r.status });
+}
+// Every 5 minutes: a renderer that can't call the app directly marks a job "rendered" (mp4 in R2 renders/<id>.mp4);
+// pass it to the job's callback, as /api/render-done would have.
+async function renderForwardTick(env) {
+  const q = await env.PENDING.get(RQ, "json"); if (!q || !q.jobs.some((j) => j.status === "rendered")) return;
+  for (const job of q.jobs.filter((j) => j.status === "rendered")) {
+    const o = await env.PHOTOS.get("renders/" + job.id + ".mp4"); if (!o) { job.status = "missing-file"; continue; }
+    const buf = await o.arrayBuffer();
+    const fd = new FormData(); fd.append("file", new Blob([buf], { type: "video/mp4" }), (job.code || "video") + ".mp4");
+    const r = await fetch(job.callback, { method: "POST", body: fd }).catch(() => null);
+    job.status = r && r.ok ? "done" : "callback-failed"; job.doneAt = Date.now(); job.cbStatus = r ? r.status : 0; job.size = buf.byteLength;
+  }
+  await env.PENDING.put(RQ, JSON.stringify(q));
+}
+
+// ---------- Nightly app backup to OneDrive (Barry, 29 Nov: "include the data in the backup") ----------
+// Each night (01:00–02:00 UTC) the app copies every text entry in its store (orders, settings, queues, gag data…)
+// into R2 backups/app/<date>/part-N.jsonl, a few hundred at a time. Pictures are skipped: they are copies of
+// Etsy/Printify photos or brand files that live in the code backup. Make's "Nightly app + code backup" fetches
+// /api/backup-file?which=data and puts it on OneDrive, plus the latest code zip when it has changed.
+const BK = "appbackup:state", BK_CODE = "appbackup:code";
+const BK_SKIP = /^(asset:|mirror:[0-9a-f]{8}|shop:bg-|shop:m-|video:|appbackup:)|\.(jpe?g|png|webp|mp4)$/i;
+async function appBackupTick(env) {
+  const now = new Date(), date = now.toISOString().slice(0, 10);
+  if (now.getUTCHours() !== 1) return;
+  let st = (await env.PENDING.get(BK, "json")) || {};
+  if (st.date !== date) st = { date, cursor: null, part: 0, keys: 0, skipped: 0, done: false };
+  if (st.done) return;
+  const list = await env.PENDING.list({ limit: 300, cursor: st.cursor || undefined });
+  const dec = new TextDecoder("utf-8", { fatal: true });
+  const lines = [];
+  for (const k of list.keys) {
+    if (BK_SKIP.test(k.name)) { st.skipped++; continue; }
+    const buf = await env.PENDING.get(k.name, "arrayBuffer"); if (buf == null) continue;
+    let t; try { t = dec.decode(buf); } catch (e) { st.skipped++; continue; }
+    lines.push(JSON.stringify({ k: k.name, v: t, exp: k.expiration || undefined }));
+  }
+  if (lines.length) { await env.PHOTOS.put(`backups/app/${date}/part-${String(st.part).padStart(3, "0")}.jsonl`, lines.join("\n") + "\n", { httpMetadata: { contentType: "application/x-ndjson" } }); st.part++; st.keys += lines.length; }
+  st.cursor = list.list_complete ? null : list.cursor;
+  if (list.list_complete) {
+    st.done = true; st.doneAt = Date.now();
+    // keep 14 nights in R2 (OneDrive keeps them all)
+    const old = await env.PHOTOS.list({ prefix: "backups/app/", limit: 1000 });
+    const cut = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+    for (const o of old.objects) { const d = o.key.split("/")[2]; if (d && d < cut) await env.PHOTOS.delete(o.key); }
+  }
+  await env.PENDING.put(BK, JSON.stringify(st));
+}
+async function backupInfo(request, env, url) {
+  if (!rqAuth(request, env, url)) return json({ error: "bad secret" }, 403);
+  const st = (await env.PENDING.get(BK, "json")) || {}; const code = (await env.PENDING.get(BK_CODE, "json")) || {};
+  return json({ date: st.date || "", dataReady: !!st.done, keys: st.keys || 0, codeNew: !!(code.sha && code.sentSha !== code.sha), codeName: code.sha ? `CODE_${(code.at || "").slice(0, 10)}_${code.sha.slice(0, 7)}.zip` : "" });
+}
+async function backupFile(request, env, url) {
+  if (!rqAuth(request, env, url)) return json({ error: "bad secret" }, 403);
+  if (url.searchParams.get("which") === "code") {
+    const code = (await env.PENDING.get(BK_CODE, "json")) || {}; const o = await env.PHOTOS.get("backups/code/latest.zip");
+    if (!o) return json({ error: "no code backup yet" }, 404);
+    code.sentSha = code.sha; code.sentAt = Date.now(); await env.PENDING.put(BK_CODE, JSON.stringify(code));
+    return new Response(o.body, { headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="CODE.zip"` } });
+  }
+  const st = (await env.PENDING.get(BK, "json")) || {}; const date = url.searchParams.get("date") || st.date;
+  const parts = (await env.PHOTOS.list({ prefix: `backups/app/${date}/`, limit: 1000 })).objects.map((o) => o.key).sort();
+  if (!parts.length) return json({ error: "no backup for " + date }, 404);
+  const { readable, writable } = new TransformStream();
+  (async () => { for (const k of parts) { const o = await env.PHOTOS.get(k); if (o) await o.body.pipeTo(writable, { preventClose: true }); } await writable.close(); })();
+  return new Response(readable, { headers: { "Content-Type": "application/x-ndjson", "Content-Disposition": `attachment; filename="APP_DATA_${date}.jsonl"` } });
+}
+
+// ---------- fal.ai credits (AI videos, pay as you go; Barry asked 29 Nov) ----------
+// Reads the balance hourly with an ADMIN key (SECRETS "fal_key"). fal doesn't give a daily spend list, so the app keeps
+// each day's opening and closing balance: spend for a day = how much the balance dropped (top-ups are counted separately).
+async function falCheck(env, force) {
+  const key = env.SECRETS && (await env.SECRETS.get("fal_key")); if (!key) return null;
+  const prev = (await env.PENDING.get("fal-credits", "json")) || { hist: {} };
+  if (!force && prev.at && Date.now() - prev.at < 55 * 60000) return prev;
+  let r, j;
+  try { r = await fetch("https://api.fal.ai/v1/account/billing?expand=credits", { headers: { Authorization: "Key " + key, Accept: "application/json" } }); j = await r.json().catch(() => null); }
+  catch (e) { const out = { ...prev, error: "couldn't reach fal.ai", errorAt: Date.now() }; await env.PENDING.put("fal-credits", JSON.stringify(out)); return out; }
+  const c = j && (j.credits || j);
+  const bal = c ? Number(c.current_balance ?? c.balance ?? c.credits_balance) : NaN;
+  if (!r.ok || !Number.isFinite(bal)) {
+    const why = j && (j.detail || j.message || j.error);
+    const out = { ...prev, error: "fal.ai said " + r.status + (why ? ": " + String(typeof why === "string" ? why : JSON.stringify(why)).slice(0, 160) : ""), errorAt: Date.now() };
+    await env.PENDING.put("fal-credits", JSON.stringify(out)); return out;
+  }
+  const day = new Date().toISOString().slice(0, 10), hist = prev.hist || {};
+  if (!hist[day]) hist[day] = { open: prev.balance != null ? prev.balance : bal, topups: 0 };
+  const topup = prev.balance != null && bal > prev.balance + 0.005 ? bal - prev.balance : 0;
+  hist[day].close = bal; hist[day].topups = (hist[day].topups || 0) + topup;
+  const keep = {}; for (const k of Object.keys(hist).sort().slice(-60)) keep[k] = hist[k];
+  const out = { balance: bal, currency: (c && c.currency) || "USD", at: Date.now(), hist: keep, low: !!prev.low };
+  // Low-balance alert, once each time it drops under $10.
+  if (bal < 10 && !prev.low) { out.low = true; try { await notify(env, "", "fal.ai credits low: $" + bal.toFixed(2), "AI videos stop when it reaches $0. Top up at fal.ai.", "warning"); } catch (e) {} }
+  if (bal >= 10) out.low = false;
+  await env.PENDING.put("fal-credits", JSON.stringify(out));
+  return out;
+}
+function falSpend(f) {
+  const days = Object.keys((f && f.hist) || {}).sort();
+  return days.map((k) => { const h = f.hist[k]; return [k, Math.max(0, (h.open || 0) + (h.topups || 0) - (h.close || 0))]; });
+}
+function falCard(f, hasKey, n0) {
+  const head = `<div class="lbl2">fal.ai (AI videos) · pay as you go</div>`;
+  if (!hasKey) return `<div class="card">${head}<p class="small">Add a fal.ai key (Billing preset) in Settings below to see your balance here.</p></div>`;
+  if (!f || f.balance == null) return `<div class="card">${head}<p class="small">${f && f.error ? "Couldn't read fal.ai: " + esc(f.error) : "Reading fal.ai… tap Refresh in a moment."}</p></div>`;
+  const sp = falSpend(f), last = sp.slice(-30), wk = sp.slice(-8, -1);
+  const avg = wk.length ? wk.reduce((a, x) => a + x[1], 0) / wk.length : 0;
+  const daysLeft = avg > 0.01 ? f.balance / avg : null;
+  const tone = f.balance < 5 ? "var(--warn)" : f.balance < 10 ? "#e6b450" : "var(--go)";
+  const max = Math.max(0.01, ...last.map((x) => x[1]));
+  const bars = last.map((x) => `<div class="cb" title="${esc(x[0])}: $${x[1].toFixed(2)}"><i style="height:${Math.max(2, (x[1] / max) * 100)}%"></i></div>`).join("");
+  return `<div class="card${f.balance < 5 ? " warnc" : ""}">${head}<div class="big2" style="color:${tone}">$${f.balance.toFixed(2)}<small> left</small></div>
+<div class="small">${avg > 0.01 ? `Spending about $${avg.toFixed(2)} a day lately${daysLeft != null ? ` · lasts about <b>${daysLeft < 1 ? "less than a day" : Math.floor(daysLeft) + " day" + (Math.floor(daysLeft) === 1 ? "" : "s")}</b> at that rate` : ""}.` : "No spending seen yet. The app learns your daily spend from here on."}</div>
+${last.length > 1 ? `<div class="cbars" style="margin-top:10px">${bars}</div>` : ""}
+<div class="small" style="margin-top:6px">${f.error ? "Last check failed: " + esc(f.error) + " · " : ""}Checked ${esc(when(f.at))}. You'll get an alert if it drops under $10. Top up at <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">fal.ai</a>.</div></div>`;
+}
+
+// ---------- Website visitors (Barry, 30 Nov: "the app needs to start recording site views") ----------
+// The shop worker logs one Analytics Engine data point per HTML page view (no cookies, no Google):
+// blob1 path, blob2 country, blob3 referrer host, blob4 mobile/desktop, blob5 bot "1"/"0", blob6 HTTP status.
+// The app reads it hourly with its Cloudflare token (Account Analytics: Read) and keeps a summary in KV "site-views".
+// Uses the live dataset once it exists; until then the preview site's, labelled as such.
+const SV_SETS = ["ih_site_views", "ih_site_views_preview"];
+async function svQuery(tok, sql) {
+  const r = await fetch("https://api.cloudflare.com/client/v4/accounts/82725ced954062d2cb0d30912fbd923c/analytics_engine/sql", { method: "POST", headers: { Authorization: "Bearer " + tok }, body: sql + " FORMAT JSON" });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+  if (!r.ok || !j) throw new Error((t || String(r.status)).slice(0, 200));
+  return j.data || [];
+}
+async function siteViewsCheck(env, force) {
+  const tok = env.SECRETS && (await env.SECRETS.get("cf_token")); if (!tok) return null;
+  const prev = await env.PENDING.get("site-views", "json");
+  if (!force && prev && prev.at && Date.now() - prev.at < 55 * 60000) return prev;
+  const real = "blob5 = '0' AND blob6 = '200' AND timestamp >= toDateTime('2026-12-01 00:00:00')";   // Barry, 1 Dec: leave out the 30 Nov crawler spike
+  let out = null, lastErr = "";
+  for (const ds of SV_SETS) {
+    try {
+      const w = (days) => `FROM ${ds} WHERE timestamp > NOW() - INTERVAL '${days}' DAY AND ${real}`;
+      const daily = await svQuery(tok, `SELECT toDate(timestamp) AS d, SUM(_sample_interval) AS v ${w(30)} GROUP BY d ORDER BY d`);
+      const pages = await svQuery(tok, `SELECT blob1 AS k, SUM(_sample_interval) AS v ${w(7)} GROUP BY k ORDER BY v DESC LIMIT 8`);
+      const countries = await svQuery(tok, `SELECT blob2 AS k, SUM(_sample_interval) AS v ${w(7)} GROUP BY k ORDER BY v DESC LIMIT 6`);
+      const refs = await svQuery(tok, `SELECT blob3 AS k, SUM(_sample_interval) AS v ${w(7)} AND blob3 != '' GROUP BY k ORDER BY v DESC LIMIT 6`);
+      const dev = await svQuery(tok, `SELECT blob4 AS k, SUM(_sample_interval) AS v ${w(7)} GROUP BY k`);
+      const n = (x) => Number(x) || 0;
+      out = { at: Date.now(), ds, preview: ds !== SV_SETS[0],
+        daily: daily.map((x) => [String(x.d).slice(0, 10), n(x.v)]), pages: pages.map((x) => [x.k, n(x.v)]), countries: countries.map((x) => [x.k, n(x.v)]),
+        refs: refs.map((x) => [x.k, n(x.v)]), dev: Object.fromEntries(dev.map((x) => [x.k, n(x.v)])) };
+      break;
+    } catch (e) { lastErr = String(e.message || e); }
+  }
+  if (!out) out = { ...(prev || {}), at: Date.now(), error: lastErr };
+  await env.PENDING.put("site-views", JSON.stringify(out));
+  return out;
+}
+const SV_COUNTRY = { GB: "UK", US: "USA", CA: "Canada", AU: "Australia", IE: "Ireland", DE: "Germany", FR: "France", NL: "Netherlands", NZ: "New Zealand", ES: "Spain", IT: "Italy", SE: "Sweden", PL: "Poland", BE: "Belgium", CN: "China", IN: "India", JP: "Japan", BR: "Brazil", MX: "Mexico", NO: "Norway", DK: "Denmark", FI: "Finland", PT: "Portugal", AT: "Austria", CH: "Switzerland", SG: "Singapore", ZA: "South Africa", RU: "Russia", UA: "Ukraine", KR: "South Korea", HK: "Hong Kong", TW: "Taiwan", CZ: "Czechia", RO: "Romania", GR: "Greece", HU: "Hungary", IL: "Israel", TR: "Turkey", AE: "UAE", PH: "Philippines", VN: "Vietnam", ID: "Indonesia", MY: "Malaysia", TH: "Thailand", AR: "Argentina", CL: "Chile", CO: "Colombia", NG: "Nigeria", EG: "Egypt", PK: "Pakistan", BD: "Bangladesh", LT: "Lithuania", LV: "Latvia", EE: "Estonia", SK: "Slovakia", SI: "Slovenia", HR: "Croatia", BG: "Bulgaria", RS: "Serbia", IS: "Iceland", LU: "Luxembourg", MT: "Malta", CY: "Cyprus" };
+const SV_SHOP = { uk: "UK", us: "US", ca: "Canada", au: "Australia", nz: "New Zealand", eu: "EU" };
+function svPage(p) {
+  const s = String(p || "/").replace(/\/+$/, "") || "/";
+  if (s === "/") return "Home (country picker)";
+  const tidy = (t) => { t = String(t || "").replace(/[-_]+/g, " ").trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : ""; };
+  const m = s.match(/^\/(uk|us|ca|au|nz|eu)(?:\/(.*))?$/);
+  if (!m) return tidy(s.replace(/^\//, "").split("/").join(" › ")) || s;
+  const shop = SV_SHOP[m[1]], rest = String(m[2] || "");
+  if (!rest) return shop + " home";
+  if (rest === "shop") return shop + " shop";
+  if (rest === "gifts") return shop + " gift guide";
+  if (/^(p|product)\//.test(rest)) return shop + ": " + tidy(rest.split("/").slice(1).join(" "));
+  return shop + ": " + tidy(rest.split("/").join(" › "));
+}
+async function siteViewsCard(env) {
+  const v = await env.PENDING.get("site-views", "json");
+  const tok = env.SECRETS && (await env.SECRETS.get("cf_token"));
+  const head = `<b>Website visitors</b> <span class="small">· real people only (bots left out), no cookies</span>`;
+  if (!tok) return `<div class="card small" style="margin-bottom:12px">${head}<p class="small">Needs the Cloudflare token (Credits page, Settings).</p></div>`;
+  if (!v || !v.daily) return `<div class="card small" style="margin-bottom:12px">${head}<p class="small">${v && v.error ? "Couldn't read the visitor log: " + esc(v.error) : "Reading the visitor log… check back in an hour."}</p></div>`;
+  const sum = (a, n) => a.slice(-n).reduce((t, x) => t + x[1], 0);
+  const today = new Date().toISOString().slice(0, 10), todayV = (v.daily.find((x) => x[0] === today) || [0, 0])[1];
+  const max = Math.max(1, ...v.daily.map((x) => x[1]));
+  const bars = v.daily.map((x) => `<div class="cb" title="${esc(x[0])}: ${x[1]}"><i style="height:${Math.max(2, (x[1] / max) * 100)}%"></i></div>`).join("");
+  const list = (rows, lab) => rows.length ? rows.map((r) => `<div class="cr"><span class="cn">${esc(lab(r[0]))}</span><span class="cv"><b>${r[1].toLocaleString("en-GB")}</b></span></div>`).join("") : `<p class="small">None yet.</p>`;
+  const mob = (v.dev && v.dev.mobile) || 0, desk = (v.dev && v.dev.desktop) || 0, devT = mob + desk;
+  return `<div class="card" style="margin-bottom:12px">${head}${v.preview ? ` <span class="pill warn">preview site</span>` : ""}
+<style>.svg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}.svg div{background:var(--field);border-radius:10px;padding:10px}.svg b{display:block;font:800 22px var(--display)}.svg span{font-size:12px;color:var(--muted)}
+.svc{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media (max-width:760px){.svc{grid-template-columns:1fr}}.cbars{display:flex;align-items:flex-end;gap:2px;height:70px}.cb{flex:1;height:100%;display:flex;align-items:flex-end}.cb i{display:block;width:100%;background:var(--go);border-radius:2px 2px 0 0}</style>
+<div class="svg"><div><b>${todayV.toLocaleString("en-GB")}</b><span>today</span></div><div><b>${sum(v.daily, 7).toLocaleString("en-GB")}</b><span>last 7 days</span></div><div><b>${sum(v.daily, 30).toLocaleString("en-GB")}</b><span>last 30 days</span></div></div>
+${v.daily.length > 1 ? `<div class="cbars">${bars}</div>` : ""}
+<div class="svc"><div><p class="small" style="margin:12px 0 4px"><b>Top pages</b> (7 days)</p>${list(v.pages, svPage)}</div>
+<div><p class="small" style="margin:12px 0 4px"><b>Countries</b> (7 days)</p>${list(v.countries, (c) => SV_COUNTRY[c] || c || "Unknown")}
+<p class="small" style="margin:12px 0 4px"><b>Came from</b> (7 days)</p>${list(v.refs, (h) => h)}</div></div>
+<p class="small" style="margin-top:8px">${devT ? `Phones ${Math.round((mob / devT) * 100)}% · computers ${Math.round((desk / devT) * 100)}% · ` : ""}${v.error ? "Last check failed: " + esc(v.error) + " · " : ""}Checked ${esc(when(v.at))}</p></div>`;
+}
+
+// ---------- Video maker on Cloudflare (30 Nov: GitHub gone; Barry: "bring everything in house") ----------
+// Every 5 minutes: take the oldest waiting job, inline its pictures from R2 (renders/<id>/bg, p0, p1…), send it
+// to the ih-video-maker container through the VIDEO service binding, store the mp4 in R2 and mark it "rendered".
+// renderForwardTick then hands it to Make exactly as before. Three failed tries -> "failed" + alert.
+function b64(buf) {
+  const u = new Uint8Array(buf); let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function renderCloudTick(env) {
+  if (!env.VIDEO) return;
+  let q = await env.PENDING.get(RQ, "json"); if (!q || !q.jobs) return;
+  const now = Date.now();
+  let changed = false;
+  for (const j of q.jobs) if (j.status === "rendering" && now - (j.startedAt || 0) > 15 * 60e3) { j.status = "waiting"; changed = true; }   // stuck: try again
+  const job = q.jobs.find((j) => j.status === "waiting" && (!j.nextTry || j.nextTry <= now));
+  if (!job) { if (changed) await env.PENDING.put(RQ, JSON.stringify(q)); return; }
+  job.status = "rendering"; job.startedAt = now; job.tries = (job.tries || 0) + 1;
+  await env.PENDING.put(RQ, JSON.stringify(q));
+  let err = "";
+  try {
+    const spec = JSON.parse(JSON.stringify(job.spec));
+    const pic = async (key, orig) => { const o = await env.PHOTOS.get("renders/" + job.id + "/" + key); return o ? "data:" + ((o.httpMetadata && o.httpMetadata.contentType) || "image/jpeg") + ";base64," + b64(await o.arrayBuffer()) : orig; };
+    if (spec.backgroundImageUrl) spec.backgroundImageUrl = await pic("bg", spec.backgroundImageUrl);
+    for (let i = 0; i < (spec.productImages || []).length; i++) if (spec.productImages[i] && spec.productImages[i].url) spec.productImages[i].url = await pic("p" + i, spec.productImages[i].url);
+    const r = await env.VIDEO.fetch("https://video-maker/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spec }) });
+    if (!r.ok) throw new Error("video maker said " + r.status + ": " + (await r.text()).slice(-300));
+    const mp4 = await r.arrayBuffer(); if (mp4.byteLength < 10000) throw new Error("video too small (" + mp4.byteLength + " bytes)");
+    await env.PHOTOS.put("renders/" + job.id + ".mp4", mp4, { httpMetadata: { contentType: "video/mp4" } });
+  } catch (e) { err = String((e && e.message) || e).slice(0, 400); }
+  q = (await env.PENDING.get(RQ, "json")) || { jobs: [] };   // re-read: a new job may have arrived meanwhile
+  const j2 = q.jobs.find((x) => x.id === job.id); if (!j2) return;
+  j2.tries = job.tries;
+  if (!err) { j2.status = "rendered"; j2.renderedAt = Date.now(); j2.renderedBy = "cloudflare"; j2.error = ""; }
+  else if (job.tries >= 3) {
+    j2.status = "failed"; j2.error = err;
+    try { await notify(env, "", "A listing video couldn't be made", (job.code || "A listing") + ": the video maker failed 3 times. Ask Claude to look.", "warning"); } catch (e) {}
+  } else { j2.status = "waiting"; j2.error = err; j2.nextTry = Date.now() + 5 * 60e3; }
+  await env.PENDING.put(RQ, JSON.stringify(q));
+}
+
+// ---------- Social media stats (Barry, 1 Dec: "we should really monitor socials in stats") ----------
+// Once a day the app asks Postiz for each channel's last-7-days analytics (Postiz's "Channel Analytics": the same
+// numbers its dashboard shows; metrics differ per platform). Seven calls a day, well inside Postiz's ~30/hour.
+// Kept in KV "social-stats" with a small daily history so trends can be shown later.
+async function socialStatsTick(env, force) {
+  const key = env.SECRETS && (await env.SECRETS.get("postiz_key")); if (!key) return null;
+  const prev = (await env.PENDING.get("social-stats", "json")) || { hist: {} };
+  if (!force && prev.at && Date.now() - prev.at < 20 * 3600e3) return prev;
+  const out = { at: Date.now(), ch: {}, hist: prev.hist || {}, path: prev.path || "" };
+  const tryPaths = (id) => [prev.path, "/analytics/{id}?date=7", "/integrations/{id}/analytics?days=7", "/analytics/{id}?days=7"].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).map((p) => [p, p.replace("{id}", encodeURIComponent(id))]);
+  for (const c of SOC_CH) {
+    let got = null, err = "";
+    for (const [tpl, path] of tryPaths(c.id)) {
+      const r = await pzFetch(env, path).catch((e) => ({ ok: false, status: 0, t: String(e) }));
+      const list = r && r.ok && r.j && (Array.isArray(r.j) ? r.j : r.j.analytics || (r.j.output && r.j.output.analytics) || r.j.data);
+      if (Array.isArray(list)) { got = list; out.path = tpl; break; }
+      err = "Postiz said " + (r && r.status) + (r && r.status === 404 ? "" : ": " + String((r && r.t) || "").slice(0, 120));
+      if (r && r.status === 429) break;
+    }
+    if (!got) { out.ch[c.k] = { error: err || "no data" }; continue; }
+    const m = got.map((x) => ({ label: String(x.label || ""), total: Number(x.total) || 0, ratio: !!x.ratio, agg: x.aggregation || "" }));
+    const pick = (re, notRe) => { const x = m.find((y) => re.test(y.label) && !y.ratio && !(notRe && notRe.test(y.label))); return x ? x.total : null; };
+    out.ch[c.k] = {
+      views: pick(/^views$/i) ?? pick(/^impressions$/i) ?? pick(/^reach$/i),
+      viewsLabel: (m.find((y) => /^views$/i.test(y.label)) && "views") || (m.find((y) => /^impressions$/i.test(y.label)) && "impressions") || (m.find((y) => /^reach$/i.test(y.label)) && "reach") || "",
+      likes: pick(/likes/i) ?? pick(/^engagement$/i) ?? pick(/^interactions$/i),
+      comments: pick(/comments/i), shares: pick(/shares|reposts/i), clicks: pick(/click/i, /rate/i), followers: pick(/followers|subscribers/i, /non-followers/i),
+    };
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  out.hist[day] = Object.fromEntries(Object.entries(out.ch).filter(([, v]) => !v.error).map(([k, v]) => [k, { views: v.views, likes: v.likes, clicks: v.clicks, followers: v.followers }]));
+  for (const d of Object.keys(out.hist).sort().slice(0, -90)) delete out.hist[d];
+  await env.PENDING.put("social-stats", JSON.stringify(out));
+  return out;
+}
+async function socialStatsCard(env) {
+  const s = await env.PENDING.get("social-stats", "json");
+  const head = `<b>Social media</b> <span class="small">· last 7 days, from Postiz</span>`;
+  if (!s || !s.ch) return `<div class="card small" style="margin-bottom:12px">${head}<p class="small">Reading Postiz… the numbers arrive with the next daily check.</p></div>`;
+  const n = (x) => (x == null ? "–" : Number(x).toLocaleString("en-GB"));
+  const rows = SOC_CH.map((c) => {
+    const v = s.ch[c.k] || {};
+    if (v.error) return `<div class="cr"><span class="cn">${esc(c.name)}</span><span class="cv"><small>${esc(v.error.includes("401") || v.error.includes("403") ? "needs reconnecting in Postiz" : "no numbers yet")}</small></span></div>`;
+    return `<div class="cr"><span class="cn">${esc(c.name)}</span><span class="cv"><b>${n(v.views)}</b><small>${esc(v.viewsLabel || "views")}</small><b>${n(v.likes)}</b><small>likes</small><b>${n(v.clicks)}</b><small>clicks</small></span></div>`;
+  }).join("");
+  return `<div class="card" style="margin-bottom:12px">${head}
+<style>.cr{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.cn{flex:1;font-size:14px}.cv{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.cv b{font:700 14px var(--display);min-width:34px;text-align:right}.cv small{color:var(--muted)}</style>
+${rows}
+<p class="small" style="margin-top:8px">Each platform counts differently: TikTok, YouTube and Instagram count video views, Pinterest counts impressions. "–" means that platform doesn't report it. Checked ${esc(when(s.at))}.</p></div>`;
+}
+
+// ---------- Quiz proofing: "No Conferring" (Barry, 2 Dec) ----------
+// The quiz thread drafts and fact-checks questions; Barry proofs them here one card at a time.
+// Data lives in KV (PENDING) so the quiz thread can add questions and read verdicts via the Cloudflare API:
+//   "quiz:rounds"    {id: {name, order, hint, night}}          (quiz thread writes)
+//   "quiz:questions" {id: {round, order, q, a, difficulty, note, sources:[{title,url}], night}}   (quiz thread writes)
+//   "quiz:verdicts"  {questionId: {round, verdict, got, typed, note, ms, at}}   (this page writes; quiz thread reads)
+// Private: behind the app's normal sign-in. Never shows an answer before Barry taps reveal (the page only
+// draws it after the tap; the data comes in one load, as in the prototype).
+async function quizData(env) {
+  const [r, q, v] = await Promise.all([env.PENDING.get("quiz:rounds", "json"), env.PENDING.get("quiz:questions", "json"), env.PENDING.get("quiz:verdicts", "json")]);
+  const rounds = Object.entries(r || {}).map(([id, x]) => ({ ...x, id }));
+  const questions = Object.entries(q || {}).map(([id, x]) => ({ ...x, id }));
+  return { rounds, questions, verdicts: v || {} };
+}
+async function quizVerdict(env, d) {
+  if (d && d.undo) {   // Undo (Barry, 2 Dec): put back the verdict as it was before the last save, or clear it if there was none
+    const uid = String(d.id || "").slice(0, 80); if (!uid) throw new Error("bad undo");
+    const all = (await env.PENDING.get("quiz:verdicts", "json")) || {};
+    const p = d.prev;
+    if (p && ["keep", "fix", "bin"].includes(p.verdict)) all[uid] = { round: String(p.round || ""), verdict: p.verdict, got: p.got === true ? true : p.got === false ? false : null,
+      typed: String(p.typed || "").slice(0, 500), note: String(p.note || "").slice(0, 2000), ms: Math.max(0, Math.min(Number(p.ms) || 0, 600000)), at: String(p.at || new Date().toISOString()) };
+    else delete all[uid];
+    await env.PENDING.put("quiz:verdicts", JSON.stringify(all));
+    return { ok: true, verdict: all[uid] || null };
+  }
+  const id = String(d.id || "").slice(0, 80), verdict = String(d.verdict || "");
+  if (!id || !["keep", "fix", "bin"].includes(verdict)) throw new Error("bad verdict");
+  const qs = (await env.PENDING.get("quiz:questions", "json")) || {};
+  if (!qs[id]) throw new Error("That question isn't in the list any more.");
+  const note = String(d.note || "").trim().slice(0, 2000);
+  if (verdict === "fix" && !note) throw new Error("Add a note saying what to change.");
+  const all = (await env.PENDING.get("quiz:verdicts", "json")) || {};
+  const prev = all[id];
+  all[id] = { round: qs[id].round, verdict, got: d.got === true ? true : d.got === false ? false : null, typed: String(d.typed || "").trim().slice(0, 500), note,
+    ms: prev && prev.ms ? prev.ms : Math.max(0, Math.min(Number(d.ms) || 0, 600000)), at: new Date().toISOString() };
+  await env.PENDING.put("quiz:verdicts", JSON.stringify(all));
+  return { ok: true, verdict: all[id] };
+}
+function quizPage() {
+  return shell(`${brandHeader("Quiz")}
+<style>
+#qz{--paper:#131614;--sheet:#1c211e;--ink:#e9ede9;--ink-soft:#9aa69f;--rule:#343c37;--biro:#93a6ff;--keep:#6fd39a;--fix:#f0b354;--bin:#f08a80;--keep-bg:#17301f;--fix-bg:#33270f;--bin-bg:#391a17;
+  max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:20px;color:var(--ink);font-size:16px;line-height:1.5}
+#qz *{box-sizing:border-box}#qz,#qz .stack,#qz .qcard{align-items:stretch;text-align:left}#qz .stack>*,#qz .qcard>*{align-self:stretch;margin-left:0;margin-right:0}#qz h1,#qz h2{font-family:var(--display);font-weight:800;margin:0;line-height:1.15}#qz h1{font-size:1.6rem}#qz h2{font-size:1.25rem}#qz p{margin:0}
+#qz .soft{color:var(--ink-soft)}#qz .small{font-size:.875rem}#qz .label{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+#qz .stack{display:flex;flex-direction:column;gap:12px}#qz .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#qz .spread{justify-content:space-between}
+#qz button{font:inherit;color:inherit;cursor:pointer;border-radius:10px;border:1.5px solid var(--rule);background:var(--sheet);padding:12px 14px;min-height:48px;font-weight:600;width:auto;margin:0;text-transform:none;letter-spacing:normal}
+#qz button[disabled]{opacity:.5;cursor:default}#qz .link{border:0;background:none;padding:6px 0;min-height:0;color:var(--biro);font-weight:600}#qz .backr{min-height:44px;padding:8px 14px;color:var(--ink)}#qz a{color:var(--biro)}
+#qz .round{width:100%;text-align:left;display:flex;flex-direction:column;gap:8px;padding:14px 16px}#qz .round .name{font-family:var(--display);font-size:1.15rem;font-weight:800}
+#qz .pips{display:flex;gap:4px;flex-wrap:wrap}#qz .pip{width:16px;height:8px;border-radius:2px;background:var(--rule)}#qz .pip.keep{background:var(--keep)}#qz .pip.fix{background:var(--fix)}#qz .pip.bin{background:var(--bin)}
+#qz .tally{font-variant-numeric:tabular-nums}
+#qz .qcard{background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:20px 18px;display:flex;flex-direction:column;gap:18px}
+#qz .q{font-family:var(--display);font-weight:600;font-size:1.4rem;line-height:1.25}
+#qz .reveal{width:100%;background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#qz .answerline{border-bottom:2px solid var(--rule);padding:2px 4px 4px;min-height:2.6rem;display:flex;align-items:flex-end;gap:10px}
+#qz .answerline .n{font-weight:600;color:var(--ink-soft);padding-bottom:5px}#qz .answerline .a{font-size:1.5rem;line-height:1.15;color:var(--biro);min-width:0;overflow-wrap:anywhere;font-weight:600}
+#qz input.a{flex:1;width:100%;border:0;background:transparent;padding:0;color:var(--biro);font:inherit;font-size:1.5rem}#qz input.a::placeholder{color:var(--ink-soft);opacity:.6}
+#qz .answerline .a.right{color:var(--keep)}
+#qz .pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}#qz .three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+#qz .pair button,#qz .three button{min-height:64px;font-size:1.05rem}
+#qz .gotblk{padding-bottom:22px;border-bottom:1.5px dashed var(--rule)}#qz .vblk{margin-top:14px}
+#qzDock{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:40;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:520px;margin:0 auto}
+#qzDock>*{pointer-events:auto;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#qz .qsync{font-size:.85rem;color:var(--ink-soft);background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:8px 14px;margin:0}#qz .qsync:empty{display:none}#qz .qsync.bad{color:var(--bin);font-weight:700}
+#qz .undobar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--sheet);border:1.5px solid var(--rule);border-radius:12px;padding:8px 8px 8px 16px}
+#qz .undobar button{min-height:44px;padding:8px 18px;border-color:var(--biro);color:var(--biro)}
+#qz details.qfold{border-top:1.5px solid var(--rule);padding-top:8px}#qz details.qfold>summary{cursor:pointer;padding:12px 0;font-weight:700;color:var(--ink-soft)}#qz details.qfold .round{margin-top:12px}
+#qz .on{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+#qz .v-keep{color:var(--keep)}#qz .v-fix{color:var(--fix)}#qz .v-bin{color:var(--bin)}
+#qz .v-keep.on{background:var(--keep-bg);border-color:var(--keep)}#qz .v-fix.on{background:var(--fix-bg);border-color:var(--fix)}#qz .v-bin.on{background:var(--bin-bg);border-color:var(--bin)}
+#qz textarea{font:inherit;color:inherit;width:100%;min-height:76px;resize:vertical;border:1.5px solid var(--rule);border-radius:10px;background:var(--paper);padding:10px 12px}
+#qz .msg{color:var(--bin);font-weight:600}#qz .sources{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}#qz .sources a{overflow-wrap:anywhere}
+#qz .jumpblk{margin-top:36px;padding-top:20px;border-top:1.5px solid var(--rule)}#qz .jump{display:flex;gap:12px;flex-wrap:wrap}#qz .jump button{min-height:50px;width:50px;padding:0;font-size:1rem;border-radius:10px}
+body.qz-typing .tabbar,body.qz-typing #qzDock{display:none!important}body.qz-typing .topbar,body.qz-typing .pagehead{position:static!important}
+#qz .jump .keep{background:var(--keep-bg);border-color:var(--keep)}#qz .jump .fix{background:var(--fix-bg);border-color:var(--fix)}#qz .jump .bin{background:var(--bin-bg);border-color:var(--bin)}#qz .jump .here{box-shadow:0 0 0 2px var(--ink)}
+#qz .notice{border:1.5px dashed var(--rule);border-radius:12px;padding:16px}
+#qz dl.sum{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}#qz dl.sum dt{color:var(--ink-soft)}#qz dl.sum dd{margin:0;font-weight:700}
+</style>
+<div id="qz"><header class="stack" style="gap:4px"><p class="label">No Conferring · proofing</p><h1 id="qzTitle">Test night</h1></header>
+<main id="qzApp" class="stack" style="gap:20px"><p class="soft">Fetching the questions…</p></main><div id="qzDock"><p id="qzSync" class="qsync" aria-live="polite"></p><div id="qzUndo"></div></div></div>
+<script>
+(function () {
+  var app = document.getElementById('qzApp'), titleEl = document.getElementById('qzTitle');
+  var S = { rounds: [], qs: [], v: {}, loaded: false, view: 'home', round: null, dead: null };
+  var C = { qid: null, revealed: false, got: null, note: '', typed: '', shownAt: 0, msg: '', saving: false };
+  var VERDICTS = [['keep', 'Keep'], ['fix', 'Fix'], ['bin', 'Bin']], DIFF = { 1: 'easy', 2: 'medium', 3: 'hard' };
+  function h(tag, attrs) {
+    var el = document.createElement(tag), i, k;
+    if (attrs) for (k in attrs) {
+      if (attrs[k] == null || attrs[k] === false) continue;
+      if (k === 'class') el.className = attrs[k]; else if (k === 'text') el.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), attrs[k]); else el.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    }
+    for (i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c == null || c === false) continue; el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
+    return el;
+  }
+  // Final rounds (quiz thread, 3 Dec): each round shows its ten "final" questions in slot order; "spare" ones only with Show spares.
+  try { S.spares = localStorage.getItem('qzSpares') === '1'; } catch (e) { S.spares = false; }
+  function shown(q) { return q.status === 'final' || (S.spares && q.status === 'spare'); }
+  function roundQs(rid) { return S.qs.filter(function (q) { return q.round === rid && shown(q); }).sort(function (a, b) {
+    var fa = a.status === 'final' ? 0 : 1, fb = b.status === 'final' ? 0 : 1; return fa - fb || (a.slot || a.order || 0) - (b.slot || b.order || 0); }); }
+  function roundOf(rid) { for (var i = 0; i < S.rounds.length; i++) if (S.rounds[i].id === rid) return S.rounds[i]; return { id: rid, name: rid }; }
+  function qOf(id) { for (var i = 0; i < S.qs.length; i++) if (S.qs[i].id === id) return S.qs[i]; return null; }
+  function mins(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; }
+  function tally(list) {
+    var t = { keep: 0, fix: 0, bin: 0, done: 0, got: 0, asked: 0, ms: 0 };
+    list.forEach(function (q) { var v = S.v[q.id]; if (!v) return; t.done++; if (t[v.verdict] != null) t[v.verdict]++;
+      if (v.got === true) { t.got++; t.asked++; } else if (v.got === false) t.asked++; t.ms += v.ms || 0; });
+    return t;
+  }
+  function showCard(qid) { var v = S.v[qid]; C = { qid: qid, revealed: !!v, got: v ? v.got : null, note: v ? (v.note || '') : '', typed: v ? (v.typed || '') : '', shownAt: Date.now(), msg: '', saving: false }; }
+  function openRound(rid) { var list = roundQs(rid); if (!list.length) return; S.round = rid; S.view = 'card';
+    var first = list.filter(function (q) { return !S.v[q.id]; })[0] || list[0]; showCard(first.id); render(); window.scrollTo(0, 0);
+    try { history.pushState({ qz: 'round' }, ''); } catch (e) {} }
+  function goHome(fromPop) { S.view = 'home'; S.round = null; render(); window.scrollTo(0, 0);
+    if (!fromPop && history.state && history.state.qz === 'round') { try { history.back(); } catch (e) {} } }
+  window.addEventListener('popstate', function () { if (S.view !== 'home') goHome(true); });
+  // The app's own Back button: inside a round it returns to the round list, not the dashboard (Barry, 2 Dec).
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-hback]'); if (!b || S.view === 'home') return;
+    e.preventDefault(); e.stopImmediatePropagation(); goHome(); }, true);
+  function advance() { var list = roundQs(S.round), i = list.map(function (q) { return q.id; }).indexOf(C.qid), n, k;
+    for (k = 1; k <= list.length; k++) { n = list[(i + k) % list.length]; if (!S.v[n.id]) { showCard(n.id); return; } } S.view = 'done'; }
+  // Saves go in a queue, one at a time (the store is read-modify-write), and the page moves on straight away (Barry, 2 Dec:
+  // lag and mis-taps). A failed save keeps retrying and shows a warning; nothing is dropped silently.
+  var Q = [], busy = false, failN = 0, U = null, uTimer = null;
+  function pump() {
+    if (busy || !Q.length) { status(); return; } busy = true; status();
+    var job = Q[0];
+    fetch('/api/quiz-verdict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(job) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) { var e = new Error(j.error || ('status ' + r.status)); e.hard = r.status === 400; throw e; } return j; }); })
+      .then(function () { Q.shift(); failN = 0; busy = false; pump(); },
+        function (e) { busy = false; if (e && e.hard) { Q.shift(); S.warn = 'One verdict was refused: ' + e.message; failN = 0; pump(); return; }
+          failN++; status(); setTimeout(pump, Math.min(30000, 1500 * failN)); });
+  }
+  function status() { var el = document.getElementById('qzSync'); if (!el) return;
+    el.textContent = S.warn ? S.warn : failN ? 'Not saved yet, retrying… (' + Q.length + ' waiting)' : Q.length ? 'Saving…' : '';
+    el.className = 'qsync' + (failN || S.warn ? ' bad' : ''); }
+  window.addEventListener('beforeunload', function (e) { if (Q.length) { e.preventDefault(); e.returnValue = ''; } });
+  function save(verdict) {
+    if (verdict === 'fix' && !C.note.trim()) { C.msg = 'Add a note saying what to change, then tap Fix again.'; render(); var t = document.getElementById('qzNote'); if (t) t.focus(); return; }
+    var prev = S.v[C.qid], qid = C.qid;
+    var doc = { round: S.round, verdict: verdict, got: C.got, note: C.note.trim(), typed: C.typed.trim(), ms: prev ? (prev.ms || 0) : Math.min(Date.now() - C.shownAt, 600000), at: new Date().toISOString() };
+    Q.push({ id: qid, verdict: verdict, got: doc.got, note: doc.note, typed: doc.typed, ms: doc.ms });
+    U = { qid: qid, round: S.round, prev: prev ? JSON.parse(JSON.stringify(prev)) : null, verdict: verdict, typed: C.typed, note: C.note, got: C.got };
+    clearTimeout(uTimer); uTimer = setTimeout(function () { U = null; undoBar(); }, 8000);
+    S.v[qid] = doc; C.msg = ''; advance(); render(); toCard(); pump();
+  }
+  function undo() {
+    if (!U) return; var u = U; U = null; clearTimeout(uTimer);
+    if (u.prev) S.v[u.qid] = u.prev; else delete S.v[u.qid];
+    Q.push({ id: u.qid, undo: true, prev: u.prev });
+    S.round = u.round; S.view = 'card'; showCard(u.qid);
+    C.revealed = true; C.typed = u.typed; C.note = u.note; C.got = u.got;
+    render(); toCard(); pump();
+  }
+  // Got it ticks itself when the typed answer matches (capitals, punctuation and a leading the/a/an ignored).
+  function norm(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\\s+/g, ' ').trim().replace(/^(the|a|an) /, ''); }
+  function matches(typed, ans) { var t = norm(typed); if (!t) return false;
+    var opts = [ans].concat(String(ans || '').replace(/\\(([^)]*)\\)/g, '|$1|').split(/\\||\\/| or |;|,/i)); opts.push(String(ans || '').replace(/\\([^)]*\\)/g, ''));
+    return opts.some(function (o) { var n = norm(o.replace(/^accept\\s+/i, '')); return n && n === t; }); }
+  function reveal() { C.revealed = true; var q = qOf(C.qid); if (q && C.got === null && C.typed.trim() && matches(C.typed, q.a)) C.got = true; render(); }
+  function viewHome() {
+    titleEl.textContent = 'Test night'; var out = [];
+    if (!S.qs.length) { out.push(h('div', { class: 'notice stack' }, h('h2', { text: 'No questions loaded yet' }), h('p', { class: 'soft', text: 'Rounds appear here once the quiz thread adds them.' }))); return out; }
+    var vis = S.qs.filter(shown), all = tally(vis);
+    out.push(h('p', { class: 'soft', text: 'Have a go at each question, reveal the answer, then give a verdict. Verdicts save as you go, so stop whenever you like.' }));
+    out.push(h('p', { class: 'tally' }, h('strong', { text: all.done + ' of ' + vis.length }), ' proofed', all.done ? ' · ' + all.keep + ' keep, ' + all.fix + ' fix, ' + all.bin + ' bin' : ''));
+    out.push(h('button', { class: 'backr', onclick: function () { S.spares = !S.spares; try { localStorage.setItem('qzSpares', S.spares ? '1' : '0'); } catch (e) {} render(); }, text: S.spares ? 'Hide spare questions' : 'Show spare questions' }));
+    var ids = S.rounds.slice().sort(function (a, b) { return (b.order || 0) - (a.order || 0); }).map(function (r) { return r.id; });
+    vis.forEach(function (q) { if (ids.indexOf(q.round) < 0) ids.unshift(q.round); });
+    var open = ids.filter(function (rid) { var l = roundQs(rid); return l.length && tally(l).done < l.length; });
+    var doneIds = ids.filter(function (rid) { var l = roundQs(rid); return l.length && tally(l).done >= l.length; });
+    if (!open.length) out.push(h('div', { class: 'notice' }, h('p', { text: 'All caught up. New rounds from the quiz thread appear here at the top.' })));
+    function card(rid) {
+      var list = roundQs(rid); var r = roundOf(rid), t = tally(list);
+      var pips = h('div', { class: 'pips', 'aria-hidden': 'true' }); list.forEach(function (q) { var v = S.v[q.id]; pips.appendChild(h('span', { class: 'pip' + (v ? ' ' + v.verdict : '') })); });
+      return h('button', { class: 'round', onclick: function () { openRound(rid); } },
+        h('span', { class: 'row spread' }, h('span', { class: 'name', text: r.name || rid }), h('span', { class: 'small soft tally', text: t.done === list.length ? 'Done' : t.done + ' / ' + list.length })),
+        pips, r.hint ? h('span', { class: 'small soft', text: r.hint }) : null);
+    }
+    open.forEach(function (rid) { out.push(card(rid)); });
+    if (doneIds.length) { var det = h('details', { class: 'qfold' }, h('summary', { text: 'Finished rounds (' + doneIds.length + ')' }));
+      doneIds.forEach(function (rid) { det.appendChild(card(rid)); }); out.push(det); }
+    return out;
+  }
+  function viewCard() {
+    var list = roundQs(S.round), q = qOf(C.qid), r = roundOf(S.round);
+    if (!q) { S.view = 'home'; return viewHome(); }
+    var i = list.map(function (x) { return x.id; }).indexOf(q.id), saved = S.v[q.id], nf = list.filter(function (x) { return x.status === 'final'; }).length;
+    titleEl.textContent = r.name || S.round;
+    var out = [h('div', { class: 'row spread' }, h('button', { class: 'backr', onclick: function () { goHome(); }, text: '← All rounds' }), h('span', { class: 'small soft tally', text: q.status === 'spare' ? 'Spare question' : 'Question ' + (i + 1) + ' of ' + nf }))];
+    var sheet = h('div', { class: 'qcard' }, q.status === 'spare' ? h('p', { class: 'label', text: 'Spare (not in the final ten)' }) : null, h('p', { class: 'q', text: q.q }));
+    if (!C.revealed) {
+      sheet.appendChild(h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), (function () {
+        var inp = h('input', { id: 'qzAns', class: 'a', type: 'text', autocomplete: 'off', autocapitalize: 'sentences', placeholder: 'Your answer', 'aria-label': 'Your answer',
+          oninput: function (e) { C.typed = e.target.value; }, onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); reveal(); } } });
+        inp.value = C.typed; return inp; })()));
+      sheet.appendChild(h('button', { class: 'reveal', onclick: reveal, text: 'Show the answer' }));
+    } else {
+      if (C.typed.trim()) sheet.appendChild(h('div', { class: 'stack', style: 'gap:2px' }, h('p', { class: 'label', text: 'You wrote' }),
+        h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), h('span', { class: 'a', text: C.typed.trim() }))));
+      sheet.appendChild(h('div', { class: 'stack', style: 'gap:2px' }, h('p', { class: 'label', text: 'Answer' }),
+        h('div', { class: 'answerline' }, h('span', { class: 'n', text: (i + 1) + '.' }), h('span', { class: 'a right', text: q.a }))));
+      var meta = h('div', { class: 'stack', style: 'gap:6px' });
+      if (q.note) meta.appendChild(h('p', { class: 'small', text: q.note }));
+      if (q.difficulty) meta.appendChild(h('p', { class: 'small soft', text: 'Drafted as ' + (DIFF[q.difficulty] || q.difficulty) + '.' }));
+      var src = (q.sources || []).filter(function (s) { return s && typeof s.url === 'string' && s.url.indexOf('https://') === 0; });
+      if (src.length) { var ul = h('ul', { class: 'sources small' });
+        src.forEach(function (s) { ul.appendChild(h('li', null, h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.title || s.url }))); });
+        meta.appendChild(h('p', { class: 'label', text: 'Checked against' })); meta.appendChild(ul); }
+      sheet.appendChild(meta);
+      sheet.appendChild(h('div', { class: 'stack gotblk', style: 'gap:10px' }, h('p', { class: 'label', text: C.got === true && C.typed.trim() && matches(C.typed, q.a) ? 'Did you get it? (ticked for you: your answer matches)' : 'Did you get it?' }), h('div', { class: 'pair' },
+        h('button', { class: C.got === true ? 'on' : '', 'aria-pressed': String(C.got === true), onclick: function () { C.got = C.got === true ? null : true; render(); }, text: 'Got it' }),
+        h('button', { class: C.got === false ? 'on' : '', 'aria-pressed': String(C.got === false), onclick: function () { C.got = C.got === false ? null : false; render(); }, text: 'Missed it' }))));
+      var ta = h('textarea', { id: 'qzNote', placeholder: 'Note (needed for Fix: say what to change)', 'aria-label': 'Note', oninput: function (e) { C.note = e.target.value; } }); ta.value = C.note;
+      var three = h('div', { class: 'three' });
+      VERDICTS.forEach(function (v) { three.appendChild(h('button', { class: 'v-' + v[0] + (saved && saved.verdict === v[0] ? ' on' : ''), onclick: function () { save(v[0]); }, text: v[1] })); });
+      sheet.appendChild(h('div', { class: 'stack vblk', style: 'gap:12px' }, h('p', { class: 'label', text: saved ? 'Verdict (tap to change)' : 'Verdict' }), ta, three,
+        C.msg ? h('p', { class: 'msg small', role: 'alert', text: C.msg }) : null));
+    }
+    out.push(sheet);
+    var jump = h('div', { class: 'jump', role: 'group', 'aria-label': 'Jump to question' });
+    list.forEach(function (x, n) { var v = S.v[x.id];
+      jump.appendChild(h('button', { class: (v ? v.verdict : '') + (x.id === q.id ? ' here' : ''), 'aria-label': 'Question ' + (n + 1) + (v ? ', ' + v.verdict : ''),
+        onclick: function () { showCard(x.id); render(); toCard(); }, text: x.status === 'spare' ? 'S' + (n + 1 - nf) : String(n + 1) })); });
+    out.push(h('div', { class: 'stack jumpblk', style: 'gap:12px' }, h('p', { class: 'label', text: 'Jump to question' }), jump)); return out;
+  }
+  function viewDone() {
+    var list = roundQs(S.round), r = roundOf(S.round), t = tally(list); titleEl.textContent = r.name || S.round;
+    var dl = h('dl', { class: 'sum' }, h('dt', { text: 'Keep' }), h('dd', { class: 'v-keep', text: String(t.keep) }), h('dt', { text: 'Fix' }), h('dd', { class: 'v-fix', text: String(t.fix) }),
+      h('dt', { text: 'Bin' }), h('dd', { class: 'v-bin', text: String(t.bin) }), h('dt', { text: 'You got' }), h('dd', { text: t.asked ? t.got + ' of ' + t.asked : 'not recorded' }),
+      h('dt', { text: 'Time proofing' }), h('dd', { text: mins(t.ms) }));
+    return [h('div', { class: 'qcard' }, h('h2', { text: 'Pens down. Round proofed.' }), dl, h('p', { class: 'small soft', text: 'Everything is saved. You can reopen the round to change a verdict.' })),
+      h('div', { class: 'pair' }, h('button', { onclick: function () { S.view = 'card'; showCard(list[0].id); render(); }, text: 'Review round' }), h('button', { class: 'reveal', onclick: function () { goHome(); }, text: 'All rounds' }))];
+  }
+  function render() {
+    var a = document.activeElement, keepId = a && (a.id === 'qzNote' || a.id === 'qzAns') ? a.id : null, keep = keepId ? [a.selectionStart, a.selectionEnd] : null, nodes;
+    if (S.dead) nodes = [h('div', { class: 'notice stack' }, h('h2', { text: 'The questions could not be loaded' }), h('p', { class: 'soft', text: S.dead }))];
+    else if (!S.loaded) nodes = [h('p', { class: 'soft', text: 'Fetching the questions…' })];
+    else nodes = S.view === 'card' ? viewCard() : S.view === 'done' ? viewDone() : viewHome();
+    app.textContent = ''; nodes.forEach(function (n) { if (n) app.appendChild(n); });
+    if (keep) { var t = document.getElementById(keepId); if (t) { t.focus({ preventScroll: true }); try { t.setSelectionRange(keep[0], keep[1]); } catch (e) {} } }
+    status(); undoBar();
+  }
+  document.addEventListener('focusin', function (e) { var t = e.target; if (!t || (t.id !== 'qzAns' && t.id !== 'qzNote')) return; document.body.classList.add('qz-typing');
+    setTimeout(function () { var r = t.getBoundingClientRect(), vh = window.visualViewport ? window.visualViewport.height : window.innerHeight; if (r.top < 8 || r.bottom > vh - 8) window.scrollTo(0, window.scrollY + r.top - Math.max(16, vh * 0.25)); }, 350); });
+  document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || (a.id !== 'qzAns' && a.id !== 'qzNote')) document.body.classList.remove('qz-typing'); }, 60); });
+  function undoBar() { var el = document.getElementById('qzUndo'); if (!el) return; el.textContent = '';
+    if (!U) return; var ui = roundQs(U.round).map(function (x) { return x.id; }).indexOf(U.qid) + 1;
+    el.appendChild(h('div', { class: 'undobar' }, h('span', { text: 'Saved ' + U.verdict.charAt(0).toUpperCase() + U.verdict.slice(1) + (ui ? ' on question ' + ui : '') }), h('button', { onclick: undo, text: 'Undo' }))); }
+  // after moving to the next question, only scroll if the top of the question is out of view (no jump to the page header)
+  function toCard() { var c = document.getElementById('qzApp'); if (!c) return; if (c.getBoundingClientRect().top < 220) window.scrollTo(0, 0); }
+  fetch('/api/quiz').then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); }).then(function (d) {
+    S.rounds = d.rounds || []; S.qs = d.questions || []; S.v = d.verdicts || {}; S.loaded = true; render();
+  }, function (e) { S.dead = 'Reopen the page to try again (' + ((e && e.message) || 'error') + ').'; render(); });
+})();
+</script>`);
+}
+
+// ---------- ChatGPT read-only access (Barry, 3 Dec: "I want to give gpt access to my app. Read only.") ----------
+// A custom GPT calls /gpt-api/<key>/<view>. GET only, nothing here writes anything. SECRETS "gpt_read_key" holds the key;
+// /chatgpt (logged in) shows the setup and can make a new key, which cuts the old one off at once.
+// Customer names, addresses and emails are never included: sales show what sold, where (country) and for how much.
+async function gptKeyOk(env, key) { const k = env.SECRETS && (await env.SECRETS.get("gpt_read_key")); return !!k && safeEqual(String(key || ""), k); }
+const GPT_VIEWS = {
+  summary: "One-glance overview: today, what's coming up, alerts, approvals waiting, credits, sales",
+  listings: "Etsy listings with views, favourites, price and state. Optional: q (words in the title/code), collection, sort (views|favs|price), limit",
+  sales: "Etsy and website sales (no customer details): date, items, total, country",
+  gags: "Gags (the slogans): text, collection, category, status and dates. Optional: q, status, collection, limit",
+  calendar: "Upcoming listings by date and which range is running low",
+  social: "Social media posts (status, time, channels, caption) and last-7-days channel numbers",
+  alerts: "Current alerts in the app",
+  todos: "Barry's open to-do list",
+  credits: "Make credits, fal.ai balance and Cloudflare usage",
+  traffic: "Website visitors: daily, top pages, countries, referrers, devices",
+};
+async function gptApi(request, env, key, view, url) {
+  const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+  if (request.method !== "GET") return new Response(JSON.stringify({ error: "read-only: GET only" }), { status: 405, headers: { "Content-Type": "application/json", ...cors } });
+  if (!(await gptKeyOk(env, key))) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json", ...cors } });
+  const out = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json", ...cors } });
+  const q = (n) => String(url.searchParams.get(n) || "").trim();
+  const lim = (d, max) => Math.max(1, Math.min(Number(q("limit")) || d, max));
+  const iso = (t) => (t ? new Date(t).toISOString() : null);
+  const has = (s, words) => { s = String(s || "").toLowerCase(); return words.every((w) => s.includes(w)); };
+  const words = q("q").toLowerCase().split(/\s+/).filter(Boolean);
+  const get = (k) => env.PENDING.get(k, "json");
+  try {
+    if (!view || view === "views") return out({ shop: "Introvert Here (Etsy + introverthere.com)", readOnly: true, views: GPT_VIEWS });
+    if (view === "summary") {
+      const [daily, st, credits, fal, sales, items, pack] = await Promise.all([get("daily"), get("stats"), get("credits"), get("fal-credits"), get("etsy-sales"), loadItems(env), socPack(env)]);
+      const alerts = await loadAlerts(env), d30 = Date.now() - 30 * 864e5;
+      const site = ((await get("shop:orders")) || []).filter((o) => o && o.livemode && !["failed", "refunded", "cancelled"].includes(o.status));
+      return out({ asOf: new Date().toISOString(),
+        upcomingListings: ((daily && daily.upcoming) || []).slice(0, 7).map((u) => ({ date: u.date, gag: u.title || u.gag, type: u.type, collection: u.collection, built: !!u.built })),
+        alerts: alerts.slice(0, 8).map((a) => ({ title: a.title, at: iso(a.at) })), alertCount: alerts.length,
+        approvalsWaiting: Object.values(items).filter((i) => i.status === "pending").length,
+        socialPostsWaiting: ((pack && pack.posts) || []).filter((p) => p.status === "pending").length,
+        liveListings: ((st && st.listings) || []).filter((l) => l.state === "active").length,
+        etsySalesLast30Days: (sales || []).filter((s) => s.at >= d30).length, websiteSalesLast30Days: site.filter((o) => (o.at || 0) >= d30).length,
+        makeCredits: credits ? { used: credits.used, limit: credits.limit, periodStart: credits.periodStart } : null,
+        falBalance: fal ? { balance: fal.balance, currency: fal.currency, low: !!fal.low } : null });
+    }
+    if (view === "listings") {
+      const st = (await get("stats")) || {}; const coll = q("collection").toLowerCase(), sort = q("sort") || "views";
+      let l = (st.listings || []).filter((x) => (!words.length || has(x.stem + " " + x.code + " " + x.type, words)) && (!coll || String(x.coll || "").toLowerCase().includes(coll)));
+      l.sort((a, b) => (Number(b[sort]) || 0) - (Number(a[sort]) || 0));
+      return out({ asOf: st.at, total: l.length, listings: l.slice(0, lim(50, 200)).map((x) => ({ code: x.code, collection: x.coll, type: x.type, gag: x.stem, state: x.state, views: x.views, favourites: x.favs, priceGBP: x.price, url: x.url })) });
+    }
+    if (view === "sales") {
+      const [sales, st] = await Promise.all([get("etsy-sales"), get("stats")]);
+      const site = ((await get("shop:orders")) || []).filter((o) => o && o.livemode);
+      return out({
+        etsy: (sales || []).slice(0, 200).map((s) => ({ at: iso(s.at), totalGBP: s.total, country: s.country, items: (s.items || []).map((i) => ({ code: i.code, title: i.title, qty: i.qty, priceGBP: i.price })) })),
+        etsyOrderLines: ((st && st.orders) || []).map((o) => ({ date: o.date, title: o.title, variant: o.variant, qty: o.qty, priceGBP: o.price, printCost: o.cost, code: o.code, status: o.status })),
+        website: site.slice(0, 200).map((o) => ({ at: iso(o.at), status: o.status, totalGBP: (Number(o.amount_total || o.total || 0) / 100) || null,
+          items: (o.items || []).map((i) => ({ code: i.code, title: i.title || i.name, qty: Number(i.quantity) || 1, paidGBP: (Number(i.amount) || 0) / 100 })) })),
+        note: "Customer names, addresses and emails are deliberately left out." });
+    }
+    if (view === "gags") {
+      const g = (await get("gags")) || {}; const byId = {}; (g.editable || []).forEach((x) => { byId[x.id] = x; });
+      const status = q("status").toLowerCase(), coll = q("collection").toLowerCase();
+      const l = (g.all || []).map((x) => { const e = byId[x.id] || {}; return { id: x.id, text: x.text, collection: e.collection || ({ IH: "INTROVERT HERE…", SH: "SHHH.", PC: "PER CONTRACT", OS: "OFF THE SHELF", EX: "EXCLUSIVE", IP: "IN PERSON" })[String(x.id).slice(0, 2)] || null, category: e.category || null, status: x.status, dates: x.ds || e.dates || [] }; })
+        .filter((x) => (!words.length || has(x.text + " " + x.id, words)) && (!status || String(x.status || "").toLowerCase().includes(status)) && (!coll || String(x.collection || "").toLowerCase().includes(coll)));
+      return out({ total: l.length, collections: g.collections || [], gags: l.slice(0, lim(50, 300)) });
+    }
+    if (view === "calendar") {
+      const d = (await get("daily")) || {};
+      return out({ today: d.today, upcoming: d.upcoming || [], rangeRunway: d.runway || [], note: "runway = the last date each range has a gag scheduled for" });
+    }
+    if (view === "social") {
+      const [pack, ss] = await Promise.all([socPack(env), get("social-stats")]);
+      const posts = ((pack && pack.posts) || []).slice().sort((a, b) => String(b.at || "").localeCompare(String(a.at || ""))).slice(0, lim(40, 150));
+      return out({ posts: posts.map((p) => ({ title: p.title, status: p.status, at: p.at, channels: p.platforms, caption: String(p.caption || "").slice(0, 600), error: p.error || undefined })),
+        channelsLast7Days: (ss && ss.ch) || null, channelHistory: (ss && ss.hist) || null });
+    }
+    if (view === "alerts") return out({ alerts: (await loadAlerts(env)).map((a) => ({ title: a.title, body: a.body || "", source: a.source || "", at: iso(a.at) })) });
+    if (view === "todos") return out({ todos: ((await get("todos")) || []).filter((t) => !t.done).map((t) => ({ text: t.text, details: t.details || "", added: iso(t.at) })) });
+    if (view === "credits") {
+      const [c, fal] = await Promise.all([get("credits"), get("fal-credits")]);
+      return out({ make: c ? { used: c.used, limit: c.limit, periodStart: c.periodStart, daily: c.daily, busiestScenarios: (c.scenarios || []).slice().sort((a, b) => (b.d7 || 0) - (a.d7 || 0)).slice(0, 8).map((s) => ({ name: s.name, last7Days: s.d7, active: s.active })) } : null,
+        fal: fal ? { balance: fal.balance, currency: fal.currency, low: !!fal.low, history: fal.hist } : null, cloudflareToday: (c && c.cf) || null });
+    }
+    if (view === "traffic") { const v = await get("site-views"); return out(v ? { asOf: iso(v.at), daily: v.daily, pages: v.pages, countries: v.countries, referrers: v.refs, devices: v.dev } : { note: "no visitor numbers yet" }); }
+    return new Response(JSON.stringify({ error: "unknown view", views: Object.keys(GPT_VIEWS) }), { status: 404, headers: { "Content-Type": "application/json", ...cors } });
+  } catch (e) { return out({ error: String((e && e.message) || e).slice(0, 200) }); }
+}
+function gptSchema(base) {
+  const params = { q: { name: "q", in: "query", required: false, schema: { type: "string" }, description: "Words to search for" },
+    collection: { name: "collection", in: "query", required: false, schema: { type: "string" }, description: "Range name, e.g. SHHH. or Per Contract" },
+    limit: { name: "limit", in: "query", required: false, schema: { type: "integer" } },
+    sort: { name: "sort", in: "query", required: false, schema: { type: "string", enum: ["views", "favs", "price"] } },
+    status: { name: "status", in: "query", required: false, schema: { type: "string" }, description: "Gag status, e.g. LIVE, SCHEDULED, FROZEN" } };
+  const want = { listings: ["q", "collection", "sort", "limit"], gags: ["q", "status", "collection", "limit"], social: ["limit"] };
+  const paths = {};
+  for (const [v, d] of Object.entries(GPT_VIEWS)) paths["/" + v] = { get: { operationId: "get" + v.charAt(0).toUpperCase() + v.slice(1), summary: d, parameters: (want[v] || []).map((p) => params[p]),
+    responses: { "200": { description: "OK", content: { "application/json": { schema: { type: "object", additionalProperties: true } } } } } } };
+  return JSON.stringify({ openapi: "3.1.0", info: { title: "Introvert Here app (read-only)", version: "1.0.0" }, servers: [{ url: base }], paths }, null, 1);
+}
+const GPT_INSTR = "You are Barry's read-only assistant for Introvert Here, his Etsy shop and website (introvert humour clothing, plus printable games and planners). Barry is non-technical: answer in plain English, short, recommendation first. Use the actions to look things up instead of guessing: getSummary for a quick overview, getListings for views/favourites, getSales for sales, getGags for slogans, getCalendar for what's coming up, getSocial for social posts and numbers, getAlerts, getTodos, getCredits, getTraffic for website visitors. You can only read: you cannot change, approve, post or list anything. If Barry asks you to change something, tell him to do it in his app or ask Claude. Prices are in GBP. Say when data might be out of date (look at asOf).";
+async function gptPage(env, origin) {
+  const key = env.SECRETS && (await env.SECRETS.get("gpt_read_key"));
+  const base = key ? origin + "/gpt-api/" + key : "";
+  return shell(`
+${brandHeader("ChatGPT access")}
+<style>.gp{max-width:760px;display:grid;gap:16px}.gp ol{padding-left:20px;line-height:1.6}.gp .cp{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}.gp .cp code{font-size:13px;word-break:break-all}</style>
+<div class="gp">
+<div class="card"><b>Read-only</b><p class="small">Your own GPT in ChatGPT can look at stats, listings, sales, gags, the calendar, social posts, alerts, to-dos, credits and website visitors. It cannot change, approve or post anything. Customer names and addresses are never shared.</p></div>
+${key ? `<div class="card"><b>Way 1: add it as a ChatGPT app (works on Plus)</b>
+<ol class="small">
+<li>On chatgpt.com in a browser (not the phone app): your name (bottom left) → <b>Settings</b> → <b>Apps</b> (may say Apps &amp; Connectors) → <b>Advanced settings</b> → switch on <b>Developer mode</b>.</li>
+<li>Back on the Apps page: <b>Create</b> (or <b>Add app</b>).</li>
+<li>Name: <b>Introvert Here</b>. Tap <b>Copy app link</b> below and paste it as the <b>MCP server URL</b>.</li>
+<li>Authentication: <b>No authentication</b>. Tick <b>I trust this application</b> → <b>Create</b>.</li>
+<li>In a new chat: <b>+</b> → <b>More</b> → <b>Introvert Here</b>, then ask "What's coming up this week?"</li>
+</ol>
+<div class="cp"><span>App link</span><button class="btn" type="button" data-copy="${esc(origin + "/gpt-mcp/" + key)}">Copy app link</button></div>
+<p class="small">Claude can use the same link: Settings → Connectors → Add custom connector.</p>
+</div>
+<div class="card"><b>Way 2: a custom GPT (only if your plan can still make GPTs)</b>
+<ol class="small">
+<li>On chatgpt.com (a computer or the browser is easiest): <b>Explore GPTs</b> → <b>+ Create</b> → the <b>Configure</b> tab.</li>
+<li>Name: <b>Introvert Here (read-only)</b>.</li>
+<li>Tap <b>Copy instructions</b> below and paste into <b>Instructions</b>.</li>
+<li>Scroll down → <b>Create new action</b>. Authentication: <b>None</b>. Tap <b>Copy action setup</b> below and paste it into the <b>Schema</b> box.</li>
+<li>Top right: <b>Create</b> → <b>Only me</b> → Save.</li>
+<li>Try it: "What's coming up this week?" ChatGPT asks to allow the app the first time: tap <b>Always allow</b>.</li>
+</ol>
+<div class="cp"><span>Instructions</span><button class="btn" type="button" data-copy="${esc(GPT_INSTR)}">Copy instructions</button></div>
+<div class="cp"><span>Action setup</span><button class="btn" type="button" data-copy="${esc(gptSchema(base))}">Copy action setup</button></div>
+</div>
+<div class="card"><b>Cut ChatGPT off</b><p class="small">Keep the app link and action setup private: they contain the key. Making a new key stops the old one at once. You'd then paste the new action setup into your GPT.</p><button class="btn" type="button" id="gpNew">Make a new key</button></div>`
+  : `<div class="card"><b>Turn it on</b><p class="small">This makes a private key for your GPT.</p><button class="btn ok" type="button" id="gpNew">Turn on ChatGPT access</button></div>`}
+</div>
+<script>
+document.querySelectorAll("[data-copy]").forEach(function (b) { b.addEventListener("click", function () { navigator.clipboard.writeText(b.dataset.copy).then(function () { toast("Copied"); }, function () { toast("Couldn't copy"); }); }); });
+var n = document.getElementById("gpNew"); if (n) n.addEventListener("click", function () {
+  if (${key ? "true" : "false"} && !confirm("Make a new key? ChatGPT stops working until you paste the new action setup.")) return;
+  n.disabled = true; fetch("/api/gpt-key", { method: "POST" }).then(function (r) { if (!r.ok) throw 0; location.reload(); }, function () { n.disabled = false; toast("That didn't work. Try again."); }).catch(function () { n.disabled = false; toast("That didn't work. Try again."); });
+});
+</script>`);
+}
+async function gptKeyNew(env) {
+  const b = new Uint8Array(24); crypto.getRandomValues(b);
+  const k = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await env.SECRETS.put("gpt_read_key", k);
+  return { ok: true };
+}
+
+// The same read-only views as a connector (MCP) for ChatGPT's apps / developer mode, or Claude. Every tool only reads.
+const GPT_MCP_ARGS = { q: { type: "string", description: "Words to search for" }, collection: { type: "string", description: "Range, e.g. SHHH. or Per Contract" },
+  sort: { type: "string", enum: ["views", "favs", "price"] }, status: { type: "string", description: "Gag status, e.g. LIVE, SCHEDULED, FROZEN" }, limit: { type: "integer" } };
+const GPT_MCP_WANT = { listings: ["q", "collection", "sort", "limit"], gags: ["q", "status", "collection", "limit"], social: ["limit"] };
+async function gptMcp(request, env, key, url) {
+  if (!(await gptKeyOk(env, key))) return new Response("Not found", { status: 404 });
+  if (request.method === "GET") return new Response("Method not allowed", { status: 405 });
+  if (request.method === "DELETE") return new Response(null, { status: 204 });
+  let msg; try { msg = await request.json(); } catch (e) { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
+  const tools = Object.entries(GPT_VIEWS).map(([v, d]) => ({ name: "get_" + v, title: v.charAt(0).toUpperCase() + v.slice(1), description: d + ". Read-only.",
+    inputSchema: { type: "object", properties: Object.fromEntries((GPT_MCP_WANT[v] || []).map((k) => [k, GPT_MCP_ARGS[k]])), additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } }));
+  const handle = async (m) => {
+    if (m.id === undefined || m.id === null) return null;
+    const ok = (result) => ({ jsonrpc: "2.0", id: m.id, result });
+    if (m.method === "initialize") return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "introvert-here-readonly", version: "1.0.0" }, instructions: GPT_INSTR.replace(/getSummary|getListings|getSales|getGags|getCalendar|getSocial|getAlerts|getTodos|getCredits|getTraffic/g, (x) => "get_" + x.slice(3).toLowerCase()) });
+    if (m.method === "ping") return ok({});
+    if (m.method === "tools/list") return ok({ tools });
+    if (m.method === "tools/call") {
+      const name = String((m.params && m.params.name) || ""), a = (m.params && m.params.arguments) || {};
+      const v = name.replace(/^get_/, ""); if (!GPT_VIEWS[v]) return { jsonrpc: "2.0", id: m.id, error: { code: -32602, message: "Unknown tool" } };
+      const u = new URL("https://x/gpt-api/k/" + v); for (const k of ["q", "collection", "sort", "status", "limit"]) if (a[k] != null && a[k] !== "") u.searchParams.set(k, String(a[k]));
+      const r = await gptApi(new Request(u, { method: "GET" }), env, key, v, u);
+      return ok({ content: [{ type: "text", text: await r.text() }], isError: r.status !== 200 });
+    }
+    return { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } };
+  };
+  if (Array.isArray(msg)) { const out = (await Promise.all(msg.map(handle))).filter(Boolean); return out.length ? json(out) : new Response(null, { status: 202 }); }
+  const r = await handle(msg); return r ? json(r) : new Response(null, { status: 202 });
 }

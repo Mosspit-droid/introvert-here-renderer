@@ -103,6 +103,8 @@ async function uploadFile(callbackUrl, filePath) {
 // the few seconds between the page being built and the browser painting
 // it.
 function fetchAsDataUri(imageUrl) {
+  // Already inlined (the Cloudflare video maker sends pictures this way): nothing to fetch.
+  if (String(imageUrl).startsWith('data:')) return Promise.resolve(imageUrl);
   return new Promise((resolve, reject) => {
     const url = new URL(imageUrl);
     const isHttps = url.protocol === 'https:';
@@ -195,11 +197,12 @@ async function inlineImages(spec) {
 }
 
 async function main() {
-  const specJson = process.env.RENDER_SPEC_JSON;
+  // RENDER_SPEC_FILE: the Cloudflare video maker passes the spec as a file (inlined pictures are too big for an env var).
+  const specJson = process.env.RENDER_SPEC_FILE ? fs.readFileSync(process.env.RENDER_SPEC_FILE, 'utf8') : process.env.RENDER_SPEC_JSON;
   const callbackUrl = process.env.CALLBACK_URL;
 
   if (!specJson) {
-    throw new Error('RENDER_SPEC_JSON environment variable is required');
+    throw new Error('RENDER_SPEC_JSON (or RENDER_SPEC_FILE) environment variable is required');
   }
   if (!callbackUrl) {
     throw new Error('CALLBACK_URL environment variable is required');
