@@ -9188,6 +9188,9 @@ async function svQuery(tok, sql) {
   if (!r.ok || !j) throw new Error((t || String(r.status)).slice(0, 200));
   return j.data || [];
 }
+// Networks that are automated, not people (Barry, 4 Dec "Is Poland a bot too?"): AS218785 (Poland) sends ~10 desktop visits a day
+// around the clock to only the home and contact pages with no referrer; AS208137 (Netherlands) is the 4 Dec scraper.
+const SV_BOT_NETS = ["218785", "208137"];
 async function siteViewsCheck(env, force) {
   const tok = env.SECRETS && (await env.SECRETS.get("cf_token")); if (!tok) return null;
   const prev = await env.PENDING.get("site-views", "json");
@@ -9202,7 +9205,7 @@ async function siteViewsCheck(env, force) {
       const ts = (x) => String(x).replace("T", " ").slice(0, 19), safe = (x) => String(x).replace(/[^0-9A-Za-z]/g, "");
       const skip = bursts.filter((b) => b.a && b.h).map((b) => { const t0 = ts(b.h); const t1 = new Date(Date.parse(t0.replace(" ", "T") + "Z") + 3600e3).toISOString().replace("T", " ").slice(0, 19);
         return ` AND NOT (blob7 = '${safe(b.a)}' AND timestamp >= toDateTime('${t0}') AND timestamp < toDateTime('${t1}'))`; }).join("");
-      const real = base + skip;
+      const real = base + skip + SV_BOT_NETS.map((a) => ` AND blob7 != '${a}'`).join("");
       const w = (days) => `FROM ${ds} WHERE timestamp > NOW() - INTERVAL '${days}' DAY AND ${real}`;
       const daily = await svQuery(tok, `SELECT toDate(timestamp) AS d, SUM(_sample_interval) AS v ${w(30)} GROUP BY d ORDER BY d`);
       const pages = await svQuery(tok, `SELECT blob1 AS k, SUM(_sample_interval) AS v ${w(7)} GROUP BY k ORDER BY v DESC LIMIT 8`);
