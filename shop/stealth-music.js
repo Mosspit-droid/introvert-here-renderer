@@ -12,6 +12,7 @@ const smooth = (b) => { const t = b.split(" "); let on = false; return t.map((x,
 const MIN_BASS = [B("A", "C", "E"), B("A", "C", "E"), "D2 - - - A2 - - - D2 - - - F2 - A2 -", B("A", "C", "E"), "F2 - - - C3 - - - F2 - - - A2 - C3 -", "E2 - - - B2 - - - E2 - - - G#2 - B2 -", B("A", "C", "E"), "E2 - - - B2 - - - E2 - - - G#2 - B2 -"];
 const MAJ_BASS = [B("A", "C#", "E"), B("A", "C#", "E"), "D2 - - - A2 - - - D2 - - - F#2 - A2 -", B("A", "C#", "E"), "F#2 - - - C#3 - - - F#2 - - - A2 - C#3 -", "E2 - - - B2 - - - E2 - - - G#2 - B2 -", B("A", "C#", "E"), "E2 - - - B2 - - - E2 - - - G#2 - B2 -"];
 const MAJ_CH = [["A3", "C#4", "E4"], ["A3", "C#4", "E4"], ["A3", "D4", "F#4"], ["A3", "C#4", "E4"], ["A3", "C#4", "F#4"], ["G#3", "B3", "E4"], ["A3", "C#4", "E4"], ["G#3", "B3", "E4"]];
+const MIN_CH = [["A3", "C4", "E4"], ["A3", "C4", "E4"], ["A3", "D4", "F4"], ["A3", "C4", "E4"], ["A3", "C4", "F4"], ["G#3", "B3", "E4"], ["A3", "C4", "E4"], ["G#3", "B3", "E4"]];
 const four = (a, last) => [a, a, a, last];                                                                                      // three bars of the beat, then the bar with the shhh in it
 export const TUNES = [
   { id: "office", name: "Level 1: The Office", about: "Tiptoe as you chose it: sneaky, plucked bass, a long shhh every fourth bar.", bpm: 104, swing: .28, lead: MINOR, bass: MIN_BASS,
@@ -30,6 +31,10 @@ export const TUNES = [
   { id: "train", name: "Level 6: The Train Home", about: "The sneaky key again, at night, over a clickety-clack rhythm like wheels on the rails, with a chugging bass.", bpm: 112, swing: 0, lead: MINOR, leadVol: .042,
     bass: ["A", "A", "D", "A", "F", "E", "A", "E"].map((n) => `${n}2 - ${n}2 ${n}2 - - ${n}2 - ${n}2 - ${n}2 ${n}2 - - ${n}3 -`),
     drums: four("h h - k h h - s h h - k h h - s", "h h - k h h - s h h - k S - - -") },
+  // Level 7 (4 Dec): written for Barry to hear first. Not attached to the game until he says so.
+  { id: "home", name: "Level 7: The Home Run", about: "The sneaky key, slowed right down for a quiet street at night: soft held notes, a slow two-note bass like footsteps, hardly any drums. New, and not in the game yet.", bpm: 84, swing: .22, lead: MINOR.map(smooth), leadType: "triangle", leadVol: .09,
+    bass: [oom("A", "E"), oom("A", "E"), oom("D", "A"), oom("A", "E"), oom("F", "C"), oom("E", "B"), oom("A", "E"), oom("E", "B")], ch: MIN_CH, chSteps: [0], chVol: .02, chCut: 900,
+    drums: four("- - - - - - - - h - - - - - - -", "- - - - - - - - h - - - S - - -") },
 ];
 
 // The player. Kept as one plain script so the same text can go into the game later.
@@ -58,5 +63,5 @@ export function musicPage(page, hub) {
   const cards = TUNES.filter((t) => !t.hide).map((t) => `<div class="mt-card"><h2>${t.name}</h2><p>${t.about}</p><button class="btn" type="button" data-t="${t.id}">Play</button></div>`).join("");
   const script = MUSIC_JS + `var M=new HMusic(),T=${j(TUNES)};document.getElementById('mtshh').addEventListener('click',function(){document.querySelectorAll('[data-t]').forEach(function(q){q.textContent='Play'});M.shh()});document.querySelectorAll('[data-t]').forEach(function(b){b.addEventListener('click',function(){var id=b.getAttribute('data-t'),on=M.playing()===id;M.stop();document.querySelectorAll('[data-t]').forEach(function(q){q.textContent='Play'});if(!on){M.start(T.filter(function(q){return q.id===id})[0]);b.textContent='Stop'}})});`;
   return page("Hoodini music test", `<style>.mt{max-width:640px;margin:0 auto;padding:18px 16px 40px}.mt h1{font-size:22px;margin:0 0 6px}.mt-card{border:2px solid #1b1b2a;border-radius:14px;padding:14px 16px;margin:14px 0;background:#fff;color:#1b1b2a}.mt-card h2,.mt-card p{color:#1b1b2a}.mt-card h2{font-size:17px;margin:0 0 4px}.mt-card p{margin:0 0 10px;font-size:14px}.mt .btn{min-width:110px}</style>
-<div class="mt"><h1>Hoodini: music test</h1><p class="note">Hoodini’s theme, one version for each level. Each loops until you press Stop. None of this is in the game yet. Turn your sound on.</p><div class="mt-card"><h2>The shh on its own</h2><p>Made in code, so it is a hiss shaped to sound like a person, not a recording.</p><button class="btn" type="button" id="mtshh">Hear it</button></div>${cards}<p class="note"><a href="${hub.path}/stealth">Back to the game</a></p></div>`, { nav: "hub", script });
+<div class="mt"><h1>Hoodini: music test</h1><p class="note">Hoodini’s theme, one version for each level. Each loops until you press Stop. Levels 1 to 6 are in the game. Level 7 is new and is not in the game yet. Turn your sound on.</p><div class="mt-card"><h2>The shh on its own</h2><p>Made in code, so it is a hiss shaped to sound like a person, not a recording.</p><button class="btn" type="button" id="mtshh">Hear it</button></div>${cards}<p class="note"><a href="${hub.path}/stealth">Back to the game</a></p></div>`, { nav: "hub", script });
 }
