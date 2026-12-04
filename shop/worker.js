@@ -311,6 +311,20 @@ const REGIONS = {
     price: (d, t) => ({ "T-SHIRT": [5499, 5999, 6399], "LONG-SLEEVE": [5999, 6499, 6899], SWEATSHIRT: [7999, 8799, 9199], HOODIE: [10999, 11799, 12199] })[t] },
 };
 const regionCache = {};
+// ---------------- Accessories (Barry, 4 Dec): products that aren't in the app's clothing catalogue ----------------
+// The Introvert Here logo AirPods case: US shop only (Barry, 4 Dec), $29.99 (Barry, 4 Dec), printed and shipped from the US
+// by Printify (WOYC). Barry's own mockups (shop/mockups/airpods/barry-*.png on main, R2 site/ap-N.jpg). Shown only on the
+// preview until AP_LIVE is set (when Barry puts the Etsy listing 4632517131 live).
+const AP_LIVE = false;
+const ACCESSORIES = [{
+  id: "IH-AP001", coll: "IH", collection: "INTROVERT HERE...", title: "Introvert Here Logo", slug: "introvert-here-logo-ih-ap001", text: "INTROVERT HERE...", regions: ["us"], accessory: true,
+  garments: { "AIRPODS-CASE": { label: "AirPods case", code: "IH-AP001-AIRPODS-CASE", printifyId: "6b132c490e82fd3d0d0c4fc9", etsyId: "4632517131", etsyUrl: "", siteOnly: false, personal: null, sizeLabel: "Your AirPods",
+    variants: [[108258, "AirPods Gen 1"], [108259, "AirPods Gen 2"], [108260, "AirPods Gen 3"], [120657, "AirPods Gen 4"], [108256, "AirPods Pro Gen 1"], [108257, "AirPods Pro Gen 2"], [460164, "AirPods Pro Gen 3"]]
+      .map(([id, size]) => ({ id, size, colour: "Glossy white", hex: "#f4f4f2", price: 2999 })),
+    images: [1, 2, 3, 4, 5].map((n, i) => ({ url: `/s/ap-${n}.jpg?v=2`, thumb: `/s/ap-${n}t.jpg?v=2`, alt: ["Front", "Open, with AirPods inside", "In hand", "With the clip", "Back"][i], colour: "Glossy white" })),
+    mockups: [], tile: "/s/ap-1t.jpg?v=2", mainColour: "Glossy white", sizeGuide: "", priceFrom: 2999,
+    features: "• Glossy white hard case with a metal clip\n• The Introvert Here logo on the front and back\n• Fits AirPods Gen 1, 2, 3 and 4, and AirPods Pro Gen 1, 2 and 3 (choose yours)\n• Wireless and cable charging work with the case on\n• Made to order: please allow up to 10 days for it to be made before it ships" } },
+}];
 function regionCatalog(cat, R) {
   const c = regionCache[R.key];
   if (c && c.from === cat) return c.cat;
@@ -342,7 +356,10 @@ function regionCatalog(cat, R) {
     }
     if (Object.keys(garments).length) designs.push({ ...d, garments });
   }
-  regionCache[R.key] = { from: cat, cat: { ...cat, designs } };
+  const acc = ACCESSORIES.filter((a) => a.regions.includes(R.key) && (AP_LIVE || PV));
+  designs.push(...acc);
+  const order = [...(cat.garmentOrder || []), ...new Set(acc.flatMap((a) => Object.keys(a.garments)).filter((t) => !(cat.garmentOrder || []).includes(t)))];
+  regionCache[R.key] = { from: cat, cat: { ...cat, designs, garmentOrder: order } };
   return regionCache[R.key].cat;
 }
 function regionify(h, R) {
@@ -1072,8 +1089,8 @@ function heroImg(coll) {
   return `<div class="hero"><img src="/hero.jpg?v=${ASSET_V}" alt="Introvert Here: quiet humour for socially exhausted people"></div>`;
 }
 // The shop is product-led (Barry, 20 Nov): every garment is its own tile and its own page, and the gag is its name.
-const TYPE_SLUG = { "T-SHIRT": "t-shirt", "LONG-SLEEVE": "long-sleeve", "SWEATSHIRT": "sweatshirt", "HOODIE": "hoodie" };
-const TYPE_PLURAL = { "T-SHIRT": "T-shirts", "LONG-SLEEVE": "Long sleeves", "SWEATSHIRT": "Sweatshirts", "HOODIE": "Hoodies" };
+const TYPE_SLUG = { "T-SHIRT": "t-shirt", "LONG-SLEEVE": "long-sleeve", "SWEATSHIRT": "sweatshirt", "HOODIE": "hoodie", "AIRPODS-CASE": "airpods-case" };
+const TYPE_PLURAL = { "T-SHIRT": "T-shirts", "LONG-SLEEVE": "Long sleeves", "SWEATSHIRT": "Sweatshirts", "HOODIE": "Hoodies", "AIRPODS-CASE": "AirPods cases" };
 function productSlug(d, t) { return d.slug.slice(0, -d.id.length) + TYPE_SLUG[t] + "-" + d.id.toLowerCase(); }
 // The shop shows 24 at a time with a "Show more" button (Barry, 21 Nov), so it stays manageable as the gags pile up.
 // ?n= is how many are showing; the button adds the next 24 in place and updates the address, so going back to the
@@ -3298,7 +3315,12 @@ function reviewHtml(g) {
   const r = REVIEWS[String(g.etsyId || "")]; if (!r || !r.length) return "";
   return r.map((x) => `<p class="rev"><span aria-label="${x.rating} out of 5 stars">${"★".repeat(x.rating)}${"☆".repeat(5 - x.rating)}</span> “${esc(x.text)}” <small>Etsy buyer</small></p>`).join("");
 }
+// Accessories (sizeLabel set): the size row is the model to choose, with no size guide (Barry, 4 Dec)
 function productPage(d, type, cat) {
+  const out = productPageBase(d, type, cat), lab = (d.garments[type] || {}).sizeLabel;
+  return lab ? out.replace(/Choose a size/g, "Choose yours").replace(/<div class="label">Size <a id="sg"[^>]*>\(size guide\)<\/a><\/div>/, `<div class="label">${esc(lab)}</div>`) : out;
+}
+function productPageBase(d, type, cat) {
   const g0 = d.garments[type], name = d.title + " " + g0.label;
   const others = cat.garmentOrder.filter((t) => d.garments[t] && t !== type);
   const data = { id: d.id, title: d.title, garments: { [type]: g0 }, order: [type] };
