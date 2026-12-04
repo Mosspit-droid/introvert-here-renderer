@@ -305,6 +305,8 @@ save("home-cat", strip([centred_b(f, csc_, 260, 160) for f in fct_]), w=260, h=1
 sheet_("home-houses", cutbox2(key2("home-houses.png"), 2000, 667, [(20, 490, 50, 635), (520, 985, 50, 635), (1018, 1485, 50, 635), (1515, 1985, 50, 635)]), [520, 520, 520, 520], ["h0", "h1", "h2", "h3"])
 sheet_("home-things", cutbox2(key2("home-things.png"), 1774, 887, [(20, 430, 175, 350), (465, 920, 140, 360), (955, 1340, 70, 385), (1490, 1630, 25, 405), (80, 365, 470, 850), (510, 795, 470, 850), (900, 1145, 555, 790), (1225, 1740, 550, 810)]),
        [200, 230, 300, 480, 400, 400, 150, 260], ["hedge", "car", "skip", "lamp", "door", "dooropen", "seclight", "wall"])
+# home-twitch: the curtain-twitcher at her window (Barry, 4 Dec): peering left, peering right, looking down, pointing
+sheet_("home-twitch", cutbox2(key2("home-twitch.png"), 2000, 667, [(0, 480, 90, 550), (520, 1000, 90, 550), (1020, 1470, 110, 550), (1530, 1960, 100, 635)]), [276, 276, 264, 321], ["left", "right", "down", "point"])
 ie_ = Image.open(os.path.join(SRC, "home-ending.png")).convert("RGBA"); save("home-ending", ie_.resize((1100, round(1100 * ie_.height / ie_.width)), Image.LANCZOS))
 # More park people (Barry, 3 Dec), in pairs quiet / talking so the same aunt is not everywhere.
 # park-relatives: cousin 0-1, great-aunt 2-3, dad with tongs 4-5, niece 6-7.  park-band: tuba 0-1, trumpet 2-3, trombone 4-5, drum 6-7 (playing / calling).
