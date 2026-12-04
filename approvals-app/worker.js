@@ -9190,7 +9190,7 @@ async function svQuery(tok, sql) {
 }
 // Networks that are automated, not people (Barry, 4 Dec "Is Poland a bot too?"): AS218785 (Poland) sends ~10 desktop visits a day
 // around the clock to only the home and contact pages with no referrer; AS208137 (Netherlands) is the 4 Dec scraper.
-const SV_BOT_NETS = ["218785", "208137"];
+const SV_BOT_NETS = ["218785", "208137", "45090"];   // 45090 = Tencent Cloud (China): a data centre, not homes
 async function siteViewsCheck(env, force) {
   const tok = env.SECRETS && (await env.SECRETS.get("cf_token")); if (!tok) return null;
   const prev = await env.PENDING.get("site-views", "json");
