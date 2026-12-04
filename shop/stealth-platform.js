@@ -447,7 +447,7 @@ function reset(){lit={};people=[];items=[];bubbles=[];says=[];pops=[];var sx=2,s
   else if('PWTCGYJXQVMZAR'.indexOf(c)>=0)people.push({k:c,x:x+.5,home:x+.5,y:y+1,f:-1,t:Math.random()*2,i:people.length,run:0,rest:0})
   else if('oNHcmuftbeg'.indexOf(c)>=0)items.push({k:c,x:x+.5,y:y+.5,got:false})}
  var hen=0;people.forEach(function(p){if(p.k!=='P')return;var dogNear=people.some(function(o){return o.k==='G'&&Math.abs(o.x-p.x)<3.5});p.skin=street?(dogNear?0:4+(hen++%2)*2):[0,4,6][p.i%3];if(street&&dogNear){p.fixed=true;p.f=1}});
- if(L.home){var hn7=0;people.forEach(function(p){if(p.k==='P'){p.ps='home-people';p.skin=[0,4,2,6,4,0,6,2][hn7++%8];p.rs=0}})}
+ if(L.home){var hn7=0,cn7=0;people.forEach(function(p){if(p.k==='P'){p.ps='home-people';p.skin=[0,4,2,6,4,0,6,2][hn7++%8];p.rs=0}if(p.k==='C')p.look=['mov','teller','gilet','mov','teller'][cn7++%5]})}
  if(street&&L.stops){var qn=0,sn3=0,on3=0,stq=L.stops[0];people.forEach(function(p){if(p.k!=='P'||p.skin===0)return;var j3;if(p.x>stq.x-4.6&&p.x<stq.x){j3=[1,2,0,3][qn++%4];p.ps='street-queue';p.rs=j3}else if(L.hall&&p.x>L.hall.x0&&p.x<L.hall.x1){j3=[0,2,1,3,2,0,3,1,0,3][sn3++%10];p.ps='street-sale';p.rs=4+j3}else if(p.x>140){j3=on3++;p.ps=j3%2?'street-sale':'street-queue';p.rs=(j3%2?4:0)+[3,1,0,2][(j3>>1)%4];j3=p.rs%4}else return;p.skin=j3*2})}
  people.forEach(function(p){if(p.k==='Y')p.fixed=true});
  items.filter(function(q){return q.k==='a'}).sort(function(m,n){return m.x-n.x}).forEach(function(q,i){q.sway=(L.sway||[])[i]||0});   // balloons are numbered left to right
@@ -506,20 +506,35 @@ function homeStep(dt){var H=S.hm||(S.hm={lt:0}),CT=L.cat,gy=MH-2;H.lt+=dt;
  if(!S.seenNb){var nb=people.filter(function(q){return q.k==='C'&&Math.abs(q.x-P.x)<12})[0];if(nb){S.seenNb=true;info('A NEIGHBOUR','They point, then they come at you. Hood Up, jump them, or stand still behind something.')}}
  (L.lights||[]).forEach(function(q){var on=((H.lt+q.ph)%4.4)<2.5;q.on=on;if(!S.seenLt&&Math.abs(P.x-q.x0)<9){S.seenLt=true;info('SECURITY LIGHTS','They click on and off. Walk through one while it is on and the neighbour comes to the door. Wait for the dark, or go through with your hood up.')}
   if(on&&!P.hid&&!P.hood&&!(P.phones>0)&&P.inv<=0&&P.x>q.x0&&P.x<q.x1&&P.y>gy-2.6){q.in=(q.in||0)+dt;if(q.in>.3){q.in=0;say(pick(L.lines.light),(q.x0+q.x1)/2,gy-3.6);hurt('P',(q.x0+q.x1)/2)}}else q.in=0});
+ var hidden=P.hid||tile(Math.floor(P.x),Math.floor(P.y-.5))==='K';
+ var G=H.gate||(H.gate={x:L.gate.x,away:false,t:0,say:1.8});if(!G.away&&P.x>G.x-1.1){P.x=G.x-1.1;if(P.vx>0)P.vx=0;if(!S.seenGate){S.seenGate=true;info('NEXT DOOR','He is not going to move, and he knows it is you. But he does love the cat.')}G.say-=dt;if(G.say<=0){G.say=2.8;say(pick(L.lines.gate),G.x,gy-2.7);if(!P.hood&&P.inv<=0)hurt('P',G.x)}}
+ var WM=H.wm||(H.wm={x:L.watch.at,d:-1});WM.x+=WM.d*L.watch.speed*dt;if(WM.x<L.watch.x0){WM.x=L.watch.x0;WM.d=1}if(WM.x>L.watch.x1){WM.x=L.watch.x1;WM.d=-1}
+ if(!S.seenWm&&Math.abs(P.x-WM.x)<15){S.seenWm=true;info('NEIGHBOURHOOD WATCH','He walks the whole street with a torch. Hood Up does not work in his beam. Be stood still behind something when he comes past.')}
+ var bd=(P.x-WM.x)*WM.d;if(!hidden&&P.inv<=0&&bd>-.6&&bd<L.watch.beam){say(pick(L.lines.watch),WM.x,gy-2.7);hurt('C',WM.x)}
+ (L.twitch||[]).forEach(function(q){var u=(H.lt+q.ph)%9;q.st=u>6.4&&u<8?2:u>5.2&&u<=6.4?1:0;if(q.st===2&&!hidden&&!P.hood&&P.inv<=0&&Math.abs(P.x-q.x)<2.2&&P.y>gy-2.6){say(pick(L.lines.twitch),q.x,gy-5.5);hurt('P',q.x)}});
+ if(!S.seenTw&&(L.twitch||[]).some(function(q){return q.st&&Math.abs(P.x-q.x)<9})){S.seenTw=true;info('CURTAIN-TWITCHERS','When a curtain starts to move, somebody is about to look out. Do not be stood underneath, or have your hood up.')}
  var C=S.cat;if(!C){if(P.x>CT.at)C=S.cat={x:Math.min(MW-10,P.x+17),st:'come',f:-1,t:0};else return}
  var go=function(tx,sp){var d=tx-C.x;C.mv=Math.abs(d)>.12;if(C.mv){C.f=d<0?-1:1;C.x+=Math.max(-sp*dt,Math.min(sp*dt,d))}return !C.mv};
  if(C.st==='come'){if(go(P.x+.9,5.5)||Math.abs(C.x-P.x)<1.1){C.st='with';sfx('power');say('Mrrp.',C.x,gy-1.1);info('THE CAT','She has come to meet you. Stand still with her and your battery slowly refills. She will also go and get fussed by the neighbours, which keeps them busy.')}}
  else if(C.st==='with'){go(P.x-P.f*.95,Math.abs(C.x-P.x)>3?7:4.6);C.purr=Math.abs(P.vx)<.3&&Math.abs(C.x-P.x)<1.6&&P.ground;if(C.purr)S.batt=Math.min(1,S.batt+.04*dt);
-  CT.fuss.forEach(function(g){if(!g.done&&!(g.wait>T)&&P.x>g.x-11&&P.x<g.x-1){C.st='fuss';C.g=g;C.t=0;C.purr=false;say('She has gone to say hello.',P.x,P.y-2.6)}})}
+  if(!G.away&&P.x>G.x-9){C.st='gate';C.purr=false}
+  CT.fuss.forEach(function(g){if(C.st==='with'&&!g.done&&!(g.wait>T)&&P.x>g.x-11&&P.x<g.x-1){C.st='fuss';C.g=g;C.t=0;C.purr=false;say('She has gone to say hello.',P.x,P.y-2.6)}})}
  else if(C.st==='fuss'){var g=C.g,there=go(g.x,6.5);if(there){C.t+=dt;people.forEach(function(q){if(q.k==='P'&&q.x>g.x0&&q.x<g.x1)q.fed=true})}
-  if(P.x>g.x1+1.5||C.t>14){people.forEach(function(q){if(q.k==='P'&&q.x>g.x0&&q.x<g.x1)q.fed=false});if(P.x>g.x1+1.5)g.done=true;else g.wait=T+3;C.st='with'}}}
+  if(P.x>g.x1+1.5||C.t>14){people.forEach(function(q){if(q.k==='P'&&q.x>g.x0&&q.x<g.x1)q.fed=false});if(P.x>g.x1+1.5)g.done=true;else g.wait=T+3;C.st='with'}}
+ else if(C.st==='gate'){if(go(G.x-1,6.5)){G.t+=dt;if(G.t>.7&&!G.away){G.away=true;sfx('power');say(pick(L.lines.gateCat),G.x,gy-2.7)}}if(P.x>G.x+1.8)C.st='with'}}
 function catDraw(x,y,f,mv,sit){var c=cx,b=mv&&!calm?Math.abs(Math.sin(T*14))*.05:0;c.save();c.translate(x,y-b);c.scale(f,1);c.fillStyle='rgba(27,27,42,.2)';c.beginPath();c.ellipse(0,b,.42,.06,0,0,6.2832);c.fill();
  c.strokeStyle='#1b1b2a';c.lineWidth=.13;c.lineCap='round';c.beginPath();c.moveTo(-.34,-.3);c.quadraticCurveTo(-.62,-.5,-.5,-.86+(calm?0:Math.sin(T*3)*.06));c.stroke();c.strokeStyle='#2a2a3a';c.lineWidth=.08;c.stroke();
  c.fillStyle='#2a2a3a';c.beginPath();if(sit)c.ellipse(-.02,-.3,.3,.32,0,0,6.2832);else c.ellipse(-.05,-.32,.36,.2,0,0,6.2832);c.fill();ink(.06);if(!sit){c.fillRect(-.3,-.2,.1,.2);c.fillRect(.14,-.2,.1,.2)}
  c.beginPath();c.arc(.3,-.5-(sit?.14:0),.2,0,6.2832);c.fill();ink(.06);c.beginPath();c.moveTo(.16,-.64-(sit?.14:0));c.lineTo(.2,-.84-(sit?.14:0));c.lineTo(.3,-.68-(sit?.14:0));c.moveTo(.32,-.68-(sit?.14:0));c.lineTo(.42,-.84-(sit?.14:0));c.lineTo(.46,-.62-(sit?.14:0));c.fill();
  c.fillStyle='#fff';c.beginPath();c.ellipse(.22,-.26,.1,.13,0,0,6.2832);c.fill();c.fillStyle=YEL;c.beginPath();c.arc(.37,-.53-(sit?.14:0),.035,0,6.2832);c.fill();c.restore()}
-function homeFront(x0,x1){var c=cx,gy=MH-2,C=S.cat;
- if(C){var fus=C.st==='fuss'&&!C.mv;c.fillStyle='rgba(27,27,42,.2)';c.beginPath();c.ellipse(C.x,gy,.42,.06,0,0,6.2832);c.fill();sprite('home-cat',fus?4:C.purr?3:C.mv?(calm?0:Math.floor(T/.13)%2):2,C.x,gy+.03,C.f<0,1/PPT)}
+function homeFront(x0,x1){var c=cx,gy=MH-2,C=S.cat,H=S.hm||{},k7=1/PPT;
+ (L.twitch||[]).forEach(function(q){if(q.x<x0-3||q.x>x1+3)return;var wx=q.x-.95,wy=gy-5.25,ww=1.9,wh=1.55,st=q.st||0,sh=st===1&&!calm?Math.sin(T*26)*.05:0;c.fillStyle='#efe3cf';rr(wx-.1,wy-.1,ww+.2,wh+.2,.06);c.fill();ink(.07);c.fillStyle=st?'#ffd98a':'#2a2f48';c.fillRect(wx,wy,ww,wh);
+  if(st===2){c.save();c.beginPath();c.rect(wx,wy,ww,wh);c.clip();sprite('home-people',7,q.x-.1,wy+wh+.75,false,k7);c.restore();c.fillStyle='rgba(255,236,170,.3)';c.fillRect(q.x-2.2,gy-.04,4.4,.45)}
+  var op=st===2?.34:.5;c.fillStyle='#8a4a5e';c.fillRect(wx,wy,ww*op+sh,wh);c.fillRect(wx+ww*(1-op)+sh,wy,ww*op-sh,wh);c.strokeStyle=INK;c.lineWidth=.05;c.strokeRect(wx,wy,ww,wh)});
+ var G=H.gate;if(G&&G.x>x0-3&&G.x<x1+3){c.fillStyle='rgba(27,27,42,.18)';c.beginPath();c.ellipse(G.x,gy,.5,.08,0,0,6.2832);c.fill();sprite('home-chaser',G.away?4:(P.x>G.x-3?1:0),G.x,gy+.03,true,k7)}
+ var WM=H.wm;if(WM&&WM.x>x0-6&&WM.x<x1+6){var bx=WM.x+WM.d*.55,bl=L.watch.beam,bg=c.createLinearGradient(bx,0,bx+WM.d*bl,0);bg.addColorStop(0,'rgba(255,244,180,.6)');bg.addColorStop(1,'rgba(255,244,180,.05)');c.fillStyle=bg;c.beginPath();c.moveTo(bx,gy-.95);c.lineTo(bx+WM.d*bl,gy-2.3);c.lineTo(bx+WM.d*bl,gy+.05);c.closePath();c.fill();
+  c.fillStyle='rgba(27,27,42,.18)';c.beginPath();c.ellipse(WM.x,gy,.5,.08,0,0,6.2832);c.fill();sprite('home-people',4,WM.x,gy+.03-(calm?0:Math.abs(Math.sin(T*9))*.07),WM.d<0,k7)}
+ if(C){var fus=(C.st==='fuss'||C.st==='gate')&&!C.mv;c.fillStyle='rgba(27,27,42,.2)';c.beginPath();c.ellipse(C.x,gy,.42,.06,0,0,6.2832);c.fill();sprite('home-cat',fus?4:C.purr?3:C.mv?(calm?0:Math.floor(T/.13)%2):2,C.x,gy+.03,C.f<0,1/PPT)}
  if(S.mode==='ending'){var t=S.endT,a=Math.min(.93,t/2),vx=cam,vy=camY,ww=vw,hh=VIEW;c.fillStyle='rgba(8,10,22,'+a+')';c.fillRect(vx-1,vy-1,ww+2,hh+2);
   var k=Math.max(0,Math.min(1,(t-2)/1.2));if(k>0){var mx=vx+ww/2,my=vy+hh*.44,W2=Math.min(ww*.6,10.4),H2=W2*ART['home-ending'].H/ART['home-ending'].W,ei=IMG['home-ending'];c.globalAlpha=k;if(ei&&ei.naturalWidth)c.drawImage(ei,mx-W2/2,my-H2/2,W2,H2);c.globalAlpha=Math.max(0,Math.min(1,(t-3.6)/1));c.fillStyle='#fff';c.font='900 .7px Montserrat,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('HOME.',mx,my+H2/2+.95);c.globalAlpha=Math.max(0,Math.min(1,(t-5)/1));c.fillStyle=YEL;c.font='800 .32px Montserrat,system-ui,sans-serif';c.fillText('Nobody rang the bell.',mx,my+H2/2+1.65);c.globalAlpha=1}}}
 function homeTile(t,x,y){var c=cx,gy=y+1;if(t==='D'){var dh=3.3,dw=artH('home-things','door',dh),wh=1.55,wwd=artH('home-things','wall',wh);art2('home-things','wall',x+.5-dw/2-wwd+.1,gy-wh,wwd,wh);var hg=c.createRadialGradient(x+.5,gy-2.6,0,x+.5,gy-2.6,3);hg.addColorStop(0,'rgba(255,230,150,.4)');hg.addColorStop(1,'rgba(255,230,150,0)');c.fillStyle=hg;c.fillRect(x-2.5,gy-5.6,6,5.6);art2('home-things',S.mode==='ending'||S.mode==='won'?'dooropen':'door',x+.5-dw/2,gy-dh,dw,dh);c.fillStyle=INK;rr(x-.5,gy-dh-.6,2,.44,.08);c.fill();c.fillStyle=YEL;c.font='800 .24px Montserrat,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('HIS HOUSE',x+.5,gy-dh-.37);return}
@@ -742,7 +757,8 @@ function person(p){if(p.k==='G'){dog(p);return}if(p.k==='Q'){kid(p);return}if(p.
  if(p.k==='W'){if(party)sprite('party-dancer',Math.floor(p.t/.16)%4,p.x,p.y+.03,p.f<0,k);else if(street&&S.wet>.5)sprite('street-rain',8+Math.floor(p.t/.13)%4,p.x,p.y+.03,p.f<0,k);else sprite(MOV,Math.floor(p.t/.13)%4,p.x,p.y+.03,p.f<0,k)}
  else if(p.k==='C'&&party){sprite('party-host',p.lost?[4,5,4,6,5,7][Math.floor(p.t/.5)%6]:p.wind>0?1:p.run>0?Math.floor(p.t/.1)%3:p.rest>0?3:1,p.x,p.y+.03,p.f<0,k);
   if(p.run>0||p.rest>0){c.fillStyle='#fff';c.beginPath();c.ellipse(p.x,p.y-2.85,.26,.2,0,0,6.2832);c.fill();ink(.06);c.fillStyle='#e0303a';c.font='800 .3px Montserrat,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(p.run>0?'!':'~',p.x,p.y-2.84)}}
- else if(p.k==='C'&&L.home){sprite('home-chaser',p.wind>0?1:p.run>0?2+Math.floor(p.t/.16)%2:p.rest>0?4:0,p.x,p.y+.03,p.f<0,k)}
+ else if(p.k==='C'&&L.home&&p.look==='teller'){if(p.wind>0)sprite('train-teller',0,p.x,p.y+.03,p.f<0,k);else if(p.run>0)sprite('train-teller',[1,8,6,8,3,9,7,9][Math.floor(p.t/.11)%8],p.x,p.y+.03,p.f<0,k);else if(p.rest>0)sprite('train-teller',5,p.x,p.y+.03,p.f<0,k);else sprite('train-loud',6,p.x,p.y+.03,p.f<0,k)}
+ else if(p.k==='C'&&L.home&&p.look==='gilet'){sprite('home-chaser',p.wind>0?1:p.run>0?2+Math.floor(p.t/.16)%2:p.rest>0?4:0,p.x,p.y+.03,p.f<0,k)}
  else if(p.k==='C'&&train){if(p.wind>0)sprite('train-teller',0,p.x,p.y+.03,p.f<0,k);else if(p.run>0)sprite('train-teller',[1,8,6,8,3,9,7,9][Math.floor(p.t/.11)%8],p.x,p.y+.03,p.f<0,k);else if(p.rest>0)sprite('train-teller',5,p.x,p.y+.03,p.f<0,k);else sprite('train-loud',6,p.x,p.y+.03,p.f<0,k)}
  else if(p.k==='C'){sprite(MOV,p.lost?(Math.floor(p.t/.45)%2?5:7):p.wind>0?5:p.run>0?4+Math.floor(p.t/.1)%3:p.rest>0?7:5,p.x,p.y+.03,p.f<0,k);
   if(p.run>0||p.rest>0){c.fillStyle='#fff';c.beginPath();c.ellipse(p.x,p.y-2.45,.26,.2,0,0,6.2832);c.fill();ink(.06);c.fillStyle='#e0303a';c.font='800 .3px Montserrat,system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(p.run>0?'!':'~',p.x,p.y-2.44)}}
@@ -1144,24 +1160,25 @@ function homeStreet() {
   const put = (x, y, c) => { g[y][x] = c; }, row = (x0, x1, y, c) => { for (let x = x0; x <= x1; x++) put(x, y, c); }, box = (x0, x1, y0, y1, c) => { for (let y = y0; y <= y1; y++) row(x0, x1, y, c); };
   box(0, W - 1, 18, 19, "#"); box(0, 0, 0, 19, "#"); box(W - 1, W - 1, 0, 19, "#");
   put(2, G, "S");
-  row(12, 13, G, "h"); put(20, G, "P"); row(27, 28, G, "h");                                          // the corner: a hedge, the shopkeeper, the post box
-  row(40, 43, G, "h"); put(50, G, "C"); row(58, 59, G, "h"); put(64, G, "P"); put(46, 13, "N");         // the chatty end: a parked car, a neighbour, the bins
-  put(70, G, "K"); row(82, 83, G, "h"); row(94, 95, G, "h"); put(107, G, "C"); put(88, 13, "N");        // the security lights
-  put(118, G, "K"); row(126, 127, G, "h"); row(135, 138, G, "P");                                      // the cat, then the group round the skip
-  put(146, G, "K"); row(154, 155, G, "h"); row(166, 167, G, "h"); put(176, G, "C"); put(160, 13, "N");  // next door
+  row(12, 13, G, "h"); put(20, G, "P"); row(27, 28, G, "h"); put(33, G, "C");                                  // the corner: a hedge, a neighbour, the post box, the first one who comes at you
+  row(40, 43, G, "h"); put(50, G, "C"); row(54, 55, G, "P"); row(58, 59, G, "h"); put(64, G, "C"); put(46, 13, "N");     // the chatty end: a parked car, neighbours close together, the bins
+  put(70, G, "K"); row(82, 83, G, "h"); row(94, 95, G, "h"); row(106, 107, G, "h"); put(111, G, "C"); put(88, 13, "N");  // the security lights
+  put(118, G, "K"); row(126, 127, G, "h"); row(135, 138, G, "P"); row(142, 143, G, "h");                                // the cat, then the group round the skip
+  put(146, G, "K"); put(150, G, "C"); row(154, 155, G, "h"); row(166, 167, G, "h"); row(170, 171, G, "P"); row(176, 177, G, "h"); put(160, 13, "N");   // next door
   put(192, G, "D");
   return g.map((r) => r.join(""));
 }
 const HZ = { wall: "#141a33", dado: "#141a33", rail: "#141a33", tones: ["#2b3555", "#232b47", "#1b2238"], kinds: [], win: false, night: true };
 const HOME = { name: "His Own Street", out: "the street", theme: "street", home: true, lost: "So close. He could see his own front door.", talkEvery: 2.4, chaseSpeed: 3.7, chaseWind: .9, chaseRun: 2.6, chaseRest: 3.2, walkSpeed: 2.2, need: 40, map: keyed(homeStreet(), 100, [], { unbusy: "h", pre: [[32, 15], [33, 14], [34, 15], [112, 15], [113, 14], [114, 15]] }), upstairs: null,
   zones: [{ ...HZ, x0: 0, x1: 34, name: "The Corner" }, { ...HZ, x0: 34, x1: 70, name: "The Chatty End" }, { ...HZ, x0: 70, x1: 112, name: "Neighbourhood Watch" }, { ...HZ, x0: 112, x1: 148, name: "The Skip" }, { ...HZ, x0: 148, x1: 200, name: "Next Door" }],
-  hides: { 12: "hedge", 27: "postbox", 40: "car", 58: "bins", 82: "hedge", 94: "hedge", 126: "bins", 154: "hedge", 166: "bins" },
+  hides: { 12: "hedge", 27: "postbox", 40: "car", 58: "bins", 82: "hedge", 94: "hedge", 106: "bins", 126: "bins", 142: "hedge", 154: "hedge", 166: "bins", 176: "hedge" },
+  watch: { x0: 9, x1: 182, at: 96, speed: 2.5, beam: 4.4 }, gate: { x: 186.5 }, twitch: [{ x: 22, ph: 0 }, { x: 62, ph: 3.1 }, { x: 113, ph: 6 }, { x: 131, ph: 1.7 }, { x: 173, ph: 4.4 }],
   lights: [{ x0: 74, x1: 79, ph: 0 }, { x0: 86, x1: 91, ph: 1.4 }, { x0: 98, x1: 103, ph: 2.8 }, { x0: 159, x1: 164, ph: .7 }], skip: { x: 136.5 },
-  cat: { at: 114, fuss: [{ x: 136.5, x0: 134, x1: 140 }] },
+  cat: { at: 120, fuss: [{ x: 136.5, x0: 134, x1: 140 }] },
   hideInfo: ["A HIDING PLACE", "Stand still behind it and nobody can see you. It does not use up your hood."],
   intro: "Two hundred yards from his own front door. Everybody on this street knows him by name.",
   signs: [],
-  lines: { P: ["Evening!", "You’re back late!", "Did you get our card?", "We must have you round."], C: ["There he is!", "Just the man! Quick word.", "Have you SEEN the skip?", "You’re back late!"], light: ["Who’s that? Oh, it’s YOU!", "Thought it was a fox. Hello!", "Evening! Bins are tomorrow, you know."], pit: ["You fell off the kerb."] } };
+  lines: { P: ["Evening!", "You’re back late!", "Did you get our card?", "We must have you round."], C: ["There he is!", "Just the man! Quick word.", "Have you SEEN the skip?", "You’re back late!"], light: ["Who’s that? Oh, it’s YOU!", "Thought it was a fox. Hello!", "Evening! Bins are tomorrow, you know."], watch: ["Evening! Just doing my rounds.", "Halt! Oh. It’s you.", "Have you seen anyone suspicious? In a hoodie?"], twitch: ["Yoo-hoo!", "I can SEE you!", "Coo-ee! Up here!"], gate: ["You’re back late!", "Just the man. Have you got a minute?", "I know it’s you in there.", "Not so fast. About the hedge."], gateCat: ["Oh, hello, puss! Who’s a good girl?"], pit: ["You fell off the kerb."] } };
 
 // LIVE_LEVELS: how many levels the real site shows (Barry, 27 Nov, the day before launch: the office and the high street are finished;
 // the house party, the park and the supermarket still have stand-in art and have only been played by Barry). The preview shows them all.
