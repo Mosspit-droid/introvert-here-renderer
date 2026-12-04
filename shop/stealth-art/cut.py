@@ -344,6 +344,11 @@ street_("home-jogger", [0, 350, 706, 1115, 1458, 1810, 2172], 1.95)
 street_("home-lead", [0, 340, 665, 1097, 1458, 1800, 2172], 2.2)
 # home-gate: next door at the gate. leaning with his tea 0, mid-sentence 1, arms wide 2 (all facing left), crouched to the cat 3, walking off 4 (facing right)
 street_("home-gate", [0, 405, 755, 1276, 1722, 2172], 2.05, ref=1, n=5)
+# Fussing the cat (Barry, 4 Dec). hero-pet: hand at cat height 0-3 (reach, stroke, palm up, sat cross-legged), hand at the ground 4-7 (the same four).
+fp_ = cutbox2(key("hero-pet.png"), 2000, 667, [(85, 480, 150, 585), (560, 1000, 150, 585), (1040, 1455, 150, 585), (1530, 1935, 150, 585)]) + cutbox2(key("hero-pet-low.png"), 2000, 667, [(85, 480, 150, 585), (560, 1000, 150, 585), (1040, 1455, 150, 585), (1530, 1935, 150, 585)])
+save("hero-pet", strip([cellm(f, 1.02 * PPT / fp_[0].shape[0], 320, 200, 120, 196) for f in fp_]), w=320, h=200, ax=120, base=196, n=8)
+# home-pet: the four neighbours crouched to her, in the same order as home-people: reaching / stroking for each
+pairs_("home-pet", key2("home-pet.png"), [(40, 380), (400, 745), (765, 1115), (1125, 1500)], [(40, 485), (540, 990)], [1.42, 1.38, 1.5, 1.42], ref=0)
 # home-twitch: the curtain-twitcher at her window (Barry, 4 Dec): peering left, peering right, looking down, pointing
 sheet_("home-twitch", cutbox2(key2("home-twitch.png"), 2000, 667, [(0, 480, 90, 550), (520, 1000, 90, 550), (1020, 1470, 110, 550), (1530, 1960, 100, 635)]), [276, 276, 264, 321], ["left", "right", "down", "point"])
 # party-host3: the host on the run in the loft (Barry, 4 Dec): stride 0, mid-step 1, stride 2, flat out and pointing 3, lunging for the hug 4, out of breath 5
