@@ -9192,10 +9192,17 @@ async function siteViewsCheck(env, force) {
   const tok = env.SECRETS && (await env.SECRETS.get("cf_token")); if (!tok) return null;
   const prev = await env.PENDING.get("site-views", "json");
   if (!force && prev && prev.at && Date.now() - prev.at < 55 * 60000) return prev;
-  const real = "blob5 = '0' AND blob6 = '200' AND timestamp >= toDateTime('2026-12-01 00:00:00')";   // Barry, 1 Dec: leave out the 30 Nov crawler spike
+  const base = "blob5 = '0' AND blob6 = '200' AND timestamp >= toDateTime('2026-12-01 00:00:00')";   // Barry, 1 Dec: leave out the 30 Nov crawler spike
   let out = null, lastErr = "";
   for (const ds of SV_SETS) {
     try {
+      // Barry, 4 Dec: 590 "phone" visits from one Dutch hosting network (AS208137) in one hour, no referrer = a scraper.
+      // Real visitors never come close to 40 an hour from a single network, so any network-hour above that is left out.
+      const bursts = await svQuery(tok, `SELECT blob7 AS a, toStartOfHour(timestamp) AS h, SUM(_sample_interval) AS v FROM ${ds} WHERE ${base} AND timestamp > NOW() - INTERVAL '31' DAY GROUP BY a, h HAVING v > 40 ORDER BY v DESC LIMIT 50`);
+      const ts = (x) => String(x).replace("T", " ").slice(0, 19), safe = (x) => String(x).replace(/[^0-9A-Za-z]/g, "");
+      const skip = bursts.filter((b) => b.a && b.h).map((b) => { const t0 = ts(b.h); const t1 = new Date(Date.parse(t0.replace(" ", "T") + "Z") + 3600e3).toISOString().replace("T", " ").slice(0, 19);
+        return ` AND NOT (blob7 = '${safe(b.a)}' AND timestamp >= toDateTime('${t0}') AND timestamp < toDateTime('${t1}'))`; }).join("");
+      const real = base + skip;
       const w = (days) => `FROM ${ds} WHERE timestamp > NOW() - INTERVAL '${days}' DAY AND ${real}`;
       const daily = await svQuery(tok, `SELECT toDate(timestamp) AS d, SUM(_sample_interval) AS v ${w(30)} GROUP BY d ORDER BY d`);
       const pages = await svQuery(tok, `SELECT blob1 AS k, SUM(_sample_interval) AS v ${w(7)} GROUP BY k ORDER BY v DESC LIMIT 8`);
@@ -9205,7 +9212,7 @@ async function siteViewsCheck(env, force) {
       const n = (x) => Number(x) || 0;
       out = { at: Date.now(), ds, preview: ds !== SV_SETS[0],
         daily: daily.map((x) => [String(x.d).slice(0, 10), n(x.v)]), pages: pages.map((x) => [x.k, n(x.v)]), countries: countries.map((x) => [x.k, n(x.v)]),
-        refs: refs.map((x) => [x.k, n(x.v)]), dev: Object.fromEntries(dev.map((x) => [x.k, n(x.v)])) };
+        refs: refs.map((x) => [x.k, n(x.v)]), dev: Object.fromEntries(dev.map((x) => [x.k, n(x.v)])), skipped: bursts.reduce((t, b) => t + n(b.v), 0) };
       break;
     } catch (e) { lastErr = String(e.message || e); }
   }
@@ -9248,7 +9255,7 @@ ${v.daily.length > 1 ? `<div class="cbars">${bars}</div>` : ""}
 <div class="svc"><div><p class="small" style="margin:12px 0 4px"><b>Top pages</b> (7 days)</p>${list(v.pages, svPage)}</div>
 <div><p class="small" style="margin:12px 0 4px"><b>Countries</b> (7 days)</p>${list(v.countries, (c) => SV_COUNTRY[c] || c || "Unknown")}
 <p class="small" style="margin:12px 0 4px"><b>Came from</b> (7 days)</p>${list(v.refs, (h) => h)}</div></div>
-<p class="small" style="margin-top:8px">${devT ? `Phones ${Math.round((mob / devT) * 100)}% · computers ${Math.round((desk / devT) * 100)}% · ` : ""}${v.error ? "Last check failed: " + esc(v.error) + " · " : ""}Checked ${esc(when(v.at))}</p></div>`;
+<p class="small" style="margin-top:8px">${devT ? `Phones ${Math.round((mob / devT) * 100)}% · computers ${Math.round((desk / devT) * 100)}% · ` : ""}${v.error ? "Last check failed: " + esc(v.error) + " · " : ""}${v.skipped ? Number(v.skipped).toLocaleString("en-GB") + " bot visits left out · " : ""}Checked ${esc(when(v.at))}</p></div>`;
 }
 
 // ---------- Video maker on Cloudflare (30 Nov: GitHub gone; Barry: "bring everything in house") ----------
