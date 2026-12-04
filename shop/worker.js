@@ -315,10 +315,10 @@ const regionCache = {};
 // The Introvert Here logo AirPods case: US shop only (Barry, 4 Dec), $29.99 (Barry, 4 Dec), printed and shipped from the US
 // by Printify (WOYC). Barry's own mockups (shop/mockups/airpods/barry-*.png on main, R2 site/ap-N.jpg). Shown only on the
 // preview until AP_LIVE is set (when Barry puts the Etsy listing 4632517131 live).
-const AP_LIVE = false;
+const AP_LIVE = true;   // Etsy listing live (Barry, 4 Dec)
 const ACCESSORIES = [{
   id: "IH-AP001", coll: "IH", collection: "INTROVERT HERE...", title: "Introvert Here Logo", slug: "introvert-here-logo-ih-ap001", text: "INTROVERT HERE...", regions: ["us"], accessory: true,
-  garments: { "AIRPODS-CASE": { label: "AirPods case", code: "IH-AP001-AIRPODS-CASE", printifyId: "6b132c490e82fd3d0d0c4fc9", etsyId: "4632517131", etsyUrl: "", siteOnly: false, personal: null, sizeLabel: "Your AirPods",
+  garments: { "AIRPODS-CASE": { label: "AirPods case", code: "IH-AP001-AIRPODS-CASE", printifyId: "6b132c490e82fd3d0d0c4fc9", etsyId: "4632517131", etsyUrl: "https://www.etsy.com/listing/4632517131", siteOnly: false, personal: null, sizeLabel: "Your AirPods",
     variants: [[108258, "AirPods Gen 1"], [108259, "AirPods Gen 2"], [108260, "AirPods Gen 3"], [120657, "AirPods Gen 4"], [108256, "AirPods Pro Gen 1"], [108257, "AirPods Pro Gen 2"], [460164, "AirPods Pro Gen 3"]]
       .map(([id, size]) => ({ id, size, colour: "Glossy white", hex: "#f4f4f2", price: 2999 })),
     images: [1, 2, 3, 4, 5].map((n, i) => ({ url: `/s/ap-${n}.jpg?v=2`, thumb: `/s/ap-${n}t.jpg?v=2`, alt: ["Front", "Open, with AirPods inside", "In hand", "With the clip", "Back"][i], colour: "Glossy white" })),
