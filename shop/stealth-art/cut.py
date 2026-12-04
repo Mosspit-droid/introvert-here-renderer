@@ -307,6 +307,9 @@ sheet_("home-things", cutbox2(key2("home-things.png"), 1774, 887, [(20, 430, 175
        [200, 230, 300, 480, 400, 400, 150, 260], ["hedge", "car", "skip", "lamp", "door", "dooropen", "seclight", "wall"])
 # home-twitch: the curtain-twitcher at her window (Barry, 4 Dec): peering left, peering right, looking down, pointing
 sheet_("home-twitch", cutbox2(key2("home-twitch.png"), 2000, 667, [(0, 480, 90, 550), (520, 1000, 90, 550), (1020, 1470, 110, 550), (1530, 1960, 100, 635)]), [276, 276, 264, 321], ["left", "right", "down", "point"])
+# party-host3: the host on the run in the loft (Barry, 4 Dec): stride 0, mid-step 1, stride 2, flat out and pointing 3, lunging for the hug 4, out of breath 5
+kh3_ = key("party-host3.png"); fh3_ = cutbox2(kh3_, 2000, 667, [(15, 380, 100, 530), (400, 646, 100, 530), (649, 957, 100, 530), (959, 1342, 110, 530), (1344, 1705, 110, 530), (1715, 1985, 130, 530)]); hs3_ = 2.3 * PPT / (470 * kh3_.shape[0] / 667)
+save("party-host3", strip([centred_b(f, hs3_, 460, 300) for f in fh3_]), w=460, h=300, ax=230, base=296, n=6)
 # level-tiles: a square snapshot of each level for the level picker (taken from the game itself, 4 Dec), seven in a row
 lt_ = Image.open(os.path.join(SRC, "level-tiles.png")).convert("RGBA"); save("level-tiles", lt_.resize((7 * 360, 360), Image.LANCZOS), n=7)
 ie_ = Image.open(os.path.join(SRC, "home-ending.png")).convert("RGBA"); save("home-ending", ie_.resize((1100, round(1100 * ie_.height / ie_.width)), Image.LANCZOS))
