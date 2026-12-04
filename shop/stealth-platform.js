@@ -224,12 +224,12 @@ function houseParty() {
   [[61, 24], [60, 23], [59, 22], [56, 19], [55, 18]].forEach((q) => key(q[0], q[1]));       // up the stairs
   arc(70, 73, 24); run(75, 76, G); run(86, 87, G);                          // the kitchen: over the island, either side of the huddle
   run(45, 47, F1); run(50, 53, F1); key(42, F1);                                                         // over each pair in the bathroom queue
-  key(37, 15); key(35, 15); arc(31, 33, 15);                                                // the spare room: either side of the sign, over the guitar man
-  arc(25, 27, 15); run(20, 23, F1);                                                         // the coat bedroom: over the first switch, and the bounce off the bed
+  key(37, 15); key(35, 15);                                                // the spare room: either side of the sign, over the guitar man
+  run(19, 24, F1);                                                         // the coat bedroom: over the first switch, and the bounce off the bed
   [16, 14, 11, 10].forEach((y) => key(17, y));                                              // up the ladder
-  run(33, 35, F2); run(47, 49, F2); arc(54, 56, 5); run(60, 62, F2); run(71, 73, F2); arc(78, 80, 5); run(89, 90, F2);   // the loft: runs between the boxes, arcs over the tall stacks
+  run(33, 35, F2); run(47, 49, F2); arc(54, 56, 5); run(60, 62, F2); run(71, 73, F2); arc(78, 80, 5); run(88, 91, F2);   // the loft: runs between the boxes, arcs over the tall stacks
   [[96, 11], [98, 12], [100, 13], [102, 14], [100, 16], [98, 17], [96, 18], [98, 20], [100, 21], [102, 22], [100, 24]].forEach((q) => key(q[0], q[1]));   // the float down
-  run(97, 99, G); arc(104, 107, 24); key(110, G);                                      // the garden
+  run(97, 99, G); arc(104, 107, 24); run(109, 111, G);                                      // the garden
   const total = g.reduce((n, r) => n + r.filter((c) => c === "e").length, 0); if (total !== 100) throw new Error("house party has " + total + " keys");
   return g.map((r) => r.join(""));
 }
@@ -459,7 +459,7 @@ function reset(){lit={};people=[];items=[];bubbles=[];says=[];pops=[];var sx=2,s
  P={x:sx+.5,y:sy+1,vx:0,vy:0,f:1,ground:true,coy:0,hood:false,hoodT:HOODMAX,cool:0,inv:0,phones:0,fast:0,shield:false,plate:false,tissues:false,baby:0,balloons:false,lift:2.5,bn:0,jT:9,jk:false,slide:null,fling:0,spinT:0,seeT:0,brolly:false,on:null,walkT:0,safe:[sx+.5,sy+1],wave:0};
  S={mode:'ready',batt:1,tea:0,notes:0,keys:0,keyT:items.filter(function(q){return q.k==='e'}).length,t:0,hits:0,cp:null,tries:0,log:[],flats:0};keys={};btn={};stick=null;jumpQ=0;look=null;lookX=lookY=0}
 // Battery flat with a quiet room behind you: carry on from there with a full battery (what you collected stays collected).
-function again(){P.peak=null;if(!S.cp){reset();return}P.x=S.cp[0];P.y=S.cp[1];P.vx=P.vy=0;P.inv=1.5;P.hood=false;P.hoodT=HOODMAX;P.phones=0;P.safe=[P.x,P.y];S.batt=1;S.mode='play';S.tries++;if(train){standUp();if(S.tr){S.tr.crowd=null;S.tr.stop=0;S.tr.warned=false;S.tr.note=0;S.tr.c=L.every}}if(S.boss){bossHome();S.boss=null}bubbles=[];says=[];people.forEach(function(p){p.run=0;p.rest=1;p.follow=false})}
+function again(){P.peak=null;if(!S.cp){reset();return}if(S.act){S.act.go=false;S.act.out=false;S.act.up=false}P.x=S.cp[0];P.y=S.cp[1];P.vx=P.vy=0;P.inv=1.5;P.hood=false;P.hoodT=HOODMAX;P.phones=0;P.safe=[P.x,P.y];S.batt=1;S.mode='play';S.tries++;if(train){standUp();if(S.tr){S.tr.crowd=null;S.tr.stop=0;S.tr.warned=false;S.tr.note=0;S.tr.c=L.every}}if(S.boss){bossHome();S.boss=null}bubbles=[];says=[];people.forEach(function(p){p.run=0;p.rest=1;p.follow=false})}
 function flat(){if(S.why==='stop'&&S.tr)S.tr.t=0;sfx('lose');nemPic(null);S.flats=(S.flats||0)+1;S.mode='lost';card(NAME+' didn’t make it.',(S.why==='stop'?'That was his stop. Next station: somewhere with a retail park.':S.why==='drop'?'It was a long way down. Next time, take the umbrella.':(L.lost||'His social battery is flat.')),S.cp?'Back to the last quiet room.':'Back to your desk. Nobody saw anything.','Try again')}
 function info(a,b){S.info={a:a,b:b,t:4}}
 function stairY(st,x){var raw=st.y0+(x-st.x0)*(st.y1-st.y0)/(st.x1-st.x0);return Math.min(st.y0,Math.max(st.y1,raw-.5))}
@@ -479,6 +479,7 @@ function partyStep(dt,unseen){var A=S.act||(S.act={ht:1.2,at:0,ct:0,lt:0}),H=L.h
  var LD=L.ladder;if(!S.seenLad&&Math.abs(P.x-LD.x)<2.6&&Math.abs(P.y-LD.y0)<.2){S.seenLad=true;info('THE LOFT LADDER','Stand on the ladder and hold A to climb.')}
  var inLoft=P.y<=F2.y+.1&&P.x>16&&P.x<93;if(inLoft&&!A.hi&&P.x>F2.hi){A.hi=true;say('…',F2.sit[1],F2.y-2.2);info('THE OTHER INTROVERTS','Three people sat in silence on their phones. They nod. You nod. Nobody speaks. It is lovely.')}
  if(inLoft&&!A.go&&P.x>F2.go){A.go=true;A.goT=0;A.hx=F2.hatch;A.hf=1;A.hp=1.3;A.up=false;sfx('lose');say(L.lines.speech[0],F2.hatch+1.5,F2.y-2.9);info('SPEECHES','The host is up the ladder to round everybody up, and he has seen you. Run for the window.')}
+ if(A.go&&A.out&&!inLoft&&P.ground&&P.y>F2.y+4){A.go=false;A.out=false;A.up=false}
  if(A.go&&!A.out){A.goT+=dt;if(!inLoft&&(P.x>=93||P.y>F2.y+1.5))A.out=true;else if(A.hp>0)A.hp-=dt;else{A.up=true;var d7=P.x-A.hx;A.hf=d7<0?-1:1;if(Math.abs(d7)>.85)A.hx+=A.hf*F2.speed*dt;else if(P.inv<=0&&P.y>F2.y-2.4){say(pick(L.lines.C),A.hx,F2.y-2.8);hurt('C',A.hx);A.hp=2.3}}}}
 function seatList(){if(S.seats)return S.seats;S.seats=[];for(var x=1;x<MW-1;x++)if(tile(x,MH-3)==='h'&&tile(x-1,MH-3)!=='h')S.seats.push({x:x,who:[null,null]});return S.seats}
 function seatFree(w){return !w||(!w.perm&&w.until<T)}
