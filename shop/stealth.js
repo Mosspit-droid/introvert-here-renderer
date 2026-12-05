@@ -20,7 +20,7 @@ import { FILES } from "./stealth-art/art.js";
 import { SOCIAL } from "./stealth-art/social.js";
 import { musicPage } from "./stealth-music.js";
 
-const ART_V = 57;   // put this up by one whenever the pictures change, so phones fetch the new ones
+const ART_V = 58;   // put this up by one whenever the pictures change, so phones fetch the new ones
 
 const TITLE = "Just Passing Through";   // working title: reads on from the brand name, "Introvert Here… Just Passing Through"
 

@@ -293,6 +293,8 @@ fh_ = cutbox2(key("hero-sit.png"), 2000, 667, [(130, 440, 120, 625), (540, 920, 
 save("hero-sit", strip([centred_b(f, 1.5 * PPT / fh_[0].shape[0], 280, 240) for f in fh_]), w=280, h=240, ax=140, base=236, n=4)
 sheet_("train-things", cutbox2(key2("train-things.png"), 1774, 887, [(35, 460, 70, 470), (520, 910, 30, 475), (1020, 1285, 30, 465), (1410, 1715, 30, 470), (25, 440, 575, 845), (455, 990, 550, 845), (1020, 1335, 615, 800), (1360, 1750, 550, 860)]),
        [250, 230, 340, 340, 250, 150, 80, 340], ["seats", "trolley", "toilet", "slidedoor", "window", "rack", "ticket", "exit"])
+# train-platform (Barry, 5 Dec): the station seen through the carriage windows, one long strip with a blank name sign
+sheet_("train-platform", cutbox2(key("train-platform.png"), 2000, 667, [(0, 2000, 0, 667)]), [560], ["platform"])
 # His own street (Barry, 4 Dec).
 # home-people: four neighbours, quiet / chatting: dressing gown 0-1, recycling 2-3, torch 4-5, coat over pyjamas 6-7
 pairs_("home-people", key2("home-people.png"), [(90, 330), (425, 740), (810, 1090), (1170, 1480)], [(15, 500), (520, 1005)], [2.0, 2.0, 2.05, 2.0], ref=0)
