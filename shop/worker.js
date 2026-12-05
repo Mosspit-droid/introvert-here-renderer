@@ -2086,11 +2086,11 @@ const PRESENTS_JS = `function ihPresents(key,skip){var o=document.getElementById
  setTimeout(end,5000)}`;
 
 // ---------------- Escape From Aunt Doris: pay to unlock (Barry, 23 Nov) ----------------
-// Part One is free. After it the game asks £4.99 to unlock the rest (Stripe Checkout, no delivery). On payment the
+// Part One is free. After it the game asks £5.99 (was £4.99 until 5 Dec) to unlock the rest (Stripe Checkout, no delivery). On payment the
 // buyer gets an unlock code, kept in a cookie on that device and shown to them for use on others ("Already bought it?").
 // Without a valid code the page doesn't contain Parts Two and Three at all. Codes live in KV doris:codes
 // ({ code: { s: session id, at, live } }). DORIS_PRICE is in pence. On the preview, PREVIEW-DORIS unlocks it for testing.
-const DORIS_PRICE = 499;
+const DORIS_PRICE = 599;   // £5.99 from 5 Dec (Barry: "I'm undercharging for it")
 function dorisCodeFor(sessionId) { let h = 2166136261; for (const c of sessionId + "|doris") { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } let h2 = h ^ 0x9e3779b9; for (const c of sessionId) { h2 ^= c.charCodeAt(0); h2 = Math.imul(h2, 2246822519) >>> 0; }
   const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let out = ""; for (const n of [h, h2]) for (let i = 0; i < 4; i++) out += A[(n >>> (i * 8)) % 32]; return out.slice(0, 4) + "-" + out.slice(4); }
 async function dorisCodes(env) { return (await env.PENDING.get("doris:codes", "json")) || {}; }
@@ -2210,14 +2210,14 @@ const DIGITAL = {
     files: [["The Escape Plan - dark.pdf", "Undated, dark"], ["The Escape Plan - light.pdf", "Undated, light"], ["The Escape Plan 2027 - weeks start Monday.pdf", "2027, Monday start, dark"], ["The Escape Plan 2027 - weeks start Sunday.pdf", "2027, Sunday start, dark"],
       ["The Escape Plan 2027 - weeks start Monday - light.pdf", "2027, Monday start, light"], ["The Escape Plan 2027 - weeks start Sunday - light.pdf", "2027, Sunday start, light"], ["The Escape Plan - printables and stickers.zip", "Printables (A4, A5, US Letter) and 25 stickers"]] },
   "aunt-doris": { code: "ID-00001", slug: "escape-from-aunt-doris-id-00001", name: "Escape From Aunt Doris", sub: "Printable escape room · screen-free", etsy: ETSY_SHOP,
-    price: { gbp: 999, usd: 1299, cad: 1699, aud: 1999, nzd: 2199 },
+    price: { gbp: 1299, usd: 1599, cad: 2199, aud: 2499, nzd: 2799 },   // £12.99 from 5 Dec (was £9.99), the planner's prices abroad
     pics: ["doris-l1", "doris-l2", "doris-l3", "doris-l4", "doris-l5", "doris-l6"],
     lede: "She’s at every party. Now she’s in a printable escape room.",
     body: `<p>You promised you’d show your face at your cousin Gareth’s housewarming. Your face has been shown. Now you need to get home. Unseen. Unchatted-to. Unhugged. Because somewhere in this house is Gareth’s mum.</p>
 <h3>Two ways to play</h3><ul><li><b>The screen-free booklet:</b> a 37-page A4 PDF that works like a gamebook. Print it, grab a pen, and look your answers up in the index at the back. No website, no app, no phone.</li><li><b>Online:</b> play in your browser. Part One is free; unlock the rest for one payment, on any device.</li></ul>
 <p class="note">One player. About an hour. No gore: the stakes are a hug.</p>`,
     files: [["Escape From Aunt Doris.pdf", "The screen-free booklet (37 A4 pages)"]],
-    online: { gbp: 499, usd: 599, cad: 799, aud: 899, nzd: 999 }, game: { path: "/aunt-doris", api: "/api/doris-checkout", free: "play Part One free" } },
+    online: { gbp: 599, usd: 799, cad: 999, aud: 1099, nzd: 1199 }, game: { path: "/aunt-doris", api: "/api/doris-checkout", free: "play Part One free" } },
   // Silent Night (Barry, 2 Dec): preview only until he puts it live. Prices agreed 2 Dec. The PDF goes into R2 under
   // digital/silent-night/ once Barry approves the final gamebook.
   "silent-night": { code: "ID-00003", slug: "silent-night-no-exit-in-sight-id-00003", name: "Silent Night, No Exit in Sight", sub: "Printable escape room · screen-free", etsy: "https://www.etsy.com/listing/4630974438",   // live on Etsy 2 Dec
@@ -2897,7 +2897,7 @@ function paperPage(env) {
     { href: HUB.path + "/silent-night", img: ["/s/sn-title-ih.png?v=1", 1200, 662], name: "Silent Night, No Exit in Sight", tag: "New",
       line: "The office Christmas party. Five floors, twenty-five puzzles, one fire exit, and everyone wants to know what you’re doing for Christmas.", meta: "Floor one free · about 75 minutes · £6.99 for the rest" },
     { href: HUB.path + "/aunt-doris", img: ["/s/doris-title.png?v=1", 1200, 662], name: "Escape From Aunt Doris",
-      line: "Your cousin Gareth’s housewarming. Somewhere in the house is Gareth’s mum, and she wants a hug.", meta: "Part one free · about an hour · £4.99 for the rest" },
+      line: "Your cousin Gareth’s housewarming. Somewhere in the house is Gareth’s mum, and she wants a hug.", meta: "Part one free · about an hour · £5.99 for the rest" },
   ].filter(Boolean);
   return page("Paper escape rooms", `<p class="label" style="margin-top:26px">${esc(HUB.name)} · The bookcase</p><h1 style="margin-top:4px">Paper escape rooms</h1>
 <p class="muted lead" style="margin-top:8px">Puzzles, codes and padlocks, and somebody who wants a word. Pick one. Nobody’s watching.</p>
